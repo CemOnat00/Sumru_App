@@ -4,7 +4,7 @@ import { AccessibilityInfo, Platform } from 'react-native';
 
 import HomeScreen from '@/app/index';
 import tr from '@/i18n/locales/tr.json';
-import { SAMPLE_ROUTE } from '@/spike/sample-route';
+import { SAMPLE_POINT_ROWS } from '@/points/sample-points';
 
 // Not: expo-location, harita ve AccessibilityInfo taklittir. Testler "doğru prop/çağrı yapıldı"yı
 // sınar; ekran okuyucunun gerçekte ne okuduğu ve okuma sırası cihazda doğrulanmadı.
@@ -62,13 +62,17 @@ describe('HomeScreen', () => {
     expect(screen.getByText(tr.home.subtitle)).toBeTruthy();
   });
 
-  it('örnek rotayı ve çeviri dosyasındaki harita etiketini gösterir, izin varsa konumu açar', async () => {
+  it('örnek noktaları (rejected hariç) ve çeviri dosyasındaki harita etiketini gösterir, izin varsa konumu açar', async () => {
     await render(<HomeScreen />);
 
     await waitFor(() =>
       expect(screen.getByTestId('mock-map-view').props.showsUserLocation).toBe(true),
     );
-    expect(screen.getByTestId('mock-polyline').props.coordinates).toEqual(SAMPLE_ROUTE);
+    expect(screen.getAllByTestId('mock-marker')).toHaveLength(
+      SAMPLE_POINT_ROWS.filter((r) => r.status !== 'rejected').length,
+    );
+    expect(screen.queryByTestId('mock-polyline')).toBeNull();
+    expect(screen.getByTestId('mock-map-view').props.showsMyLocationButton).toBe(false);
     expect(screen.getByLabelText(tr.home.mapLabel)).toBeTruthy();
     expect(screen.queryByText(tr.map.location.denied)).toBeNull();
     expect(announce).not.toHaveBeenCalled();
@@ -190,7 +194,7 @@ describe('HomeScreen', () => {
         node = node.parent;
       }
       expect(screen.getByTestId('mock-map-view').props.showsUserLocation).toBe(false);
-      expect(screen.getByTestId('mock-polyline')).toBeTruthy();
+      expect(screen.getAllByTestId('mock-marker').length).toBeGreaterThan(0);
       expect(requestPermission).not.toHaveBeenCalled();
     });
 

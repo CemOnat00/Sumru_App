@@ -1,0 +1,154 @@
+import type { ReactElement } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import Svg, { Circle, Polygon, Rect } from 'react-native-svg';
+
+import { MaterialIcon } from '@/components/icons/MaterialIcon';
+import type { IconName } from '@/components/icons/paths';
+import { colors, space, stroke, typography } from '@/theme/tokens';
+
+import type { MapMarkerKind, MapMarkerStatus } from './types';
+
+// Harita üstü çizim; erişilebilir ad Marker'a verilir (bkz. MapPointMarker). Ayrıca metin
+// etiketi her zaman görünür: bilgi yalnızca renk veya şekille verilmez.
+// Kutu 44x44: dokunma hedefi en az 44 pt.
+const BOX = 44;
+const MAX_FONT_SCALE = 1.5;
+const DASH = '5 3';
+
+interface ShapeProps {
+  fill: string;
+  stroke: string;
+  strokeWidth: number;
+  strokeDasharray?: string;
+}
+
+interface KindStyle {
+  color: string;
+  icon: IconName;
+  iconSize: number;
+  iconOffset: number;
+  shape: (p: ShapeProps) => ReactElement;
+}
+
+const KIND_STYLES: Record<MapMarkerKind, KindStyle> = {
+  // Rampa: üçgen
+  ramp: {
+    color: colors.poi.ramp,
+    icon: 'accessible_forward',
+    iconSize: 20,
+    iconOffset: 14,
+    shape: (p) => <Polygon points="22,4 40,38 4,38" strokeLinejoin="round" {...p} />,
+  },
+  // Asansör: eşkenar dörtgen
+  elevator: {
+    color: colors.poi.elevator,
+    icon: 'elevator',
+    iconSize: 20,
+    iconOffset: 12,
+    shape: (p) => <Polygon points="22,2 42,22 22,42 2,22" strokeLinejoin="round" {...p} />,
+  },
+  // Engelli WC: daire
+  accessible_wc: {
+    color: colors.poi.wc,
+    icon: 'wc',
+    iconSize: 26,
+    iconOffset: 9,
+    shape: (p) => <Circle cx={22} cy={22} r={19} {...p} />,
+  },
+  // Engelli otopark: yuvarlatılmış kare
+  accessible_parking: {
+    color: colors.poi.parking,
+    icon: 'local_parking',
+    iconSize: 26,
+    iconOffset: 9,
+    shape: (p) => <Rect x={4} y={4} width={36} height={36} rx={8} {...p} />,
+  },
+};
+
+interface PointMarkerViewProps {
+  kind: MapMarkerKind;
+  status: MapMarkerStatus;
+  kindLabel: string;
+  pendingLabel: string;
+}
+
+export function PointMarkerView({ kind, status, kindLabel, pendingLabel }: PointMarkerViewProps) {
+  const k = KIND_STYLES[kind];
+  const pending = status === 'pending';
+  // Onaylı: tür renginde dolgu, beyaz ikon. Beklemede: beyaz dolgu, tür renginde kesikli kenar
+  // ve ikon. Beyaz hale her iki durumda şeklin harita üstünde ayrışmasını sağlar.
+  const iconColor = pending ? k.color : colors.icon.onAction;
+
+  const label = (
+    <View style={styles.label}>
+      <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.labelText}>
+        {kindLabel}
+      </Text>
+      {pending ? (
+        <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.pendingText}>
+          {pendingLabel}
+        </Text>
+      ) : null}
+    </View>
+  );
+
+  return (
+    <View style={styles.root} testID={`point-marker-${kind}`}>
+      {/* Üstteki gizli kopya, işaretin merkezinin Marker koordinatında kalmasını sağlar
+          (anchor 0.5/0.5); etiket yüksekliği yazı ölçeğine göre değiştiği için bilinemez. */}
+      <View
+        style={styles.spacer}
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+      >
+        {label}
+      </View>
+      <View style={styles.shapeBox}>
+        <Svg width={BOX} height={BOX} viewBox={`0 0 ${BOX} ${BOX}`}>
+          {pending ? (
+            <>
+              {k.shape({
+                fill: colors.bg.surface,
+                stroke: colors.border.onMap,
+                strokeWidth: 6,
+              })}
+              {k.shape({
+                fill: colors.bg.surface,
+                stroke: k.color,
+                strokeWidth: stroke.strong,
+                strokeDasharray: DASH,
+              })}
+            </>
+          ) : (
+            k.shape({
+              fill: k.color,
+              stroke: colors.border.onMap,
+              strokeWidth: stroke.strong,
+            })
+          )}
+        </Svg>
+        <View style={[styles.icon, { top: k.iconOffset, left: k.iconOffset }]}>
+          <MaterialIcon name={k.icon} size={k.iconSize} color={iconColor} />
+        </View>
+      </View>
+      {label}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { alignItems: 'center' },
+  spacer: { opacity: 0 },
+  shapeBox: { width: BOX, height: BOX },
+  icon: { position: 'absolute' },
+  label: {
+    alignItems: 'center',
+    marginTop: space[1] / 2,
+    paddingHorizontal: space[1],
+    paddingVertical: 2,
+    borderRadius: 4,
+    backgroundColor: colors.bg.surface,
+  },
+  labelText: { ...typography.label, color: colors.text.primary },
+  pendingText: { ...typography.note, color: colors.text.secondary },
+});

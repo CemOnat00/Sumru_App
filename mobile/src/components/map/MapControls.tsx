@@ -1,0 +1,86 @@
+import { useTranslation } from 'react-i18next';
+import { Pressable, StyleSheet, View } from 'react-native';
+
+import { MaterialIcon } from '@/components/icons/MaterialIcon';
+import type { IconName } from '@/components/icons/paths';
+import { colors, radius, size, space, stroke } from '@/theme/tokens';
+
+interface MapControlsProps {
+  onZoomIn: () => void;
+  onZoomOut: () => void;
+  onLocate: () => void;
+  /**
+   * Konum izni var mı. false ise düğme görünür ve basılabilir kalır (basınca nedeni söylenir);
+   * durum accessibilityState ile bildirilir ve kenarlık kesikli olur (yalnızca renk/saydamlık değil).
+   */
+  locateAvailable: boolean;
+}
+
+interface ControlButtonProps {
+  icon: IconName;
+  label: string;
+  hint?: string;
+  disabled?: boolean;
+  onPress: () => void;
+  testID: string;
+}
+
+function ControlButton({ icon, label, hint, disabled, onPress, testID }: ControlButtonProps) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityHint={hint}
+      accessibilityState={{ disabled: disabled === true }}
+      onPress={onPress}
+      testID={testID}
+      style={[styles.button, disabled ? styles.buttonUnavailable : null]}
+    >
+      <MaterialIcon name={icon} size={24} color={colors.icon.primary} />
+    </Pressable>
+  );
+}
+
+// Haritanın hareketsiz alternatifleri (WCAG 2.5.1): yakınlaştır, uzaklaştır, konumuma git.
+export function MapControls({ onZoomIn, onZoomOut, onLocate, locateAvailable }: MapControlsProps) {
+  const { t } = useTranslation();
+  return (
+    <View style={styles.stack} pointerEvents="box-none">
+      <ControlButton
+        icon="add"
+        label={t('map.controls.zoomIn')}
+        onPress={onZoomIn}
+        testID="map-control-zoom-in"
+      />
+      <ControlButton
+        icon="remove"
+        label={t('map.controls.zoomOut')}
+        onPress={onZoomOut}
+        testID="map-control-zoom-out"
+      />
+      <ControlButton
+        icon="my_location"
+        label={t('map.controls.locate')}
+        hint={locateAvailable ? undefined : t('map.controls.locateUnavailableHint')}
+        disabled={!locateAvailable}
+        onPress={onLocate}
+        testID="map-control-locate"
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  stack: { gap: space[2], alignItems: 'flex-end', marginBottom: space[2] },
+  button: {
+    width: size.mapControl,
+    height: size.mapControl,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.md,
+    borderWidth: stroke.strong,
+    borderColor: colors.border.strong,
+    backgroundColor: colors.bg.surface,
+  },
+  buttonUnavailable: { borderStyle: 'dashed' },
+});

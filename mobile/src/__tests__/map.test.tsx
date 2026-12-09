@@ -3,7 +3,12 @@ import { render, screen } from '@testing-library/react-native';
 import { SumruMap } from '@/components/map';
 import { DEFAULT_REGION } from '@/config/default-region';
 import tr from '@/i18n/locales/tr.json';
-import { SAMPLE_ROUTE } from '@/spike/sample-route';
+
+const ROUTE = [
+  { latitude: 1, longitude: 2 },
+  { latitude: 3, longitude: 4 },
+  { latitude: 5, longitude: 6 },
+];
 
 // Not: react-native-maps taklittir (src/test/setup.ts). Bu testler "prop doğru geçti"yi sınar;
 // harita çizimi, işaretçi erişilebilirliği ve sağlayıcı davranışı cihazda doğrulanmadı.
@@ -29,9 +34,9 @@ describe('SumruMap', () => {
   });
 
   it('polyline koordinatlarını haritaya iletir', async () => {
-    await render(<SumruMap accessibilityLabel="harita" polyline={SAMPLE_ROUTE} />);
+    await render(<SumruMap accessibilityLabel="harita" polyline={ROUTE} />);
 
-    expect(screen.getByTestId('mock-polyline').props.coordinates).toEqual(SAMPLE_ROUTE);
+    expect(screen.getByTestId('mock-polyline').props.coordinates).toEqual(ROUTE);
   });
 
   it('etiketi ayrı accessible öğeye verir; sarmalayıcı ve MapView accessible olmaz', async () => {
@@ -80,7 +85,7 @@ describe('SumruMap', () => {
   });
 
   it('tek noktalı çizgiyi çizmez', async () => {
-    await render(<SumruMap accessibilityLabel="harita" polyline={[SAMPLE_ROUTE[0]]} />);
+    await render(<SumruMap accessibilityLabel="harita" polyline={[ROUTE[0]]} />);
 
     expect(screen.queryByTestId('mock-polyline')).toBeNull();
   });
@@ -129,6 +134,7 @@ describe('SumruMap', () => {
     expect(rendered[0].props.title).toBe('Başlık A');
     expect(rendered[0].props.accessibilityLabel).toBe('Etiket A');
     expect(rendered[0].props.coordinate).toEqual({ latitude: 1, longitude: 2 });
+    // Özel görünümsüz işaretçi hemen dondurulur.
     expect(rendered[0].props.tracksViewChanges).toBe(false);
     expect(rendered[1].props.title).toBe('Başlık B');
     // Etiket verilmezse title yedeği kullanılır.

@@ -1,3 +1,4 @@
+import * as Location from 'expo-location';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -13,10 +14,14 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { SumruMap } from '@/components/map';
+import { MapControls, SumruMap, type SumruMapHandle } from '@/components/map';
 import { useForegroundLocationStatus } from '@/location/useForegroundLocationStatus';
 import type { LocationStatus } from '@/location/useForegroundLocationStatus';
-import { SAMPLE_ROUTE } from '@/spike/sample-route';
+import { SAMPLE_POINT_ROWS } from '@/points/sample-points';
+import { toMapMarkers } from '@/points/to-map-markers';
+
+// ÖRNEK VERİ (T-57'de gerçek veriyle değişecek).
+const SAMPLE_MARKERS = toMapMarkers(SAMPLE_POINT_ROWS);
 
 const OVERLAY_MAX_HEIGHT_RATIO = 0.4;
 // WCAG 1.4.4: gövde metni %200'e kadar büyüyebilmeli; taşmayı ScrollView + maxHeight karşılar.
@@ -35,7 +40,15 @@ export default function HomeScreen() {
   const { height } = useWindowDimensions();
   const locationStatus = useForegroundLocationStatus();
 
-  const messageKey = locationMessageKey(locationStatus);
+  const mapRef = useRef<SumruMapHandle>(null);
+  // "Konumuma git" konumu alamazsa görünen/duyurulan hata metni için.
+  const [locateFailed, setLocateFailed] = useState(false);
+  // "Konumuma git"e her basışta artar: mesaj yeniden duyurulur (iOS: effect, Android: kart
+  // yeniden bağlanınca canlı bölge).
+  const [noticeTick, setNoticeTick] = useState(0);
+
+  const messageKey =
+    locationMessageKey(locationStatus) ?? (locateFailed ? 'map.location.error' : null);
   const message = messageKey ? t(messageKey) : null;
   const scrollRef = useRef<ScrollViewInstance>(null);
 
@@ -52,7 +65,31 @@ export default function HomeScreen() {
   // Metin ayrıca ekranda görünür (hiçbir bilgi yalnızca sesle verilmez).
   useEffect(() => {
     if (message && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(message);
-  }, [message]);
+  }, [message, noticeTick]);
+
+  // Konum yalnızca basınca, tek seferlik okunur; saklanmaz ve loglanmaz.
+  const handleLocate = useCallback(async () => {
+    if (locationStatus === 'pending') return;
+    if (locationStatus !== 'granted') {
+      setNoticeTick((n) => n + 1);
+      return;
+    }
+    try {
+      const position = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.Balanced,
+      });
+      setLocateFailed(false);
+      mapRef.current?.animateTo({
+        latitude: position.coords.latitude,
+        longitude: position.coords.longitude,
+      });
+    } catch {
+      setLocateFailed(true);
+      setNoticeTick((n) => n + 1);
+    }
+  }, [locationStatus]);
+  const handleZoomIn = useCallback(() => mapRef.current?.zoomIn(), []);
+  const handleZoomOut = useCallback(() => mapRef.current?.zoomOut(), []);
 
   // İçerik kaydırılabilir olduğunda kaydırma çubuğu kısa süre görünür (ipucu).
   const flashScrollbar = useCallback(() => scrollRef.current?.flashScrollIndicators?.(), []);
@@ -81,7 +118,7 @@ export default function HomeScreen() {
           {/* Android'de canlı bölge kapsayıcısı hep bağlı kalır (mesaj yokken yüksekliği 0). */}
           <View accessibilityLiveRegion={Platform.OS === 'android' ? 'polite' : undefined}>
             {message ? (
-              <View style={styles.card} accessible>
+              <View key={noticeTick} style={styles.card} accessible>
                 <Text maxFontSizeMultiplier={BODY_MAX_FONT_SCALE} style={styles.info}>
                   {message}
                 </Text>
@@ -103,11 +140,19 @@ export default function HomeScreen() {
         </ScrollView>
       </SafeAreaView>
       <SumruMap
+        ref={mapRef}
         accessibilityLabel={t('home.mapLabel')}
-        polyline={SAMPLE_ROUTE}
+        markers={SAMPLE_MARKERS}
         showsUserLocation={locationStatus === 'granted'}
         mapPadding={mapPadding}
-      />
+      >
+        <MapControls
+          onZoomIn={handleZoomIn}
+          onZoomOut={handleZoomOut}
+          onLocate={handleLocate}
+          locateAvailable={locationStatus === 'granted'}
+        />
+      </SumruMap>
     </View>
   );
 }

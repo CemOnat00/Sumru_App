@@ -28,7 +28,8 @@ Mevcut düzen (T-22 sonrası, katmanlar gerektikçe eklenir; Cem'in onayı bekle
 - `src/config/` ayar dosyaları (`default-region.ts` KTÜ başlangıç bölgesi, ileride bölge verisinden; `maps.ts`)
 - `src/location/` ön plan konum izni hook'u
 - `src/i18n/` i18next başlatma + `locales/tr.json`
-- `src/spike/` örnek/sahte veri, T-51'de silinecek
+- `src/points/` nokta tipleri (API sözleşmesi), `BboxPointRow` -> harita işaretçisi dönüştürücüsü, örnek veri (T-57'de gerçek veriyle değişecek)
+- `src/theme/tokens.ts` Figma tasarım token'ları; `src/components/icons/` Material Symbols SVG yolları (Apache-2.0)
 - `src/__tests__/`, `src/test/setup.ts` testler ve kurulum
 Sabit kural: harita çağrıları yalnızca harita sarmalayıcı bileşeninden geçer.
 
@@ -66,6 +67,7 @@ E-posta + şifre (Supabase Auth); harita girişsiz açılır. Oturum belirteci e
 | 2026-11-29 | T-22: Expo SDK 58, `app.config.ts`, uygulama kimliği `com.sumru.app` (varsayım; Cem itiraz etmedi), harita anahtarları react-native-maps eklentisine ortam değişkeninden verilir, `react-dom` override 19.3.0 | Expo/SDK uyumu; Google altlığı için anahtar bağlama | Eski `ios.config`/`android.config` (anahtarı bağlamıyordu) | Tech Lead, ajan bulgusuyla |
 | 2026-11-29 | Harita sağlayıcısı yalnızca anahtar varken Google'a zorlanır; anahtarsız iOS Apple Maps'e düşebilir (yalnızca geliştirme) | Anahtarsız zorlamak native hata verir | Her zaman Google | Tech Lead, reviewer bulgusuyla |
 | 2026-11-04 | GitHub kapsamı: kod + CLAUDE.md + mobile/ + .github/; Dokumanlar/ ve PO not defteri ignore | Kişisel/iç belgeler repoya girmez | Belgeler de girsin | Cem |
+| 2026-12-09 | T-51: `react-native-svg` eklendi (Expo SDK uyumlu sürüm, `expo install`) | Figma'daki işaretçi şekilleri (üçgen, eşkenar dörtgen, kesikli kenar) ve Material Symbols ikonları SVG ister; `@expo/vector-icons` kullanılmaz (Cem kararı, 8 Aralık) | `@expo/vector-icons`; PNG ikon | Cem |
 
 ## 11. Açık sorular
 Kapandı (2026-11-04, Cem): test çatısı jest-expo + @testing-library/react-native; paket yöneticisi npm; GitHub'a kod, mobile/, .github/ ve CLAUDE.md girer, Dokumanlar/ ve PO not defteri girmez; T-20 ve T-22 henüz yapılmadı.

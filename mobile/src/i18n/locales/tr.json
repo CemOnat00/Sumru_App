@@ -2,7 +2,7 @@
   "home": {
     "title": "Sumru",
     "subtitle": "Erişilebilir kampüs navigasyonu",
-    "mapLabel": "Harita. Örnek bir rota çizgisi gösteriliyor."
+    "mapLabel": "Harita. Örnek erişilebilirlik noktaları gösteriliyor."
   },
   "map": {
     "attribution": "© OpenStreetMap katkıcıları",
@@ -11,6 +11,25 @@
       "denied": "Konum izni verilmedi. Harita, konumunuz gösterilmeden açıldı. İzin vermek için cihaz ayarlarına gidin.",
       "servicesDisabled": "Konum servisi kapalı. Açmak için cihaz ayarlarına gidin.",
       "error": "Konumunuz şu an alınamadı. Birazdan uygulamayı yeniden açmayı deneyin."
+    },
+    "controls": {
+      "zoomIn": "Yakınlaştır",
+      "zoomOut": "Uzaklaştır",
+      "locate": "Konumuma git",
+      "locateUnavailableHint": "Konum izni verilmediği için kullanılamıyor. Nedeni söylemek için dokunun."
     }
+  },
+  "points": {
+    "type": {
+      "ramp": "Rampa",
+      "elevator": "Asansör",
+      "accessible_wc": "Engelli WC",
+      "accessible_parking": "Engelli otopark"
+    },
+    "status": {
+      "pending": "Onay bekliyor"
+    },
+    "a11yLabel": "{{type}}, {{name}}",
+    "a11yLabelPending": "{{type}}, {{name}}, onay bekliyor"
   }
 }
