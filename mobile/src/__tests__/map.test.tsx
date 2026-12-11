@@ -117,7 +117,7 @@ describe('SumruMap', () => {
     }
   });
 
-  it('işaretçileri key, title ve accessibilityLabel (yedek: title) ile eşler, tracksViewChanges kapalıdır', async () => {
+  it('işaretçileri key, title (= etiket) ve accessibilityLabel ile eşler, tracksViewChanges kapalıdır', async () => {
     const markers = [
       {
         id: 'a',
@@ -131,7 +131,9 @@ describe('SumruMap', () => {
 
     const rendered = screen.getAllByTestId('mock-marker');
     expect(rendered).toHaveLength(2);
-    expect(rendered[0].props.title).toBe('Başlık A');
+    // Google SDK title'dan okuyabilir: title tam etiketle aynıdır; description gönderilmez.
+    expect(rendered[0].props.title).toBe('Etiket A');
+    expect(rendered[0].props.description).toBeUndefined();
     expect(rendered[0].props.accessibilityLabel).toBe('Etiket A');
     expect(rendered[0].props.coordinate).toEqual({ latitude: 1, longitude: 2 });
     // Özel görünümsüz işaretçi hemen dondurulur.

@@ -1,6 +1,6 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import * as Location from 'expo-location';
-import { StyleSheet } from 'react-native';
+import { AccessibilityInfo, Platform, ScrollView, StyleSheet } from 'react-native';
 
 import HomeScreen from '@/app/index';
 import { DEFAULT_REGION } from '@/config/default-region';
@@ -73,8 +73,8 @@ describe('harita düğmeleri', () => {
   it('izin varken konumuma git, kullanıcı konumuna gider', async () => {
     await render(<HomeScreen />);
     await waitFor(() =>
-      expect(button(tr.map.controls.locate).props.accessibilityState).toEqual(
-        expect.objectContaining({ disabled: false }),
+      expect(StyleSheet.flatten(button(tr.map.controls.locate).props.style).borderStyle).not.toBe(
+        'dashed',
       ),
     );
 
@@ -94,7 +94,8 @@ describe('harita düğmeleri', () => {
     await screen.findByText(tr.map.location.denied);
 
     const locate = button(tr.map.controls.locate);
-    expect(locate.props.accessibilityState).toEqual(expect.objectContaining({ disabled: true }));
+    // disabled bildirilmez (ekran okuyucu pasif sanmasın); durum ipucu ve kesikli kenarla verilir.
+    expect(locate.props.accessibilityState?.disabled).toBeFalsy();
     expect(locate.props.accessibilityHint).toBe(tr.map.controls.locateUnavailableHint);
     expect(StyleSheet.flatten(locate.props.style).borderStyle).toBe('dashed');
 
@@ -109,13 +110,135 @@ describe('harita düğmeleri', () => {
     getPosition.mockRejectedValueOnce(new Error('x'));
     await render(<HomeScreen />);
     await waitFor(() =>
-      expect(button(tr.map.controls.locate).props.accessibilityState).toEqual(
-        expect.objectContaining({ disabled: false }),
+      expect(StyleSheet.flatten(button(tr.map.controls.locate).props.style).borderStyle).not.toBe(
+        'dashed',
       ),
     );
 
     await fireEvent.press(button(tr.map.controls.locate));
 
     expect(await screen.findByText(tr.map.location.error)).toBeTruthy();
+  });
+
+  it('zoom out üst sınırı aşmaz', async () => {
+    await render(<HomeScreen />);
+
+    for (let i = 0; i < 30; i++) await fireEvent.press(button(tr.map.controls.zoomOut));
+
+    expect(mapMock.animateToRegion.mock.lastCall?.[0].latitudeDelta).toBeLessThanOrEqual(90);
+  });
+
+  it('animasyon sürerken gelen onRegionChangeComplete hedefi ezmez; sonra gelen kullanıcı hareketi geçerlidir', async () => {
+    jest.useFakeTimers();
+    try {
+      await render(<HomeScreen />);
+      const d = DEFAULT_REGION.latitudeDelta;
+      const fire = (r: object) =>
+        screen.getByTestId('mock-map-view').props.onRegionChangeComplete(r);
+
+      await fireEvent.press(button(tr.map.controls.zoomIn));
+      // Eski bölgeyle gelen (iptal edilen/ara animasyon) olay yok sayılır.
+      fire({ ...DEFAULT_REGION });
+      await fireEvent.press(button(tr.map.controls.zoomIn));
+      expect(mapMock.animateToRegion.mock.lastCall?.[0].latitudeDelta).toBeCloseTo(d / 4);
+
+      // Animasyon bittikten sonra kullanıcının kaydırması hedef olur.
+      await act(async () => {
+        jest.advanceTimersByTime(1000);
+      });
+      fire({ latitude: 5, longitude: 6, latitudeDelta: 0.1, longitudeDelta: 0.1 });
+      await fireEvent.press(button(tr.map.controls.zoomIn));
+      expect(mapMock.animateToRegion.mock.lastCall?.[0]).toEqual(
+        expect.objectContaining({ latitude: 5, longitude: 6, latitudeDelta: 0.05 }),
+      );
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('hareketi azalt açıksa animasyon süresi 0, değilse 250', async () => {
+    const spy = jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
+    const { unmount } = await render(<HomeScreen />);
+    await act(async () => {});
+    await fireEvent.press(button(tr.map.controls.zoomIn));
+    expect(mapMock.animateToRegion.mock.lastCall?.[1]).toBe(0);
+    await unmount();
+
+    spy.mockResolvedValue(false);
+    await render(<HomeScreen />);
+    await act(async () => {});
+    await fireEvent.press(button(tr.map.controls.zoomIn));
+    expect(mapMock.animateToRegion.mock.lastCall?.[1]).toBe(250);
+  });
+
+  describe('izinsiz konuma git geri bildirimi', () => {
+    const scrollTo = () => ScrollView.prototype.scrollTo as unknown as jest.Mock;
+    const noticeBorder = () =>
+      StyleSheet.flatten(screen.getByTestId('location-notice').props.style).borderWidth;
+
+    it('iOS: üst liste başa kaydırılır, kart vurgulanır (süre sonunda söner), duyuru bir kez okunur', async () => {
+      jest.useFakeTimers();
+      jest.replaceProperty(Platform, 'OS', 'ios');
+      const announce = jest
+        .spyOn(AccessibilityInfo, 'announceForAccessibility')
+        .mockImplementation(() => {});
+      announce.mockClear();
+      try {
+        getPermission.mockResolvedValue(response(false));
+        await render(<HomeScreen />);
+        await screen.findByText(tr.map.location.denied);
+        expect(announce).toHaveBeenCalledTimes(1);
+        expect(noticeBorder()).toBeUndefined();
+        scrollTo().mockClear();
+
+        await fireEvent.press(button(tr.map.controls.locate));
+
+        expect(scrollTo()).toHaveBeenCalledWith({ y: 0, animated: true });
+        expect(noticeBorder()).toBe(2);
+        expect(announce).toHaveBeenCalledTimes(2); // basış başına tek duyuru
+        await act(async () => {
+          jest.advanceTimersByTime(2000);
+        });
+        expect(noticeBorder()).toBeUndefined();
+      } finally {
+        jest.useRealTimers();
+        jest.restoreAllMocks();
+      }
+    });
+
+    it('Android: kart yeniden bağlanır (canlı bölge), announce kullanılmaz', async () => {
+      jest.replaceProperty(Platform, 'OS', 'android');
+      const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+      announce.mockClear();
+      getPermission.mockResolvedValue(response(false));
+      await render(<HomeScreen />);
+      const first = await screen.findByTestId('location-notice');
+
+      await fireEvent.press(button(tr.map.controls.locate));
+
+      expect(screen.getByTestId('location-notice')).not.toBe(first);
+      expect(announce).not.toHaveBeenCalled();
+      jest.restoreAllMocks();
+    });
+
+    it('izin sorgusu sürerken basılırsa kısa "bekleniyor" mesajı görünür ve söner', async () => {
+      jest.useFakeTimers();
+      try {
+        getPermission.mockReturnValue(new Promise(() => {}));
+        await render(<HomeScreen />);
+        expect(screen.queryByText(tr.map.location.pending)).toBeNull();
+
+        await fireEvent.press(button(tr.map.controls.locate));
+
+        expect(screen.getByText(tr.map.location.pending)).toBeTruthy();
+        expect(getPosition).not.toHaveBeenCalled();
+        await act(async () => {
+          jest.advanceTimersByTime(5000);
+        });
+        expect(screen.queryByText(tr.map.location.pending)).toBeNull();
+      } finally {
+        jest.useRealTimers();
+      }
+    });
   });
 });

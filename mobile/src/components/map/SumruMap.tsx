@@ -1,6 +1,6 @@
-import { memo, useCallback, useImperativeHandle, useMemo, useRef } from 'react';
+import { memo, useCallback, useEffect, useImperativeHandle, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import MapView, { Polyline, PROVIDER_GOOGLE } from 'react-native-maps';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -15,6 +15,9 @@ const ROUTE_WIDTH = 6;
 // WCAG 1.4.4: metin %200'e kadar büyüyebilmeli.
 const OVERLAY_MAX_FONT_SCALE = 2;
 const ZOOM_ANIMATION_MS = 250;
+// Animasyon sürerken gelen onRegionChangeComplete olayları (ara/iptal edilen animasyonlar)
+// hedef bölgeyi ezmesin diye, animasyon süresi + bu pay kadar yok sayılır.
+const REGION_EVENT_GRACE_MS = 150;
 // Yakınlaştırma sınırları (derece cinsinden görünür alan).
 const MIN_DELTA = 0.0005;
 const MAX_DELTA = 90;
@@ -36,13 +39,35 @@ function SumruMapComponent({
   const { t } = useTranslation();
   const googleConfigured = isGoogleMapsConfigured();
   const mapRef = useRef<MapView>(null);
-  // Son bilinen/hedeflenen bölge; art arda basışlar animasyon bitmeden de doğru birikir.
+  const { fontScale } = useWindowDimensions();
+  // Hedef bölge; art arda basışlar animasyon bitmeden de doğru birikir.
   const regionRef = useRef<MapRegion>(initialRegion);
+  const ignoreRegionEventsUntil = useRef(0);
+
+  // Hareketi azalt açıksa animasyon süresi 0 (WCAG 2.3.3).
+  const reduceMotion = useRef(false);
+  useEffect(() => {
+    let active = true;
+    void AccessibilityInfo.isReduceMotionEnabled?.()
+      .then((v) => {
+        if (active) reduceMotion.current = v;
+      })
+      .catch(() => {});
+    const sub = AccessibilityInfo.addEventListener?.('reduceMotionChanged', (v) => {
+      reduceMotion.current = v;
+    });
+    return () => {
+      active = false;
+      sub?.remove?.();
+    };
+  }, []);
 
   useImperativeHandle(ref, () => {
     const go = (region: MapRegion) => {
+      const duration = reduceMotion.current ? 0 : ZOOM_ANIMATION_MS;
       regionRef.current = region;
-      mapRef.current?.animateToRegion(region, ZOOM_ANIMATION_MS);
+      ignoreRegionEventsUntil.current = Date.now() + duration + REGION_EVENT_GRACE_MS;
+      mapRef.current?.animateToRegion(region, duration);
     };
     const zoomBy = (factor: number) => {
       const r = regionRef.current;
@@ -73,7 +98,7 @@ function SumruMapComponent({
         latitudeDelta: region.latitudeDelta,
         longitudeDelta: region.longitudeDelta,
       };
-      regionRef.current = next;
+      if (Date.now() >= ignoreRegionEventsUntil.current) regionRef.current = next;
       onRegionChange?.(next);
     },
     [onRegionChange],
@@ -103,17 +128,23 @@ function SumruMapComponent({
         const kindLabel = m.kind ? t(`points.type.${m.kind}`) : undefined;
         const pending = m.status === 'pending';
         const name = m.title?.trim();
-        let accessibilityLabel = m.accessibilityLabel ?? m.title;
-        if (!m.accessibilityLabel && kindLabel) {
-          const type = kindLabel;
-          accessibilityLabel = pending
-            ? t('points.a11yLabelPending', { type, name: name || type })
-            : t('points.a11yLabel', { type, name: name || type });
+        // Etiket: özel etiket > "Tür, ad" (ad boşsa yalnızca tür) > title. Onay bekleyen
+        // noktada "onay bekliyor" eki her durumda eklenir.
+        let accessibilityLabel =
+          m.accessibilityLabel ??
+          (kindLabel
+            ? name
+              ? t('points.a11yLabel', { type: kindLabel, name })
+              : kindLabel
+            : m.title);
+        if (pending && accessibilityLabel) {
+          accessibilityLabel = t('points.a11yLabelPending', { label: accessibilityLabel });
         }
         return (
           <MapPointMarker
-            // Görünümü etkileyen alanlar key'de: değişince Marker yeniden çizilir (bkz. MapPointMarker).
-            key={`${m.id}|${m.kind ?? ''}|${m.status ?? ''}|${accessibilityLabel ?? ''}`}
+            // Görünümü etkileyen alanlar (yazı ölçeği dahil) key'de: değişince Marker yeniden
+            // bağlanır ve bitmap'i yeniden çizilir (bkz. MapPointMarker).
+            key={`${m.id}|${m.kind ?? ''}|${m.status ?? ''}|${accessibilityLabel ?? ''}|${fontScale}`}
             marker={m}
             accessibilityLabel={accessibilityLabel}
             kindLabel={kindLabel}
@@ -121,7 +152,7 @@ function SumruMapComponent({
           />
         );
       }),
-    [markers, t],
+    [markers, t, fontScale],
   );
 
   return (

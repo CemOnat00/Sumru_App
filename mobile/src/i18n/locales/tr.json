@@ -8,15 +8,16 @@
     "attribution": "© OpenStreetMap katkıcıları",
     "noKey": "Harita sağlayıcı anahtarı tanımlı değil; harita altlığı görünmeyebilir.",
     "location": {
-      "denied": "Konum izni verilmedi. Harita, konumunuz gösterilmeden açıldı. İzin vermek için cihaz ayarlarına gidin.",
+      "denied": "Konum izni yok. Haritayı yine kullanabilirsiniz; konum için Ayarlar'dan izin verin.",
       "servicesDisabled": "Konum servisi kapalı. Açmak için cihaz ayarlarına gidin.",
-      "error": "Konumunuz şu an alınamadı. Birazdan uygulamayı yeniden açmayı deneyin."
+      "error": "Konumunuz şu an alınamadı. Birazdan uygulamayı yeniden açmayı deneyin.",
+      "pending": "Konum izni bekleniyor."
     },
     "controls": {
       "zoomIn": "Yakınlaştır",
       "zoomOut": "Uzaklaştır",
       "locate": "Konumuma git",
-      "locateUnavailableHint": "Konum izni verilmediği için kullanılamıyor. Nedeni söylemek için dokunun."
+      "locateUnavailableHint": "Konum izni yok. Dokunursanız nedeni gösterilir."
     }
   },
   "points": {
@@ -30,6 +31,6 @@
       "pending": "Onay bekliyor"
     },
     "a11yLabel": "{{type}}, {{name}}",
-    "a11yLabelPending": "{{type}}, {{name}}, onay bekliyor"
+    "a11yLabelPending": "{{label}}, onay bekliyor"
   }
 }

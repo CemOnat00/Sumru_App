@@ -10,8 +10,9 @@ interface MapControlsProps {
   onZoomOut: () => void;
   onLocate: () => void;
   /**
-   * Konum izni var mı. false ise düğme görünür ve basılabilir kalır (basınca nedeni söylenir);
-   * durum accessibilityState ile bildirilir ve kenarlık kesikli olur (yalnızca renk/saydamlık değil).
+   * Konum izni var mı. false ise düğme görünür ve basılabilir kalır (basınca nedeni gösterilir);
+   * durum ipucu metniyle söylenir ve kenarlık kesikli olur (yalnızca renk/saydamlık değil).
+   * accessibilityState.disabled kullanılmaz: ekran okuyucu düğmeyi pasif sanıp dokunulamaz bulurdu.
    */
   locateAvailable: boolean;
 }
@@ -20,21 +21,20 @@ interface ControlButtonProps {
   icon: IconName;
   label: string;
   hint?: string;
-  disabled?: boolean;
+  unavailable?: boolean;
   onPress: () => void;
   testID: string;
 }
 
-function ControlButton({ icon, label, hint, disabled, onPress, testID }: ControlButtonProps) {
+function ControlButton({ icon, label, hint, unavailable, onPress, testID }: ControlButtonProps) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint={hint}
-      accessibilityState={{ disabled: disabled === true }}
       onPress={onPress}
       testID={testID}
-      style={[styles.button, disabled ? styles.buttonUnavailable : null]}
+      style={[styles.button, unavailable ? styles.buttonUnavailable : null]}
     >
       <MaterialIcon name={icon} size={24} color={colors.icon.primary} />
     </Pressable>
@@ -62,7 +62,7 @@ export function MapControls({ onZoomIn, onZoomOut, onLocate, locateAvailable }: 
         icon="my_location"
         label={t('map.controls.locate')}
         hint={locateAvailable ? undefined : t('map.controls.locateUnavailableHint')}
-        disabled={!locateAvailable}
+        unavailable={!locateAvailable}
         onPress={onLocate}
         testID="map-control-locate"
       />

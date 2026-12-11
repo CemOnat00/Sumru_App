@@ -26,7 +26,8 @@ interface KindStyle {
   color: string;
   icon: IconName;
   iconSize: number;
-  iconOffset: number;
+  iconX: number;
+  iconY: number;
   shape: (p: ShapeProps) => ReactElement;
 }
 
@@ -35,16 +36,18 @@ const KIND_STYLES: Record<MapMarkerKind, KindStyle> = {
   ramp: {
     color: colors.poi.ramp,
     icon: 'accessible_forward',
-    iconSize: 20,
-    iconOffset: 14,
+    iconSize: 16,
+    iconX: 14,
+    iconY: 21,
     shape: (p) => <Polygon points="22,4 40,38 4,38" strokeLinejoin="round" {...p} />,
   },
   // Asansör: eşkenar dörtgen
   elevator: {
     color: colors.poi.elevator,
     icon: 'elevator',
-    iconSize: 20,
-    iconOffset: 12,
+    iconSize: 18,
+    iconX: 13,
+    iconY: 13,
     shape: (p) => <Polygon points="22,2 42,22 22,42 2,22" strokeLinejoin="round" {...p} />,
   },
   // Engelli WC: daire
@@ -52,7 +55,8 @@ const KIND_STYLES: Record<MapMarkerKind, KindStyle> = {
     color: colors.poi.wc,
     icon: 'wc',
     iconSize: 26,
-    iconOffset: 9,
+    iconX: 9,
+    iconY: 9,
     shape: (p) => <Circle cx={22} cy={22} r={19} {...p} />,
   },
   // Engelli otopark: yuvarlatılmış kare
@@ -60,7 +64,8 @@ const KIND_STYLES: Record<MapMarkerKind, KindStyle> = {
     color: colors.poi.parking,
     icon: 'local_parking',
     iconSize: 26,
-    iconOffset: 9,
+    iconX: 9,
+    iconY: 9,
     shape: (p) => <Rect x={4} y={4} width={36} height={36} rx={8} {...p} />,
   },
 };
@@ -93,16 +98,18 @@ export function PointMarkerView({ kind, status, kindLabel, pendingLabel }: Point
   );
 
   return (
-    <View style={styles.root} testID={`point-marker-${kind}`}>
-      {/* Üstteki gizli kopya, işaretin merkezinin Marker koordinatında kalmasını sağlar
-          (anchor 0.5/0.5); etiket yüksekliği yazı ölçeğine göre değiştiği için bilinemez. */}
-      <View
-        style={styles.spacer}
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-      >
-        {label}
-      </View>
+    // Anlam Marker'ın accessibilityLabel/title'ında; çizim ekran okuyucudan gizlenir.
+    <View
+      style={styles.root}
+      testID={`point-marker-${kind}`}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
+      {/* Üstteki görünmez etiket kopyası işaretin merkezini Marker koordinatında tutar
+          (anchor 0.5/0.5). Kaldırılmadı: etiket yüksekliği yazı ölçeğine ve satır sayısına bağlı;
+          anchor'ı onLayout ile ölçüp güncellemek, Marker bitmap'i dondurulduktan sonra cihazda
+          güvenilir değil (doğrulanmadı). */}
+      <View style={styles.spacer}>{label}</View>
       <View style={styles.shapeBox}>
         <Svg width={BOX} height={BOX} viewBox={`0 0 ${BOX} ${BOX}`}>
           {pending ? (
@@ -127,7 +134,7 @@ export function PointMarkerView({ kind, status, kindLabel, pendingLabel }: Point
             })
           )}
         </Svg>
-        <View style={[styles.icon, { top: k.iconOffset, left: k.iconOffset }]}>
+        <View style={[styles.icon, { top: k.iconY, left: k.iconX }]}>
           <MaterialIcon name={k.icon} size={k.iconSize} color={iconColor} />
         </View>
       </View>

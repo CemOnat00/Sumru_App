@@ -1,4 +1,5 @@
-import { act, render, screen } from '@testing-library/react-native';
+import { act, isHiddenFromAccessibility, render, screen } from '@testing-library/react-native';
+import { Dimensions } from 'react-native';
 
 import { SumruMap } from '@/components/map';
 import type { MapMarkerData, MapMarkerKind } from '@/components/map';
@@ -8,6 +9,8 @@ import tr from '@/i18n/locales/tr.json';
 // VoiceOver'ın işaretçi etiketini okuması doğrulanmadı.
 
 const KINDS: MapMarkerKind[] = ['ramp', 'elevator', 'accessible_wc', 'accessible_parking'];
+
+const HIDDEN = { includeHiddenElements: true };
 
 const marker = (kind: MapMarkerKind, over: Partial<MapMarkerData> = {}): MapMarkerData => ({
   id: kind,
@@ -23,12 +26,17 @@ describe('nokta işaretçileri', () => {
     await render(<SumruMap accessibilityLabel="harita" markers={[marker(kind)]} />);
 
     const type = tr.points.type[kind];
-    expect(screen.getByText(type)).toBeTruthy();
-    expect(screen.getByTestId(`point-marker-${kind}`)).toBeTruthy();
-    expect(screen.queryByText(tr.points.status.pending)).toBeNull();
+    // Çizim ekran okuyucudan gizlidir (anlam Marker etiketinde); metin yine de görsel olarak var
+    // (biri yer tutucu kopya).
+    expect(screen.getAllByText(type, HIDDEN).length).toBeGreaterThanOrEqual(1);
+    const view = screen.getByTestId(`point-marker-${kind}`, HIDDEN);
+    expect(isHiddenFromAccessibility(view)).toBe(true);
+    expect(screen.queryByText(type)).toBeNull();
+    expect(screen.queryByText(tr.points.status.pending, HIDDEN)).toBeNull();
     const m = screen.getByTestId('mock-marker');
     expect(m.props.accessibilityLabel).toBe(`${type}, Ad ${kind}`);
-    expect(m.props.title).toBe(`Ad ${kind}`);
+    expect(m.props.title).toBe(`${type}, Ad ${kind}`);
+    expect(m.props.description).toBeUndefined();
   });
 
   it('tür adları karar metinleriyle aynıdır', () => {
@@ -45,19 +53,78 @@ describe('nokta işaretçileri', () => {
       <SumruMap accessibilityLabel="harita" markers={[marker(kind, { status: 'pending' })]} />,
     );
 
-    expect(screen.getByText(tr.points.status.pending)).toBeTruthy();
-    expect(screen.getByText(tr.points.type[kind])).toBeTruthy();
-    expect(screen.getByTestId('mock-marker').props.accessibilityLabel).toBe(
-      `${tr.points.type[kind]}, Ad ${kind}, onay bekliyor`,
-    );
+    expect(screen.getAllByText(tr.points.status.pending, HIDDEN).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(tr.points.type[kind], HIDDEN).length).toBeGreaterThanOrEqual(1);
+    const expected = `${tr.points.type[kind]}, Ad ${kind}, onay bekliyor`;
+    expect(screen.getByTestId('mock-marker').props.accessibilityLabel).toBe(expected);
+    expect(screen.getByTestId('mock-marker').props.title).toBe(expected);
   });
 
-  it('ad boşsa etikette tür adı yedek olarak kullanılır', async () => {
-    await render(
+  it('ad boşsa etikette yalnızca tür yazar (tekrar yok); pending eki korunur', async () => {
+    const { rerender } = await render(
       <SumruMap accessibilityLabel="harita" markers={[marker('ramp', { title: ' ' })]} />,
     );
+    expect(screen.getByTestId('mock-marker').props.accessibilityLabel).toBe('Rampa');
 
-    expect(screen.getByTestId('mock-marker').props.accessibilityLabel).toBe('Rampa, Rampa');
+    await rerender(
+      <SumruMap
+        accessibilityLabel="harita"
+        markers={[marker('ramp', { title: '', status: 'pending' })]}
+      />,
+    );
+    expect(screen.getByTestId('mock-marker').props.accessibilityLabel).toBe('Rampa, onay bekliyor');
+  });
+
+  it('özel accessibilityLabel verilse de pending eki kaybolmaz', async () => {
+    await render(
+      <SumruMap
+        accessibilityLabel="harita"
+        markers={[marker('ramp', { accessibilityLabel: 'Özel', status: 'pending' })]}
+      />,
+    );
+
+    expect(screen.getByTestId('mock-marker').props.accessibilityLabel).toBe('Özel, onay bekliyor');
+  });
+
+  it('unmount olunca dondurma zamanlayıcısı temizlenir', async () => {
+    jest.useFakeTimers();
+    try {
+      const clear = jest.spyOn(globalThis, 'clearTimeout');
+      const { unmount } = await render(
+        <SumruMap accessibilityLabel="harita" markers={[marker('ramp')]} />,
+      );
+      clear.mockClear();
+
+      await unmount();
+
+      expect(clear).toHaveBeenCalled();
+      clear.mockRestore();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('yazı ölçeği değişince işaretçi yeniden bağlanır (yeniden çizim için izleme açılır)', async () => {
+    jest.useFakeTimers();
+    const original = Dimensions.get('window');
+    try {
+      await render(<SumruMap accessibilityLabel="harita" markers={[marker('ramp')]} />);
+      await act(async () => {
+        jest.advanceTimersByTime(1000);
+      });
+      expect(screen.getByTestId('mock-marker').props.tracksViewChanges).toBe(false);
+
+      await act(async () => {
+        Dimensions.set({ window: { ...original, fontScale: original.fontScale + 1 } });
+      });
+
+      expect(screen.getByTestId('mock-marker').props.tracksViewChanges).toBe(true);
+    } finally {
+      jest.useRealTimers();
+      await act(async () => {
+        Dimensions.set({ window: original });
+      });
+    }
   });
 
   it('özel görünüm ilk çizimden sonra dondurulur (tracksViewChanges=false)', async () => {

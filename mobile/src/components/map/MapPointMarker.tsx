@@ -35,8 +35,9 @@ function MapPointMarkerComponent({
   return (
     <Marker
       coordinate={marker.coordinate}
-      title={marker.title}
-      description={marker.description}
+      // Google SDK işaretçiyi title'dan okuyabilir: tam etiket ("Tür, ad[, onay bekliyor]").
+      // description gönderilmez (çift okuma).
+      title={accessibilityLabel}
       accessibilityLabel={accessibilityLabel}
       anchor={hasCustomView ? CENTER_ANCHOR : undefined}
       tracksViewChanges={tracksViewChanges}

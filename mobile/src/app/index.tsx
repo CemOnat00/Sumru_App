@@ -19,6 +19,7 @@ import { useForegroundLocationStatus } from '@/location/useForegroundLocationSta
 import type { LocationStatus } from '@/location/useForegroundLocationStatus';
 import { SAMPLE_POINT_ROWS } from '@/points/sample-points';
 import { toMapMarkers } from '@/points/to-map-markers';
+import { colors, stroke } from '@/theme/tokens';
 
 // ÖRNEK VERİ (T-57'de gerçek veriyle değişecek).
 const SAMPLE_MARKERS = toMapMarkers(SAMPLE_POINT_ROWS);
@@ -27,6 +28,9 @@ const OVERLAY_MAX_HEIGHT_RATIO = 0.4;
 // WCAG 1.4.4: gövde metni %200'e kadar büyüyebilmeli; taşmayı ScrollView + maxHeight karşılar.
 const BODY_MAX_FONT_SCALE = 2;
 const TITLE_MAX_FONT_SCALE = 1.3;
+// "Konumuma git" bilgi kartı: vurgu süresi ve (izin beklerken) kartın ekranda kalma süresi.
+const HIGHLIGHT_MS = 1500;
+const PENDING_NOTICE_MS = 4000;
 
 function locationMessageKey(status: LocationStatus) {
   if (status === 'denied') return 'map.location.denied';
@@ -46,9 +50,25 @@ export default function HomeScreen() {
   // "Konumuma git"e her basışta artar: mesaj yeniden duyurulur (iOS: effect, Android: kart
   // yeniden bağlanınca canlı bölge).
   const [noticeTick, setNoticeTick] = useState(0);
+  // Basış sonrası mesaj kartı kısa süre kalın kenarlıkla vurgulanır (renkten bağımsız ipucu).
+  const [highlight, setHighlight] = useState(false);
+  // İzin sorgusu sürerken basılırsa kısa "bekleniyor" mesajı.
+  const [pendingNotice, setPendingNotice] = useState(false);
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  useEffect(
+    () => () => {
+      timers.current.forEach(clearTimeout);
+    },
+    [],
+  );
 
   const messageKey =
-    locationMessageKey(locationStatus) ?? (locateFailed ? 'map.location.error' : null);
+    locationMessageKey(locationStatus) ??
+    (locateFailed
+      ? 'map.location.error'
+      : locationStatus === 'pending' && pendingNotice
+        ? 'map.location.pending'
+        : null);
   const message = messageKey ? t(messageKey) : null;
   const scrollRef = useRef<ScrollViewInstance>(null);
 
@@ -68,10 +88,23 @@ export default function HomeScreen() {
   }, [message, noticeTick]);
 
   // Konum yalnızca basınca, tek seferlik okunur; saklanmaz ve loglanmaz.
+  // Görünür geri bildirim: kart başa kaydırılır ve vurgulanır; duyuru tek kanaldan bir kez.
+  const showNotice = useCallback(() => {
+    setNoticeTick((n) => n + 1);
+    setHighlight(true);
+    scrollRef.current?.scrollTo?.({ y: 0, animated: true });
+    timers.current.push(setTimeout(() => setHighlight(false), HIGHLIGHT_MS));
+  }, []);
+
   const handleLocate = useCallback(async () => {
-    if (locationStatus === 'pending') return;
+    if (locationStatus === 'pending') {
+      setPendingNotice(true);
+      timers.current.push(setTimeout(() => setPendingNotice(false), PENDING_NOTICE_MS));
+      showNotice();
+      return;
+    }
     if (locationStatus !== 'granted') {
-      setNoticeTick((n) => n + 1);
+      showNotice();
       return;
     }
     try {
@@ -85,9 +118,9 @@ export default function HomeScreen() {
       });
     } catch {
       setLocateFailed(true);
-      setNoticeTick((n) => n + 1);
+      showNotice();
     }
-  }, [locationStatus]);
+  }, [locationStatus, showNotice]);
   const handleZoomIn = useCallback(() => mapRef.current?.zoomIn(), []);
   const handleZoomOut = useCallback(() => mapRef.current?.zoomOut(), []);
 
@@ -118,7 +151,12 @@ export default function HomeScreen() {
           {/* Android'de canlı bölge kapsayıcısı hep bağlı kalır (mesaj yokken yüksekliği 0). */}
           <View accessibilityLiveRegion={Platform.OS === 'android' ? 'polite' : undefined}>
             {message ? (
-              <View key={noticeTick} style={styles.card} accessible>
+              <View
+                key={noticeTick}
+                style={[styles.card, highlight ? styles.cardHighlight : null]}
+                accessible
+                testID="location-notice"
+              >
                 <Text maxFontSizeMultiplier={BODY_MAX_FONT_SCALE} style={styles.info}>
                   {message}
                 </Text>
@@ -176,6 +214,10 @@ const styles = StyleSheet.create({
     padding: 12,
     borderRadius: 8,
     backgroundColor: '#FFFFFF',
+  },
+  cardHighlight: {
+    borderWidth: stroke.strong,
+    borderColor: colors.border.strong,
   },
   title: {
     fontSize: 24,
