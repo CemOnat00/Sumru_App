@@ -1,18 +1,26 @@
-import { memo, useCallback, useMemo } from 'react';
+import { memo, useCallback, useEffect, useImperativeHandle, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, Text, View } from 'react-native';
-import MapView, { Marker, Polyline, PROVIDER_GOOGLE } from 'react-native-maps';
+import { AccessibilityInfo, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import MapView, { Polyline, PROVIDER_GOOGLE } from 'react-native-maps';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { DEFAULT_REGION } from '@/config/default-region';
 import { isGoogleMapsConfigured } from '@/config/maps';
 
-import type { SumruMapProps } from './types';
+import { MapPointMarker } from './MapPointMarker';
+import type { MapCoordinate, MapRegion, SumruMapProps } from './types';
 
 const ROUTE_COLOR = '#0B4FA0';
 const ROUTE_WIDTH = 6;
 // WCAG 1.4.4: metin %200'e kadar büyüyebilmeli.
 const OVERLAY_MAX_FONT_SCALE = 2;
+const ZOOM_ANIMATION_MS = 250;
+// Animasyon sürerken gelen onRegionChangeComplete olayları (ara/iptal edilen animasyonlar)
+// hedef bölgeyi ezmesin diye, animasyon süresi + bu pay kadar yok sayılır.
+const REGION_EVENT_GRACE_MS = 150;
+// Yakınlaştırma sınırları (derece cinsinden görünür alan).
+const MIN_DELTA = 0.0005;
+const MAX_DELTA = 90;
 
 // Uygulamada react-native-maps'e dokunan TEK dosya (ESLint ile zorunlu).
 function SumruMapComponent({
@@ -21,13 +29,62 @@ function SumruMapComponent({
   initialRegion = DEFAULT_REGION,
   polyline,
   markers,
+  children,
+  ref,
   showsUserLocation = false,
   mapPadding,
   onRegionChange,
+  onMarkerPress,
   testID,
 }: SumruMapProps) {
   const { t } = useTranslation();
   const googleConfigured = isGoogleMapsConfigured();
+  const mapRef = useRef<MapView>(null);
+  const { fontScale } = useWindowDimensions();
+  // Hedef bölge; art arda basışlar animasyon bitmeden de doğru birikir.
+  const regionRef = useRef<MapRegion>(initialRegion);
+  const ignoreRegionEventsUntil = useRef(0);
+
+  // Hareketi azalt açıksa animasyon süresi 0 (WCAG 2.3.3).
+  const reduceMotion = useRef(false);
+  useEffect(() => {
+    let active = true;
+    void AccessibilityInfo.isReduceMotionEnabled?.()
+      .then((v) => {
+        if (active) reduceMotion.current = v;
+      })
+      .catch(() => {});
+    const sub = AccessibilityInfo.addEventListener?.('reduceMotionChanged', (v) => {
+      reduceMotion.current = v;
+    });
+    return () => {
+      active = false;
+      sub?.remove?.();
+    };
+  }, []);
+
+  useImperativeHandle(ref, () => {
+    const go = (region: MapRegion) => {
+      const duration = reduceMotion.current ? 0 : ZOOM_ANIMATION_MS;
+      regionRef.current = region;
+      ignoreRegionEventsUntil.current = Date.now() + duration + REGION_EVENT_GRACE_MS;
+      mapRef.current?.animateToRegion(region, duration);
+    };
+    const zoomBy = (factor: number) => {
+      const r = regionRef.current;
+      go({
+        ...r,
+        latitudeDelta: Math.min(MAX_DELTA, Math.max(MIN_DELTA, r.latitudeDelta * factor)),
+        longitudeDelta: Math.min(MAX_DELTA, Math.max(MIN_DELTA, r.longitudeDelta * factor)),
+      });
+    };
+    return {
+      zoomIn: () => zoomBy(0.5),
+      zoomOut: () => zoomBy(2),
+      animateTo: (c: MapCoordinate) =>
+        go({ ...regionRef.current, latitude: c.latitude, longitude: c.longitude }),
+    };
+  }, []);
 
   const handleRegionChangeComplete = useCallback(
     (region: {
@@ -35,15 +92,44 @@ function SumruMapComponent({
       longitude: number;
       latitudeDelta: number;
       longitudeDelta: number;
-    }) =>
-      onRegionChange?.({
+    }) => {
+      const next = {
         latitude: region.latitude,
         longitude: region.longitude,
         latitudeDelta: region.latitudeDelta,
         longitudeDelta: region.longitudeDelta,
-      }),
+      };
+      if (Date.now() >= ignoreRegionEventsUntil.current) regionRef.current = next;
+      onRegionChange?.(next);
+    },
     [onRegionChange],
   );
+
+  // Harita hazır olunca ilk görünür alan gerçek sınırlardan okunur (başlangıç bölgesi yalnızca
+  // tahmindir; mapPadding ve ekran oranı görünür alanı değiştirir). Okunamazsa başlangıç bölgesi kalır.
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  const handleMapReady = useCallback(() => {
+    void mapRef.current
+      ?.getMapBoundaries()
+      .then(({ northEast, southWest }) => {
+        if (!mounted.current) return;
+        let lngDelta = northEast.longitude - southWest.longitude;
+        if (lngDelta < 0) lngDelta += 360; // 180. boylamı geçen görünüm
+        handleRegionChangeComplete({
+          latitude: (northEast.latitude + southWest.latitude) / 2,
+          longitude: southWest.longitude + lngDelta / 2,
+          latitudeDelta: northEast.latitude - southWest.latitude,
+          longitudeDelta: lngDelta,
+        });
+      })
+      .catch(() => {});
+  }, [handleRegionChangeComplete]);
 
   const polylineCoordinates = useMemo(
     () =>
@@ -65,17 +151,36 @@ function SumruMapComponent({
 
   const markerElements = useMemo(
     () =>
-      markers?.map((m) => (
-        <Marker
-          key={m.id}
-          coordinate={m.coordinate}
-          title={m.title}
-          description={m.description}
-          accessibilityLabel={m.accessibilityLabel ?? m.title}
-          tracksViewChanges={false}
-        />
-      )),
-    [markers],
+      markers?.map((m) => {
+        const kindLabel = m.kind ? t(`points.type.${m.kind}`) : undefined;
+        const pending = m.status === 'pending';
+        const name = m.title?.trim();
+        // Etiket: özel etiket > "Tür, ad" (ad boşsa yalnızca tür) > title. Onay bekleyen
+        // noktada "onay bekliyor" eki her durumda eklenir.
+        let accessibilityLabel =
+          m.accessibilityLabel ??
+          (kindLabel
+            ? name
+              ? t('points.a11yLabel', { type: kindLabel, name })
+              : kindLabel
+            : m.title);
+        if (pending && accessibilityLabel) {
+          accessibilityLabel = t('points.a11yLabelPending', { label: accessibilityLabel });
+        }
+        return (
+          <MapPointMarker
+            // Görünümü etkileyen alanlar (yazı ölçeği dahil) key'de: değişince Marker yeniden
+            // bağlanır ve bitmap'i yeniden çizilir (bkz. MapPointMarker).
+            key={`${m.id}|${m.kind ?? ''}|${m.status ?? ''}|${accessibilityLabel ?? ''}|${fontScale}`}
+            marker={m}
+            accessibilityLabel={accessibilityLabel}
+            kindLabel={kindLabel}
+            pendingLabel={pending ? t('points.status.pending') : undefined}
+            onPress={onMarkerPress}
+          />
+        );
+      }),
+    [markers, t, fontScale, onMarkerPress],
   );
 
   return (
@@ -85,7 +190,12 @@ function SumruMapComponent({
         verilmez (işaretçilere erişim kapanırdı); ayrı, görünür kısa bir öğede durur.
         Görsel olarak haritanın üstünde kalması için zIndex/elevation kullanılır.
       */}
-      <SafeAreaView edges={['bottom']} style={styles.bottomArea} pointerEvents="none">
+      <SafeAreaView edges={['bottom']} style={styles.bottomArea} pointerEvents="box-none">
+        {children ? (
+          <View style={styles.controls} pointerEvents="box-none">
+            {children}
+          </View>
+        ) : null}
         <View
           accessible
           accessibilityRole="text"
@@ -114,13 +224,17 @@ function SumruMapComponent({
         </Text>
       </SafeAreaView>
       <MapView
+        ref={mapRef}
         style={styles.map}
         // Anahtar yokken Google sağlayıcısı istenirse iOS'ta native çökme olur; bu yüzden koşullu.
         provider={googleConfigured ? PROVIDER_GOOGLE : undefined}
         initialRegion={initialRegion}
         showsUserLocation={showsUserLocation}
+        // Google'ın kendi konum düğmesi kapalı; yerine MapControls (48 pt) kullanılır.
+        showsMyLocationButton={false}
         mapPadding={nativeMapPadding}
         toolbarEnabled={false}
+        onMapReady={handleMapReady}
         onRegionChangeComplete={handleRegionChangeComplete}
       >
         {polylineCoordinates ? (
@@ -151,6 +265,9 @@ const styles = StyleSheet.create({
     flexDirection: 'column',
     paddingHorizontal: 8,
     paddingBottom: 8,
+  },
+  controls: {
+    alignSelf: 'flex-end',
   },
   caption: {
     alignSelf: 'flex-start',

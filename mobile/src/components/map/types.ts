@@ -1,3 +1,5 @@
+import type { ReactNode, Ref } from 'react';
+
 // Harita sarmalayıcısının genel arayüzü. react-native-maps tiplerini dışarı sızdırmaz;
 // altlık (ör. MapLibre) değişirse yalnızca SumruMap.tsx değişir.
 
@@ -18,13 +20,32 @@ export interface MapEdgePadding {
   left: number;
 }
 
+/** Nokta türü; değerler API sözleşmesindeki nokta türleriyle aynıdır. */
+export type MapMarkerKind = 'ramp' | 'elevator' | 'accessible_wc' | 'accessible_parking';
+
+/** Reddedilen noktalar haritaya verilmez. */
+export type MapMarkerStatus = 'approved' | 'pending';
+
 export interface MapMarkerData {
   id: string;
   coordinate: MapCoordinate;
+  /** Nokta adı (ör. açıklama); ekran okuyucu etiketine girer. */
   title?: string;
   description?: string;
-  /** Ekran okuyucu etiketi (çeviri dosyasından gelmeli); verilmezse title kullanılır. */
+  /** Verilirse işaretçi türe özgü şekil + ikon + tür adı ile çizilir; verilmezse varsayılan iğne. */
+  kind?: MapMarkerKind;
+  /** `pending` ise kesikli kenarlık ve "Onay bekliyor" yazısı eklenir. Varsayılan: approved. */
+  status?: MapMarkerStatus;
+  /** Ekran okuyucu etiketi (çeviri dosyasından gelmeli); verilmezse tür+title, o da yoksa title. */
   accessibilityLabel?: string;
+}
+
+/** Haritayı kodla yönetmek için (düğmeler); react-native-maps tipleri dışarı sızmaz. */
+export interface SumruMapHandle {
+  zoomIn: () => void;
+  zoomOut: () => void;
+  /** Yakınlaştırmayı koruyarak haritayı koordinata kaydırır. */
+  animateTo: (coordinate: MapCoordinate) => void;
 }
 
 export interface SumruMapProps {
@@ -46,7 +67,15 @@ export interface SumruMapProps {
   mapPadding?: Partial<MapEdgePadding>;
   /** Yalnızca konum izni verilmişse true yapılmalıdır. */
   showsUserLocation?: boolean;
-  /** Kullanıcı haritayı kaydırmayı/yakınlaştırmayı bitirdiğinde çağrılır. */
+  /**
+   * Harita hazır olunca (gerçek görünür sınırlar) ve kullanıcı haritayı kaydırmayı/yakınlaştırmayı
+   * bitirdiğinde çağrılır.
+   */
   onRegionChange?: (region: MapRegion) => void;
+  /** Bir işaretçiye dokunulduğunda (veya ekran okuyucuyla etkinleştirildiğinde) id ile çağrılır. */
+  onMarkerPress?: (id: string) => void;
+  /** Haritanın sağ altında, atıfın üstünde dizilen denetimler (ör. MapControls). */
+  children?: ReactNode;
+  ref?: Ref<SumruMapHandle>;
   testID?: string;
 }
