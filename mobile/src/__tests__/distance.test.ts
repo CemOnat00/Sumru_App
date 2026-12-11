@@ -30,17 +30,20 @@ describe('haversineMeters', () => {
 });
 
 describe('formatDistance', () => {
-  it('1000 m ve altı tam metre', () => {
+  it('1000 m altı tam metre', () => {
     expect(formatDistance(0, t)).toBe('0 m');
     expect(formatDistance(120.4, t)).toBe('120 m');
-    expect(formatDistance(1000, t)).toBe('1000 m');
   });
 
-  it('sınırlar: 999.6 yuvarlanıp 1000 m, 1000 m, 1000.1 km biçimine geçer', () => {
-    expect(formatDistance(999.6, t)).toBe('1000 m');
-    expect(formatDistance(1000, t)).toBe('1000 m');
+  it('sınırlar: önce metreye yuvarlanır, 1000 m ve üstü km', () => {
+    expect(formatDistance(999.4, t)).toBe('999 m');
+    expect(formatDistance(999.6, t)).toBe('1 km');
+    expect(formatDistance(1000, t)).toBe('1 km');
     expect(formatDistance(1000.1, t)).toBe('1 km');
-    expect(formatDistance(999.6, t, true)).toBe('1000 metre');
+    expect(formatDistance(1550, t)).toBe('1,6 km');
+    expect(formatDistance(999.4, t, true)).toBe('999 metre');
+    expect(formatDistance(999.6, t, true)).toBe('1 kilometre');
+    expect(formatDistance(1000, t, true)).toBe('1 kilometre');
     expect(formatDistance(1000.1, t, true)).toBe('1 kilometre');
   });
 

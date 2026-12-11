@@ -19,14 +19,15 @@ export function haversineMeters(a: MapCoordinate, b: MapCoordinate): number {
   return 2 * EARTH_RADIUS_M * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
-// 1000 m'ye kadar tam metre, üstü 1 ondalıklı km. a11y: "X metre" / "X kilometre" (kısaltmasız).
+// Önce metreye yuvarlanır; 1000 m'ye yuvarlananlar ve üstü 1 ondalıklı km, altı tam metre. a11y: "X metre" / "X kilometre" (kısaltmasız).
 export function formatDistance(meters: number, t: TFunction, a11y = false): string {
   const suffix = a11y ? 'A11y' : '';
-  if (meters > KM_THRESHOLD_M) {
+  const rounded = Math.round(meters);
+  if (rounded >= KM_THRESHOLD_M) {
     const km = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 1 }).format(
       meters / 1000,
     );
     return t(`points.distance.km${suffix}`, { km });
   }
-  return t(`points.distance.meters${suffix}`, { meters: Math.round(meters) });
+  return t(`points.distance.meters${suffix}`, { meters: rounded });
 }
