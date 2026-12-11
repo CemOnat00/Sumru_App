@@ -2,7 +2,7 @@
   "home": {
     "title": "Sumru",
     "subtitle": "Erişilebilir kampüs navigasyonu",
-    "mapLabel": "Harita. Örnek erişilebilirlik noktaları gösteriliyor."
+    "mapLabel": "Harita. Erişilebilirlik noktaları gösteriliyor."
   },
   "map": {
     "attribution": "© OpenStreetMap katkıcıları",
@@ -28,9 +28,63 @@
       "accessible_parking": "Engelli otopark"
     },
     "status": {
-      "pending": "Onay bekliyor"
+      "pending": "Onay bekliyor",
+      "approved": "Onaylı",
+      "rejected": "Reddedildi"
     },
     "a11yLabel": "{{type}}, {{name}}",
-    "a11yLabelPending": "{{label}}, onay bekliyor"
+    "a11yLabelPending": "{{label}}, onay bekliyor",
+    "list": {
+      "title": "Kampüsteki noktalar",
+      "open": "Listede gör",
+      "openHint": "Noktaları metinli liste olarak açar",
+      "rowLabel": "{{type}}, {{description}}, {{status}}",
+      "rowLabelDistance": "{{label}}, {{distance}}",
+      "rowMeta": "{{status}} · {{distance}}",
+      "empty": "Kampüste henüz nokta yok.",
+      "sortedByDistance": "Yakından uzağa sıralı",
+      "sortedByType": "Türe göre sıralı"
+    },
+    "empty": "Bu alanda henüz nokta yok",
+    "loading": "Noktalar yükleniyor",
+    "distance": {
+      "meters": "{{meters}} m",
+      "km": "{{km}} km",
+      "metersA11y": "{{meters}} metre",
+      "kmA11y": "{{km}} kilometre"
+    },
+    "detail": {
+      "title": "Nokta ayrıntısı",
+      "loading": "Nokta ayrıntısı yükleniyor",
+      "notFound": "Bu nokta bulunamadı veya görüntüleme izniniz yok.",
+      "type": "Tür",
+      "status": "Durum",
+      "description": "Açıklama",
+      "slope": "Eğim",
+      "slopeValue": "%{{value}}",
+      "width": "Genişlik",
+      "widthValue": "{{value}} cm",
+      "notSpecified": "Belirtilmemiş",
+      "photos": "Fotoğraf sayısı",
+      "approvals": "Onay oyu",
+      "rejections": "Ret oyu",
+      "row": "{{label}}: {{value}}",
+      "slopeValueA11y": "yüzde {{value}}",
+      "widthValueA11y": "{{value}} santimetre"
+    }
+  },
+  "common": {
+    "back": "Geri",
+    "backHint": "Önceki ekrana döner",
+    "retry": "Tekrar dene",
+    "retryHint": "Yüklemeyi yeniden dener"
+  },
+  "errors": {
+    "network": "Bağlantı kurulamadı. İnternetinizi kontrol edip tekrar deneyin.",
+    "unauthorized": "Bunun için giriş yapmanız gerekiyor.",
+    "invalidValue": "Girilen bilgi geçersiz. Kontrol edip tekrar deneyin.",
+    "alreadyVoted": "Bu noktaya daha önce oy verdiniz.",
+    "notConfigured": "Şu an noktalar gösterilemiyor.",
+    "unknown": "Noktalar yüklenemedi. Tekrar deneyin."
   }
 }

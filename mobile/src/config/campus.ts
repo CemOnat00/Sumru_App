@@ -1,0 +1,13 @@
+import type { Bbox } from '@/points/bbox';
+
+// Kampüs sınır kutusu (nokta listesi sorgusu için). Kaynak: supabase/seed.sql ve
+// routing/config/ktu_kanuni_polygon.geojson içindeki 13 noktalı kampüs poligonunun sınır kutusu:
+// boylam 39.7640-39.7779, enlem 40.9912-40.9997. Kenarlardaki noktalar kaçmasın diye her yönde
+// 0.001° (~110 m) pay eklidir. Poligon değişirse bu değerler de elle güncellenir (TD-21 notu);
+// kampüs değerleri bu ayar dosyası dışında koda yazılmaz.
+export const CAMPUS_BBOX: Bbox = {
+  minLng: 39.763,
+  minLat: 40.9902,
+  maxLng: 39.7789,
+  maxLat: 41.0007,
+};

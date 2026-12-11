@@ -4,7 +4,14 @@ import { AccessibilityInfo, Platform } from 'react-native';
 
 import HomeScreen from '@/app/index';
 import tr from '@/i18n/locales/tr.json';
+import { fetchPointsInBbox } from '@/points/api';
 import { SAMPLE_POINT_ROWS } from '@/points/sample-points';
+import { createWrapper } from '@/test/query-wrapper';
+
+const mockPush = jest.fn();
+jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
+jest.mock('@/points/api', () => ({ fetchPointsInBbox: jest.fn() }));
+const fetchPoints = jest.mocked(fetchPointsInBbox);
 
 // Not: expo-location, harita ve AccessibilityInfo taklittir. Testler "doğru prop/çağrı yapıldı"yı
 // sınar; ekran okuyucunun gerçekte ne okuduğu ve okuma sırası cihazda doğrulanmadı.
@@ -16,6 +23,9 @@ const response = (granted: boolean, status = granted ? 'granted' : 'denied', can
   ({ granted, status, canAskAgain }) as Location.LocationPermissionResponse;
 
 let announce: jest.SpyInstance;
+// Nokta durum mesajları (yükleniyor/boş) de duyurulur; konum duyuruları ayrı sayılır.
+const locationAnnounces = () =>
+  announce.mock.calls.filter(([m]) => m !== tr.points.loading && m !== tr.points.empty);
 
 type Json = { type: string; props: Record<string, unknown>; children: unknown };
 function childNodes(node: Json): Json[] {
@@ -43,13 +53,16 @@ beforeEach(() => {
   servicesEnabled.mockResolvedValue(true);
   announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
   announce.mockClear();
+  mockPush.mockClear();
+  fetchPoints.mockReset();
+  fetchPoints.mockResolvedValue([...SAMPLE_POINT_ROWS]);
 });
 
 afterEach(() => jest.restoreAllMocks());
 
 describe('HomeScreen', () => {
   it('başlığı başlık rolüyle ve çeviri dosyasındaki metinle gösterir', async () => {
-    await render(<HomeScreen />);
+    await render(<HomeScreen />, { wrapper: createWrapper() });
 
     const header = screen.getByRole('header');
     expect(header).toBeTruthy();
@@ -57,13 +70,13 @@ describe('HomeScreen', () => {
   });
 
   it('alt başlığı çeviri dosyasındaki metinle gösterir', async () => {
-    await render(<HomeScreen />);
+    await render(<HomeScreen />, { wrapper: createWrapper() });
 
     expect(screen.getByText(tr.home.subtitle)).toBeTruthy();
   });
 
   it('örnek noktaları (rejected hariç) ve çeviri dosyasındaki harita etiketini gösterir, izin varsa konumu açar', async () => {
-    await render(<HomeScreen />);
+    await render(<HomeScreen />, { wrapper: createWrapper() });
 
     await waitFor(() =>
       expect(screen.getByTestId('mock-map-view').props.showsUserLocation).toBe(true),
@@ -75,11 +88,11 @@ describe('HomeScreen', () => {
     expect(screen.getByTestId('mock-map-view').props.showsMyLocationButton).toBe(false);
     expect(screen.getByLabelText(tr.home.mapLabel)).toBeTruthy();
     expect(screen.queryByText(tr.map.location.denied)).toBeNull();
-    expect(announce).not.toHaveBeenCalled();
+    expect(locationAnnounces()).toHaveLength(0);
   });
 
   it('harita etiketi accessible öğede, haritadan önce gelir ve MapView accessible değildir', async () => {
-    await render(<HomeScreen />);
+    await render(<HomeScreen />, { wrapper: createWrapper() });
 
     const label = screen.getByTestId('map-label');
     expect(label.props.accessible).toBe(true);
@@ -99,7 +112,7 @@ describe('HomeScreen', () => {
 
   it('mesaj yokken canlı bölge sarmalayıcısı bağlı ve boştur (Android)', async () => {
     jest.replaceProperty(Platform, 'OS', 'android');
-    await render(<HomeScreen />);
+    await render(<HomeScreen />, { wrapper: createWrapper() });
     await waitFor(() =>
       expect(screen.getByTestId('mock-map-view').props.showsUserLocation).toBe(true),
     );
@@ -110,7 +123,7 @@ describe('HomeScreen', () => {
   });
 
   it('üst kaplamada ScrollView dokunuşları engellemez (box-none)', async () => {
-    await render(<HomeScreen />);
+    await render(<HomeScreen />, { wrapper: createWrapper() });
 
     const scroll = findNode(screen.toJSON(), (n) => n.props.persistentScrollbar === true);
     expect(scroll).not.toBeNull();
@@ -130,7 +143,7 @@ describe('HomeScreen', () => {
     const mapPadding = () => screen.getByTestId('mock-map-view').props.mapPadding;
 
     it('üst kaplamanın yüksekliğini haritanın üst dolgusu olarak geçirir', async () => {
-      await render(<HomeScreen />);
+      await render(<HomeScreen />, { wrapper: createWrapper() });
       expect(mapPadding().top).toBe(0);
 
       await fireLayout(237);
@@ -140,7 +153,7 @@ describe('HomeScreen', () => {
 
     it('kaplama yüksekliği değişince (mesaj kartı açılıp kapanınca) dolgu güncellenir', async () => {
       getPermission.mockResolvedValue(response(false, 'denied', false));
-      await render(<HomeScreen />);
+      await render(<HomeScreen />, { wrapper: createWrapper() });
       await screen.findByText(tr.map.location.denied);
 
       await fireLayout(300); // mesaj kartı açık
@@ -151,7 +164,7 @@ describe('HomeScreen', () => {
     });
 
     it('aynı yükseklikle ikinci onLayout dolgu nesnesinin kimliğini değiştirmez', async () => {
-      await render(<HomeScreen />);
+      await render(<HomeScreen />, { wrapper: createWrapper() });
       await fireLayout(237);
       const first = mapPadding();
 
@@ -163,7 +176,7 @@ describe('HomeScreen', () => {
 
   it('gövde metinleri en az 2.0 yazı ölçeğine izin verir; başlık 1.3 kalır', async () => {
     getPermission.mockResolvedValue(response(false, 'denied', false));
-    await render(<HomeScreen />);
+    await render(<HomeScreen />, { wrapper: createWrapper() });
 
     expect(screen.getByText(tr.home.title).props.maxFontSizeMultiplier).toBe(1.3);
     expect(screen.getByText(tr.home.subtitle).props.maxFontSizeMultiplier).toBeGreaterThanOrEqual(
@@ -182,10 +195,12 @@ describe('HomeScreen', () => {
 
     it('izin reddedilince metin görünür, tek kanaldan (announce) duyurulur, canlı bölge kullanılmaz', async () => {
       getPermission.mockResolvedValue(response(false, 'denied', false));
-      await render(<HomeScreen />);
+      await render(<HomeScreen />, { wrapper: createWrapper() });
 
       const text = await screen.findByText(tr.map.location.denied);
-      expect(announce).toHaveBeenCalledTimes(1);
+      // Duyuru ekran geçişiyle çakışmasın diye gecikmeli gelir.
+      expect(locationAnnounces()).toHaveLength(0);
+      await waitFor(() => expect(locationAnnounces()).toHaveLength(1));
       expect(announce).toHaveBeenCalledWith(tr.map.location.denied);
       expect(screen.queryByRole('alert', { name: tr.map.location.denied })).toBeNull();
       let node: typeof text.parent = text;
@@ -200,21 +215,21 @@ describe('HomeScreen', () => {
 
     it('konum servisi kapalıyken eylem söyleyen ayrı metni gösterir ve duyurur', async () => {
       servicesEnabled.mockResolvedValue(false);
-      await render(<HomeScreen />);
+      await render(<HomeScreen />, { wrapper: createWrapper() });
 
       expect(await screen.findByText(tr.map.location.servicesDisabled)).toBeTruthy();
       expect(screen.queryByText(tr.map.location.error)).toBeNull();
-      expect(announce).toHaveBeenCalledWith(tr.map.location.servicesDisabled);
+      await waitFor(() => expect(announce).toHaveBeenCalledWith(tr.map.location.servicesDisabled));
       expect(screen.getByTestId('mock-map-view').props.showsUserLocation).toBe(false);
     });
 
     it('izin sorgusu hata verirse çökmez, hata metnini gösterir ve duyurur', async () => {
       getPermission.mockRejectedValue(new Error('hata'));
-      await render(<HomeScreen />);
+      await render(<HomeScreen />, { wrapper: createWrapper() });
 
       expect(await screen.findByText(tr.map.location.error)).toBeTruthy();
       expect(screen.queryByText(tr.map.location.servicesDisabled)).toBeNull();
-      expect(announce).toHaveBeenCalledWith(tr.map.location.error);
+      await waitFor(() => expect(announce).toHaveBeenCalledWith(tr.map.location.error));
     });
   });
 
@@ -223,7 +238,7 @@ describe('HomeScreen', () => {
 
     it('mesaj yalnızca accessibilityLiveRegion=polite içinde görünür; announce ve role=alert yok', async () => {
       getPermission.mockResolvedValue(response(false, 'denied', false));
-      await render(<HomeScreen />);
+      await render(<HomeScreen />, { wrapper: createWrapper() });
 
       const text = await screen.findByText(tr.map.location.denied);
       expect(announce).not.toHaveBeenCalled();
@@ -239,12 +254,30 @@ describe('HomeScreen', () => {
     });
   });
 
-  it('konum durumu kartı başlık kartından önce gelir', async () => {
+  it('üst kartlarda okuma sırası: başlık, "Listede gör", sonra durum kartları', async () => {
     getPermission.mockResolvedValue(response(false, 'denied', false));
-    await render(<HomeScreen />);
+    await render(<HomeScreen />, { wrapper: createWrapper() });
 
     await screen.findByText(tr.map.location.denied);
     const texts = screen.getAllByText(/./).map((n) => n.props.children);
-    expect(texts.indexOf(tr.map.location.denied)).toBeLessThan(texts.indexOf(tr.home.title));
+    const title = texts.indexOf(tr.home.title);
+    const list = texts.indexOf(tr.points.list.open);
+    expect(title).toBeGreaterThanOrEqual(0);
+    expect(list).toBeGreaterThan(title);
+    expect(texts.indexOf(tr.map.location.denied)).toBeGreaterThan(list);
+  });
+
+  it('"Listede gör" üst kaplamada durur, haritanın alt çocuklarında değildir', async () => {
+    await render(<HomeScreen />, { wrapper: createWrapper() });
+
+    const button = screen.getByTestId('open-points-list');
+    const inside = (rootId: string) =>
+      findNode(screen.toJSON(), (n) => n.props.testID === rootId) as Json;
+    expect(
+      findNode(inside('home-overlay'), (n) => n.props.testID === 'open-points-list'),
+    ).not.toBeNull();
+    expect(button.props.accessibilityLabel).toBe(tr.points.list.open);
+    // Düğme tek yerde (üst kaplama); haritanın alt alanında ikinci bir kopya yok.
+    expect(screen.getAllByTestId('open-points-list')).toHaveLength(1);
   });
 });

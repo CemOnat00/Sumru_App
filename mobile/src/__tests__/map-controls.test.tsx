@@ -3,12 +3,17 @@ import * as Location from 'expo-location';
 import { AccessibilityInfo, Platform, ScrollView, StyleSheet } from 'react-native';
 
 import HomeScreen from '@/app/index';
+import { createWrapper } from '@/test/query-wrapper';
 import { DEFAULT_REGION } from '@/config/default-region';
+import { ANNOUNCE_DELAY_MS } from '@/a11y/announce';
 import tr from '@/i18n/locales/tr.json';
 import { mapMock } from '@/test/map-mock';
 
 // Not: harita ve expo-location taklittir; düğmelerin cihazda konumu ve ekran okuyucu
 // davranışı doğrulanmadı.
+
+jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
+jest.mock('@/points/api', () => ({ fetchPointsInBbox: jest.fn(async () => []) }));
 
 const getPermission = jest.mocked(Location.getForegroundPermissionsAsync);
 const getPosition = jest.mocked(Location.getCurrentPositionAsync);
@@ -19,6 +24,10 @@ const response = (granted: boolean) =>
     canAskAgain: false,
   }) as Location.LocationPermissionResponse;
 
+// Nokta durum mesajları (yükleniyor/boş) de duyurulur; konum duyuruları ayrı sayılır.
+const locationAnnounces = (announce: jest.SpyInstance) =>
+  announce.mock.calls.filter(([m]) => m !== tr.points.loading && m !== tr.points.empty);
+
 const button = (name: string) => screen.getByRole('button', { name });
 
 describe('harita düğmeleri', () => {
@@ -28,7 +37,7 @@ describe('harita düğmeleri', () => {
   });
 
   it('üç düğme: etiket, rol ve 48x48 boyut', async () => {
-    await render(<HomeScreen />);
+    await render(<HomeScreen />, { wrapper: createWrapper() });
 
     for (const name of [tr.map.controls.zoomIn, tr.map.controls.zoomOut, tr.map.controls.locate]) {
       const style = StyleSheet.flatten(button(name).props.style);
@@ -38,7 +47,7 @@ describe('harita düğmeleri', () => {
   });
 
   it('yakınlaştır/uzaklaştır görünür alanı yarıya/ikiye katlar', async () => {
-    await render(<HomeScreen />);
+    await render(<HomeScreen />, { wrapper: createWrapper() });
 
     await fireEvent.press(button(tr.map.controls.zoomIn));
     expect(mapMock.animateToRegion).toHaveBeenLastCalledWith(
@@ -61,7 +70,7 @@ describe('harita düğmeleri', () => {
   });
 
   it('zoom sınırlarını aşmaz', async () => {
-    await render(<HomeScreen />);
+    await render(<HomeScreen />, { wrapper: createWrapper() });
 
     for (let i = 0; i < 30; i++) await fireEvent.press(button(tr.map.controls.zoomIn));
 
@@ -71,7 +80,7 @@ describe('harita düğmeleri', () => {
   });
 
   it('izin varken konumuma git, kullanıcı konumuna gider', async () => {
-    await render(<HomeScreen />);
+    await render(<HomeScreen />, { wrapper: createWrapper() });
     await waitFor(() =>
       expect(StyleSheet.flatten(button(tr.map.controls.locate).props.style).borderStyle).not.toBe(
         'dashed',
@@ -90,7 +99,7 @@ describe('harita düğmeleri', () => {
 
   it('izin yokken düğme görünür kalır, durumu bildirir; basınca konum istenmez ve mesaj yeniden gelir', async () => {
     getPermission.mockResolvedValue(response(false));
-    await render(<HomeScreen />);
+    await render(<HomeScreen />, { wrapper: createWrapper() });
     await screen.findByText(tr.map.location.denied);
 
     const locate = button(tr.map.controls.locate);
@@ -108,7 +117,7 @@ describe('harita düğmeleri', () => {
 
   it('konum alınamazsa hata metni görünür', async () => {
     getPosition.mockRejectedValueOnce(new Error('x'));
-    await render(<HomeScreen />);
+    await render(<HomeScreen />, { wrapper: createWrapper() });
     await waitFor(() =>
       expect(StyleSheet.flatten(button(tr.map.controls.locate).props.style).borderStyle).not.toBe(
         'dashed',
@@ -121,7 +130,7 @@ describe('harita düğmeleri', () => {
   });
 
   it('zoom out üst sınırı aşmaz', async () => {
-    await render(<HomeScreen />);
+    await render(<HomeScreen />, { wrapper: createWrapper() });
 
     for (let i = 0; i < 30; i++) await fireEvent.press(button(tr.map.controls.zoomOut));
 
@@ -131,7 +140,7 @@ describe('harita düğmeleri', () => {
   it('animasyon sürerken gelen onRegionChangeComplete hedefi ezmez; sonra gelen kullanıcı hareketi geçerlidir', async () => {
     jest.useFakeTimers();
     try {
-      await render(<HomeScreen />);
+      await render(<HomeScreen />, { wrapper: createWrapper() });
       const d = DEFAULT_REGION.latitudeDelta;
       const fire = (r: object) =>
         screen.getByTestId('mock-map-view').props.onRegionChangeComplete(r);
@@ -158,14 +167,14 @@ describe('harita düğmeleri', () => {
 
   it('hareketi azalt açıksa animasyon süresi 0, değilse 250', async () => {
     const spy = jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
-    const { unmount } = await render(<HomeScreen />);
+    const { unmount } = await render(<HomeScreen />, { wrapper: createWrapper() });
     await act(async () => {});
     await fireEvent.press(button(tr.map.controls.zoomIn));
     expect(mapMock.animateToRegion.mock.lastCall?.[1]).toBe(0);
     await unmount();
 
     spy.mockResolvedValue(false);
-    await render(<HomeScreen />);
+    await render(<HomeScreen />, { wrapper: createWrapper() });
     await act(async () => {});
     await fireEvent.press(button(tr.map.controls.zoomIn));
     expect(mapMock.animateToRegion.mock.lastCall?.[1]).toBe(250);
@@ -185,9 +194,13 @@ describe('harita düğmeleri', () => {
       announce.mockClear();
       try {
         getPermission.mockResolvedValue(response(false));
-        await render(<HomeScreen />);
+        await render(<HomeScreen />, { wrapper: createWrapper() });
         await screen.findByText(tr.map.location.denied);
-        expect(announce).toHaveBeenCalledTimes(1);
+        expect(locationAnnounces(announce)).toHaveLength(0); // duyuru gecikmeli
+        await act(async () => {
+          jest.advanceTimersByTime(ANNOUNCE_DELAY_MS);
+        });
+        expect(locationAnnounces(announce)).toHaveLength(1);
         expect(noticeBorder()).toBeUndefined();
         scrollTo().mockClear();
 
@@ -195,7 +208,10 @@ describe('harita düğmeleri', () => {
 
         expect(scrollTo()).toHaveBeenCalledWith({ y: 0, animated: true });
         expect(noticeBorder()).toBe(2);
-        expect(announce).toHaveBeenCalledTimes(2); // basış başına tek duyuru
+        await act(async () => {
+          jest.advanceTimersByTime(ANNOUNCE_DELAY_MS);
+        });
+        expect(locationAnnounces(announce)).toHaveLength(2); // basış başına tek duyuru
         await act(async () => {
           jest.advanceTimersByTime(2000);
         });
@@ -211,7 +227,7 @@ describe('harita düğmeleri', () => {
       const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
       announce.mockClear();
       getPermission.mockResolvedValue(response(false));
-      await render(<HomeScreen />);
+      await render(<HomeScreen />, { wrapper: createWrapper() });
       const first = await screen.findByTestId('location-notice');
 
       await fireEvent.press(button(tr.map.controls.locate));
@@ -225,7 +241,7 @@ describe('harita düğmeleri', () => {
       jest.useFakeTimers();
       try {
         getPermission.mockReturnValue(new Promise(() => {}));
-        await render(<HomeScreen />);
+        await render(<HomeScreen />, { wrapper: createWrapper() });
         expect(screen.queryByText(tr.map.location.pending)).toBeNull();
 
         await fireEvent.press(button(tr.map.controls.locate));

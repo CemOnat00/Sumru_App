@@ -15,7 +15,10 @@ jest.mock('react-native-maps', () => {
   };
   // MapView: ref üzerinden animateToRegion çağrıları mapMock'a kaydedilir.
   const MockMapView = ({ ref, ...props }: Record<string, unknown>) => {
-    useImperativeHandle(ref as never, () => ({ animateToRegion: mapMock.animateToRegion }));
+    useImperativeHandle(ref as never, () => ({
+      animateToRegion: mapMock.animateToRegion,
+      getMapBoundaries: mapMock.getMapBoundaries,
+    }));
     return createElement(View, { testID: 'mock-map-view', ...props });
   };
   MockMapView.displayName = 'mock-map-view';
@@ -47,4 +50,6 @@ jest.mock('expo-location', () => ({
 
 beforeEach(() => {
   mapMock.animateToRegion.mockClear();
+  mapMock.getMapBoundaries.mockReset();
+  mapMock.getMapBoundaries.mockRejectedValue(new Error('yok'));
 });

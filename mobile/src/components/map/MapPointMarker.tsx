@@ -15,6 +15,7 @@ interface MapPointMarkerProps {
   accessibilityLabel?: string;
   kindLabel?: string;
   pendingLabel?: string;
+  onPress?: (id: string) => void;
 }
 
 function MapPointMarkerComponent({
@@ -22,6 +23,7 @@ function MapPointMarkerComponent({
   accessibilityLabel,
   kindLabel,
   pendingLabel,
+  onPress,
 }: MapPointMarkerProps) {
   const hasCustomView = marker.kind !== undefined && kindLabel !== undefined;
   const [tracksViewChanges, setTracksViewChanges] = useState(hasCustomView);
@@ -41,6 +43,7 @@ function MapPointMarkerComponent({
       accessibilityLabel={accessibilityLabel}
       anchor={hasCustomView ? CENTER_ANCHOR : undefined}
       tracksViewChanges={tracksViewChanges}
+      onPress={onPress ? () => onPress(marker.id) : undefined}
     >
       {hasCustomView && marker.kind ? (
         <PointMarkerView
