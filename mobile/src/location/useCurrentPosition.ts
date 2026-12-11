@@ -3,23 +3,33 @@ import { useEffect, useState } from 'react';
 
 import type { MapCoordinate } from '@/components/map/types';
 
+export interface CurrentPositionResult {
+  position: MapCoordinate | null;
+  /** İlk yanıt geldi (konum ya da hata). enabled değilse false. */
+  settled: boolean;
+}
+
 // Tek seferlik konum okuma; yalnızca enabled (izin verilmiş) iken. Konum yalnızca bellekte
-// tutulur, saklanmaz ve loglanmaz. Alınamazsa null (liste uzaklıksız kalır).
-export function useCurrentPosition(enabled: boolean): MapCoordinate | null {
-  const [position, setPosition] = useState<MapCoordinate | null>(null);
+// tutulur, saklanmaz ve loglanmaz. Alınamazsa position null, settled true (liste uzaklıksız kalır).
+export function useCurrentPositionResult(enabled: boolean): CurrentPositionResult {
+  const [result, setResult] = useState<CurrentPositionResult>({ position: null, settled: false });
   useEffect(() => {
     if (!enabled) return;
     let active = true;
     Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced })
       .then((p) => {
-        if (active) setPosition({ latitude: p.coords.latitude, longitude: p.coords.longitude });
+        if (active)
+          setResult({
+            position: { latitude: p.coords.latitude, longitude: p.coords.longitude },
+            settled: true,
+          });
       })
       .catch(() => {
-        if (active) setPosition(null);
+        if (active) setResult({ position: null, settled: true });
       });
     return () => {
       active = false;
     };
   }, [enabled]);
-  return enabled ? position : null;
+  return enabled ? result : { position: null, settled: false };
 }

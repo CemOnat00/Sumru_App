@@ -1,13 +1,7 @@
-import { useEffect } from 'react';
-import {
-  AccessibilityInfo,
-  ActivityIndicator,
-  Platform,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Platform, StyleSheet, Text, View } from 'react-native';
 
+import { useDelayedAnnounce } from '@/a11y/announce';
+import { useFocusOnMount } from '@/a11y/focus';
 import { colors, radius, space, stroke } from '@/theme/tokens';
 
 interface StateMessageProps {
@@ -15,23 +9,27 @@ interface StateMessageProps {
   text: string;
   busy?: boolean;
   testID?: string;
+  /** true ise kutu bağlanınca ekran okuyucu odağı metne gider ("Tekrar dene" sonrası odak kaybolmasın). */
+  focusOnMount?: boolean;
   children?: React.ReactNode;
 }
 
-// Tek duyuru kanalı (home ile aynı desen): iOS'ta announceForAccessibility, Android'de canlı
-// bölge. Metin her durumda ekranda da görünür (hiçbir bilgi yalnızca sesle verilmez).
-export function StateMessage({ text, busy, testID, children }: StateMessageProps) {
-  useEffect(() => {
-    if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(text);
-  }, [text]);
+// Tek duyuru kanalı (home ile aynı desen): iOS'ta gecikmeli announceForAccessibility, Android'de
+// canlı bölge. Canlı bölge yalnızca metin görünümündedir; children (ör. "Tekrar dene") dışarıdadır.
+// Metin her durumda ekranda da görünür (hiçbir bilgi yalnızca sesle verilmez).
+export function StateMessage({ text, busy, testID, focusOnMount, children }: StateMessageProps) {
+  useDelayedAnnounce(text);
+  const textRef = useFocusOnMount(Boolean(focusOnMount));
 
   return (
-    <View
-      style={styles.box}
-      accessibilityLiveRegion={Platform.OS === 'android' ? 'polite' : undefined}
-      testID={testID}
-    >
-      <View accessible accessibilityLabel={text} style={styles.row}>
+    <View style={styles.box} testID={testID}>
+      <View
+        ref={textRef}
+        accessible
+        accessibilityLabel={text}
+        accessibilityLiveRegion={Platform.OS === 'android' ? 'polite' : undefined}
+        style={styles.row}
+      >
         {busy ? <ActivityIndicator color={colors.icon.primary} /> : null}
         <Text maxFontSizeMultiplier={2} style={styles.text}>
           {text}

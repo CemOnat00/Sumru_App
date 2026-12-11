@@ -1,7 +1,9 @@
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { type HostInstance, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { FOCUS_DELAY_MS, focusNode } from '@/a11y/focus';
 import { MaterialIcon } from '@/components/icons/MaterialIcon';
 import { colors, minTarget, space } from '@/theme/tokens';
 
@@ -13,6 +15,14 @@ interface ScreenHeaderProps {
 export function ScreenHeader({ title }: ScreenHeaderProps) {
   const { t } = useTranslation();
   const router = useRouter();
+  // Ekran açılınca ekran okuyucu odağı başlığa gider (her odaklanmada, geri dönüşte de).
+  const titleRef = useRef<HostInstance>(null);
+  useFocusEffect(
+    useCallback(() => {
+      const id = setTimeout(() => focusNode(titleRef.current), FOCUS_DELAY_MS);
+      return () => clearTimeout(id);
+    }, []),
+  );
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
   return (
     <View style={styles.row}>
@@ -27,6 +37,7 @@ export function ScreenHeader({ title }: ScreenHeaderProps) {
         <MaterialIcon name="arrow_back" size={24} color={colors.icon.primary} />
       </Pressable>
       <Text
+        ref={titleRef}
         accessibilityRole="header"
         maxFontSizeMultiplier={2}
         style={styles.title}

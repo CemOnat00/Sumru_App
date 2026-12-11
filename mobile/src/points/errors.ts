@@ -11,7 +11,7 @@ export const ERROR_KEY_NETWORK = 'errors.network';
 export const ERROR_KEY_UNKNOWN = 'errors.unknown';
 export const ERROR_KEY_NOT_CONFIGURED = 'errors.notConfigured';
 
-const NETWORK_PATTERN = /network|fetch|timed? ?out|offline|internet/i;
+const NETWORK_PATTERN = /Network request failed|Failed to fetch|timed out/i;
 
 interface ErrorLike {
   code?: unknown;

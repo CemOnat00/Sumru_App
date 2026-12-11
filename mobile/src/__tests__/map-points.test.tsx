@@ -8,6 +8,7 @@ import tr from '@/i18n/locales/tr.json';
 import { fetchPointsInBbox } from '@/points/api';
 import { PointsApiError } from '@/points/errors';
 import { SAMPLE_POINT_ROWS } from '@/points/sample-points';
+import { mapMock } from '@/test/map-mock';
 import { createWrapper } from '@/test/query-wrapper';
 
 // Not: harita, router ve veri katmanı taklittir. Bölge olayı mock MapView'a elle verilir;
@@ -55,6 +56,41 @@ describe('harita nokta katmanı', () => {
     );
   });
 
+  it('harita hazır olunca gerçek görünür sınırlar okunur ve sorgulanır', async () => {
+    await renderHome();
+    await waitFor(() => expect(fetchPoints).toHaveBeenCalledTimes(1));
+    fetchPoints.mockClear();
+    mapMock.getMapBoundaries.mockResolvedValue({
+      northEast: { latitude: 41.5, longitude: 40.5 },
+      southWest: { latitude: 41.4, longitude: 40.3 },
+    });
+
+    await act(async () => {
+      screen.getByTestId('mock-map-view').props.onMapReady();
+    });
+
+    await waitFor(() => expect(fetchPoints).toHaveBeenCalledTimes(1));
+    const bbox = fetchPoints.mock.calls[0][0];
+    expect(bbox.minLat).toBeLessThanOrEqual(41.4);
+    expect(bbox.maxLat).toBeGreaterThanOrEqual(41.5);
+    expect(bbox.minLng).toBeLessThanOrEqual(40.3);
+    expect(bbox.maxLng).toBeGreaterThanOrEqual(40.5);
+    expect(bbox.maxLat).toBeLessThan(41.6); // başlangıç bölgesi değil, okunan sınır
+  });
+
+  it('sınırlar okunamazsa çökmez, başlangıç sorgusu kalır', async () => {
+    await renderHome();
+    await waitFor(() => expect(fetchPoints).toHaveBeenCalledTimes(1));
+    mapMock.getMapBoundaries.mockRejectedValue('desteklenmiyor');
+
+    await act(async () => {
+      screen.getByTestId('mock-map-view').props.onMapReady();
+    });
+
+    expect(fetchPoints).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('mock-map-view')).toBeTruthy();
+  });
+
   it('bölge değişince ~300 ms sonra tek sorgu atar; o sürede önceki noktalar kalır', async () => {
     await renderHome();
     await waitFor(() => expect(screen.getAllByTestId('mock-marker').length).toBeGreaterThan(0));
@@ -89,6 +125,24 @@ describe('harita nokta katmanı', () => {
     await fireEvent.press(markers[0]);
 
     expect(mockPush).toHaveBeenCalledWith(`/point/${VISIBLE[0].id}`);
+  });
+
+  it('işaretçi ve "Listede gör" çift basışa karşı korunur (tek geçiş)', async () => {
+    await renderHome();
+    const markers = await screen.findAllByTestId('mock-marker');
+
+    await fireEvent.press(markers[0]);
+    await fireEvent.press(markers[0]);
+    expect(mockPush).toHaveBeenCalledTimes(1);
+  });
+
+  it('"Listede gör" art arda basışta tek kez açılır', async () => {
+    await renderHome();
+    const button = screen.getByRole('button', { name: tr.points.list.open });
+
+    await fireEvent.press(button);
+    await fireEvent.press(button);
+    expect(mockPush).toHaveBeenCalledTimes(1);
   });
 
   it('"Listede gör" düğmesi: etiket, rol, ipucu, ikon, en az 44 pt; dokununca /points', async () => {

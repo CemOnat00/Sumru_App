@@ -5,6 +5,7 @@ import { AccessibilityInfo, Platform, ScrollView, StyleSheet } from 'react-nativ
 import HomeScreen from '@/app/index';
 import { createWrapper } from '@/test/query-wrapper';
 import { DEFAULT_REGION } from '@/config/default-region';
+import { ANNOUNCE_DELAY_MS } from '@/a11y/announce';
 import tr from '@/i18n/locales/tr.json';
 import { mapMock } from '@/test/map-mock';
 
@@ -195,6 +196,10 @@ describe('harita düğmeleri', () => {
         getPermission.mockResolvedValue(response(false));
         await render(<HomeScreen />, { wrapper: createWrapper() });
         await screen.findByText(tr.map.location.denied);
+        expect(locationAnnounces(announce)).toHaveLength(0); // duyuru gecikmeli
+        await act(async () => {
+          jest.advanceTimersByTime(ANNOUNCE_DELAY_MS);
+        });
         expect(locationAnnounces(announce)).toHaveLength(1);
         expect(noticeBorder()).toBeUndefined();
         scrollTo().mockClear();
@@ -203,6 +208,9 @@ describe('harita düğmeleri', () => {
 
         expect(scrollTo()).toHaveBeenCalledWith({ y: 0, animated: true });
         expect(noticeBorder()).toBe(2);
+        await act(async () => {
+          jest.advanceTimersByTime(ANNOUNCE_DELAY_MS);
+        });
         expect(locationAnnounces(announce)).toHaveLength(2); // basış başına tek duyuru
         await act(async () => {
           jest.advanceTimersByTime(2000);

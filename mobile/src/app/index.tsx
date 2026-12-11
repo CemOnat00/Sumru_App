@@ -1,9 +1,7 @@
 import * as Location from 'expo-location';
-import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  AccessibilityInfo,
   ScrollView,
   type ScrollViewInstance,
   StyleSheet,
@@ -15,12 +13,14 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { useDelayedAnnounce } from '@/a11y/announce';
 import { ActionButton } from '@/components/ActionButton';
 import { MapControls, SumruMap, type MapRegion, type SumruMapHandle } from '@/components/map';
 import { StateMessage } from '@/components/StateMessage';
 import { DEFAULT_REGION } from '@/config/default-region';
 import { useForegroundLocationStatus } from '@/location/useForegroundLocationStatus';
 import type { LocationStatus } from '@/location/useForegroundLocationStatus';
+import { useGuardedPush } from '@/navigation/useGuardedPush';
 import { errorMessageKey } from '@/points/errors';
 import { usePointsInBbox } from '@/points/hooks';
 import { toMapMarkers } from '@/points/to-map-markers';
@@ -45,14 +45,21 @@ export default function HomeScreen() {
   const { t } = useTranslation();
   const { height } = useWindowDimensions();
   const locationStatus = useForegroundLocationStatus();
-  const router = useRouter();
+  const push = useGuardedPush();
 
   // Haritanın son görünen bölgesi; değişince (debounce ile) nokta sorgusu yenilenir.
   const [region, setRegion] = useState<MapRegion>(DEFAULT_REGION);
   const points = usePointsInBbox(region);
   const markers = useMemo(() => toMapMarkers(points.data ?? []), [points.data]);
-  const handleMarkerPress = useCallback((id: string) => router.push(`/point/${id}`), [router]);
-  const handleOpenList = useCallback(() => router.push('/points'), [router]);
+  const handleMarkerPress = useCallback((id: string) => push(`/point/${id}`), [push]);
+  const handleOpenList = useCallback(() => push('/points'), [push]);
+
+  // "Tekrar dene" sonrası durum kutusu yeniden bağlanır; odak kaybolmasın diye ona verilir.
+  const [retried, setRetried] = useState(false);
+  const handleRetry = useCallback(() => {
+    setRetried(true);
+    void points.refetch();
+  }, [points]);
 
   const mapRef = useRef<SumruMapHandle>(null);
   // "Konumuma git" konumu alamazsa görünen/duyurulan hata metni için.
@@ -91,11 +98,9 @@ export default function HomeScreen() {
   }, []);
   const mapPadding = useMemo(() => ({ top: overlayHeight }), [overlayHeight]);
 
-  // Tek duyuru kanalı: iOS'ta announceForAccessibility; Android'de aşağıdaki canlı bölge.
-  // Metin ayrıca ekranda görünür (hiçbir bilgi yalnızca sesle verilmez).
-  useEffect(() => {
-    if (message && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(message);
-  }, [message, noticeTick]);
+  // Tek duyuru kanalı: iOS'ta (gecikmeli) announceForAccessibility; Android'de aşağıdaki canlı
+  // bölge. Metin ayrıca ekranda görünür (hiçbir bilgi yalnızca sesle verilmez).
+  useDelayedAnnounce(message, noticeTick);
 
   // Konum yalnızca basınca, tek seferlik okunur; saklanmaz ve loglanmaz.
   // Görünür geri bildirim: kart başa kaydırılır ve vurgulanır; duyuru tek kanaldan bir kez.
@@ -158,6 +163,29 @@ export default function HomeScreen() {
           persistentScrollbar
           onContentSizeChange={flashScrollbar}
         >
+          <View style={styles.card}>
+            <Text
+              accessibilityRole="header"
+              maxFontSizeMultiplier={TITLE_MAX_FONT_SCALE}
+              style={styles.title}
+            >
+              {t('home.title')}
+            </Text>
+            <Text maxFontSizeMultiplier={BODY_MAX_FONT_SCALE} style={styles.subtitle}>
+              {t('home.subtitle')}
+            </Text>
+          </View>
+          {/* Okuma sırası (Android TalkBack geometrik sıralar): başlık, "Listede gör", durum
+              kartları. Düğme haritanın alt çocuklarında değil, üstteki kartlarda durur. */}
+          <View style={styles.listButton}>
+            <ActionButton
+              icon="list"
+              label={t('points.list.open')}
+              hint={t('points.list.openHint')}
+              onPress={handleOpenList}
+              testID="open-points-list"
+            />
+          </View>
           {/* Android'de canlı bölge kapsayıcısı hep bağlı kalır (mesaj yokken yüksekliği 0). */}
           <View accessibilityLiveRegion={Platform.OS === 'android' ? 'polite' : undefined}>
             {message ? (
@@ -174,31 +202,32 @@ export default function HomeScreen() {
             ) : null}
           </View>
           {points.isPending ? (
-            <StateMessage text={t('points.loading')} busy testID="map-points-loading" />
+            <StateMessage
+              text={t('points.loading')}
+              busy
+              focusOnMount={retried}
+              testID="map-points-loading"
+            />
           ) : points.isError ? (
-            <StateMessage text={t(errorMessageKey(points.error))} testID="map-points-error">
+            <StateMessage
+              text={t(errorMessageKey(points.error))}
+              focusOnMount={retried}
+              testID="map-points-error"
+            >
               <ActionButton
                 label={t('common.retry')}
                 hint={t('common.retryHint')}
-                onPress={() => void points.refetch()}
+                onPress={handleRetry}
                 testID="map-points-retry"
               />
             </StateMessage>
           ) : markers.length === 0 ? (
-            <StateMessage text={t('points.empty')} testID="map-points-empty" />
+            <StateMessage
+              text={t('points.empty')}
+              focusOnMount={retried}
+              testID="map-points-empty"
+            />
           ) : null}
-          <View style={styles.card}>
-            <Text
-              accessibilityRole="header"
-              maxFontSizeMultiplier={TITLE_MAX_FONT_SCALE}
-              style={styles.title}
-            >
-              {t('home.title')}
-            </Text>
-            <Text maxFontSizeMultiplier={BODY_MAX_FONT_SCALE} style={styles.subtitle}>
-              {t('home.subtitle')}
-            </Text>
-          </View>
         </ScrollView>
       </SafeAreaView>
       <SumruMap
@@ -215,13 +244,6 @@ export default function HomeScreen() {
           onZoomOut={handleZoomOut}
           onLocate={handleLocate}
           locateAvailable={locationStatus === 'granted'}
-        />
-        <ActionButton
-          icon="list"
-          label={t('points.list.open')}
-          hint={t('points.list.openHint')}
-          onPress={handleOpenList}
-          testID="open-points-list"
         />
       </SumruMap>
     </View>
@@ -247,6 +269,10 @@ const styles = StyleSheet.create({
     padding: 12,
     borderRadius: 8,
     backgroundColor: '#FFFFFF',
+  },
+  listButton: {
+    marginTop: 8,
+    alignSelf: 'flex-start',
   },
   cardHighlight: {
     borderWidth: stroke.strong,

@@ -1,22 +1,37 @@
 import { useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { type HostInstance, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { useFocusOnMount } from '@/a11y/focus';
 import { ActionButton } from '@/components/ActionButton';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { StateMessage } from '@/components/StateMessage';
 import { errorMessageKey } from '@/points/errors';
 import { usePointDetail } from '@/points/hooks';
+import { isUuid } from '@/points/validate';
 import type { PointDetailRow } from '@/points/types';
 import { colors, radius, space, stroke } from '@/theme/tokens';
 
-function DetailRow({ label, value }: { label: string; value: string }) {
+function DetailRow({
+  label,
+  value,
+  spokenValue,
+  rowRef,
+}: {
+  label: string;
+  value: string;
+  /** Ekran okuyucu için farklı okunuş (ör. "yüzde 8", "120 santimetre"); görünür metin değişmez. */
+  spokenValue?: string;
+  rowRef?: React.Ref<HostInstance>;
+}) {
   const { t } = useTranslation();
   return (
     <View
+      ref={rowRef}
       accessible
-      accessibilityLabel={t('points.detail.row', { label, value })}
+      accessibilityLabel={t('points.detail.row', { label, value: spokenValue ?? value })}
       style={styles.detailRow}
     >
       <Text maxFontSizeMultiplier={2} style={styles.label}>
@@ -30,12 +45,23 @@ function DetailRow({ label, value }: { label: string; value: string }) {
 }
 
 // T-58 bu bileşene fotoğraf galerisi, oy verme ve rota düğmesi ekleyecek.
-function PointDetailContent({ point }: { point: PointDetailRow }) {
+function PointDetailContent({
+  point,
+  focusOnMount,
+}: {
+  point: PointDetailRow;
+  focusOnMount: boolean;
+}) {
   const { t } = useTranslation();
+  const firstRowRef = useFocusOnMount(focusOnMount);
   const none = t('points.detail.notSpecified');
   return (
     <ScrollView contentContainerStyle={styles.content} testID="point-detail">
-      <DetailRow label={t('points.detail.type')} value={t(`points.type.${point.type}`)} />
+      <DetailRow
+        rowRef={firstRowRef}
+        label={t('points.detail.type')}
+        value={t(`points.type.${point.type}`)}
+      />
       {/* Durum her zaman yazıyla verilir (renk/ikon yetmez). */}
       <DetailRow label={t('points.detail.status')} value={t(`points.status.${point.status}`)} />
       <DetailRow label={t('points.detail.description')} value={point.description} />
@@ -46,11 +72,21 @@ function PointDetailContent({ point }: { point: PointDetailRow }) {
             ? none
             : t('points.detail.slopeValue', { value: point.slope_pct })
         }
+        spokenValue={
+          point.slope_pct === null
+            ? undefined
+            : t('points.detail.slopeValueA11y', { value: point.slope_pct })
+        }
       />
       <DetailRow
         label={t('points.detail.width')}
         value={
           point.width_cm === null ? none : t('points.detail.widthValue', { value: point.width_cm })
+        }
+        spokenValue={
+          point.width_cm === null
+            ? undefined
+            : t('points.detail.widthValueA11y', { value: point.width_cm })
         }
       />
       <DetailRow label={t('points.detail.photos')} value={String(point.photos.length)} />
@@ -63,28 +99,55 @@ function PointDetailContent({ point }: { point: PointDetailRow }) {
 export default function PointDetailScreen() {
   const { t } = useTranslation();
   const params = useLocalSearchParams<{ id?: string | string[] }>();
-  const id = Array.isArray(params.id) ? params.id[0] : params.id;
+  const rawId = Array.isArray(params.id) ? params.id[0] : params.id;
+  // Geçersiz kimlikte (derin bağlantı) istek atılmaz; "bulunamadı" gösterilir, tekrar dene yoktur.
+  const id = isUuid(rawId) ? rawId : undefined;
   const query = usePointDetail(id);
   const point = query.data;
+  // "Tekrar dene" sonrası odak kaybolmasın: yeni durum kutusuna (veya içeriğe) verilir.
+  const [retried, setRetried] = useState(false);
+  const handleRetry = () => {
+    setRetried(true);
+    void query.refetch();
+  };
 
   let body;
-  if (query.isPending) {
-    body = <StateMessage text={t('points.detail.loading')} busy testID="detail-loading" />;
+  if (!id) {
+    body = <StateMessage text={t('points.detail.notFound')} testID="detail-not-found" />;
+  } else if (query.isPending) {
+    body = (
+      <StateMessage
+        text={t('points.detail.loading')}
+        busy
+        focusOnMount={retried}
+        testID="detail-loading"
+      />
+    );
   } else if (query.isError) {
     body = (
-      <StateMessage text={t(errorMessageKey(query.error))} testID="detail-error">
+      <StateMessage
+        text={t(errorMessageKey(query.error))}
+        focusOnMount={retried}
+        testID="detail-error"
+      >
         <ActionButton
           label={t('common.retry')}
           hint={t('common.retryHint')}
-          onPress={() => void query.refetch()}
+          onPress={handleRetry}
           testID="detail-retry"
         />
       </StateMessage>
     );
   } else if (!point) {
-    body = <StateMessage text={t('points.detail.notFound')} testID="detail-not-found" />;
+    body = (
+      <StateMessage
+        text={t('points.detail.notFound')}
+        focusOnMount={retried}
+        testID="detail-not-found"
+      />
+    );
   } else {
-    body = <PointDetailContent point={point} />;
+    body = <PointDetailContent point={point} focusOnMount={retried} />;
   }
 
   return (

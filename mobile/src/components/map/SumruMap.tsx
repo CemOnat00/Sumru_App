@@ -105,6 +105,32 @@ function SumruMapComponent({
     [onRegionChange],
   );
 
+  // Harita hazır olunca ilk görünür alan gerçek sınırlardan okunur (başlangıç bölgesi yalnızca
+  // tahmindir; mapPadding ve ekran oranı görünür alanı değiştirir). Okunamazsa başlangıç bölgesi kalır.
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  const handleMapReady = useCallback(() => {
+    void mapRef.current
+      ?.getMapBoundaries()
+      .then(({ northEast, southWest }) => {
+        if (!mounted.current) return;
+        let lngDelta = northEast.longitude - southWest.longitude;
+        if (lngDelta < 0) lngDelta += 360; // 180. boylamı geçen görünüm
+        handleRegionChangeComplete({
+          latitude: (northEast.latitude + southWest.latitude) / 2,
+          longitude: southWest.longitude + lngDelta / 2,
+          latitudeDelta: northEast.latitude - southWest.latitude,
+          longitudeDelta: lngDelta,
+        });
+      })
+      .catch(() => {});
+  }, [handleRegionChangeComplete]);
+
   const polylineCoordinates = useMemo(
     () =>
       polyline && polyline.length >= 2
@@ -208,6 +234,7 @@ function SumruMapComponent({
         showsMyLocationButton={false}
         mapPadding={nativeMapPadding}
         toolbarEnabled={false}
+        onMapReady={handleMapReady}
         onRegionChangeComplete={handleRegionChangeComplete}
       >
         {polylineCoordinates ? (

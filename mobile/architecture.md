@@ -26,13 +26,15 @@ Mevcut düzen (T-22 sonrası, katmanlar gerektikçe eklenir; Cem'in onayı bekle
 - `src/app/` Expo Router rotaları (`_layout.tsx` QueryClientProvider, `index.tsx` harita, `points.tsx` liste, `point/[id].tsx` nokta detayı)
 - `src/lib/` Supabase istemcisi (`supabase.ts`, yalnızca girişsiz okuma, oturum saklamaz) ve TanStack Query istemcisi
 - `src/components/map/` tek harita sarmalayıcı (`SumruMap`, kendi tipleri); `react-native-maps`'e yalnızca burası dokunur (ESLint `no-restricted-imports`)
-- `src/config/` ayar dosyaları (`default-region.ts` KTÜ başlangıç bölgesi, ileride bölge verisinden; `maps.ts`)
+- `src/config/` ayar dosyaları (`default-region.ts` KTÜ başlangıç bölgesi, ileride bölge verisinden; `campus.ts` kampüs sınır kutusu `CAMPUS_BBOX`, kaynağı seed/geojson poligonu + pay, liste ekranı sorgusu; `maps.ts`)
+- `src/a11y/` ekran okuyucu yardımcıları (`focus.ts` odak verme, `announce.ts` gecikmeli iOS duyurusu); `src/navigation/useGuardedPush.ts` çift basma kilidi; `src/components/FocusPressable.tsx` basılı/odaklı stil
 - `src/location/` ön plan konum izni hook'u
 - `src/i18n/` i18next başlatma + `locales/tr.json`
 - `src/points/` nokta tipleri (API sözleşmesi), `BboxPointRow`/`PointDetailRow`, RPC katmanı (`api.ts`), Postgres kod -> i18n hata eşlemesi, bbox, haversine, liste dönüştürücüsü, TanStack Query hook'ları; `sample-points.ts` yalnızca test fixture'ı
 - `src/theme/tokens.ts` Figma tasarım token'ları; `src/components/icons/` Material Symbols SVG yolları (Apache-2.0)
 - `src/__tests__/`, `src/test/setup.ts` testler ve kurulum
-Sabit kural: harita çağrıları yalnızca harita sarmalayıcı bileşeninden geçer.
+Sabit kural: harita çağrıları yalnızca harita sarmalayıcı bileşeninden geçer (harita hazır olunca `getMapBoundaries` ile gerçek görünür alan da sarmalayıcıda okunur ve `onRegionChange` ile iletilir).
+Ekran düzeni kuralı (T-57): ana ekranda üst kartların okuma sırası başlık, "Listede gör", durum kartlarıdır; "Listede gör" haritanın alt çocuklarına konmaz (Android TalkBack geometrik sırası). Liste ekranı sırası bir kez belirlenir (konum ilk yanıtına kadar yükleniyor), sonra değişmez. TanStack Query yeniden denemesi yalnızca ağ hatasında, en çok 1 kez.
 
 ## 5. Veri modeli
 Ali'nin ER diyagramı ve Supabase şeması (T-49) esastır; mobil taraf yalnızca sözleşmeyi tüketir. Nokta katmanı gerçek veriyle çalışır (T-57): `points_in_bbox` ve `get_point_detail` RPC'leri, giriş gerektirmez. Veritabanında nokta henüz yoksa boş durum mesajı gösterilir.

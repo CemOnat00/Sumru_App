@@ -1,5 +1,6 @@
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 
+import { FocusPressable } from '@/components/FocusPressable';
 import { MaterialIcon } from '@/components/icons/MaterialIcon';
 import type { IconName } from '@/components/icons/paths';
 import { colors, radius, size, space, stroke, typography } from '@/theme/tokens';
@@ -15,7 +16,7 @@ interface ActionButtonProps {
 // Çerçeveli düğme (Figma A1). En az 48 pt yüksek; büyük yazıda metin sarılır, kutu büyür.
 export function ActionButton({ label, hint, icon, onPress, testID }: ActionButtonProps) {
   return (
-    <Pressable
+    <FocusPressable
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint={hint}
@@ -27,7 +28,7 @@ export function ActionButton({ label, hint, icon, onPress, testID }: ActionButto
       <Text maxFontSizeMultiplier={2} style={styles.label}>
         {label}
       </Text>
-    </Pressable>
+    </FocusPressable>
   );
 }
 

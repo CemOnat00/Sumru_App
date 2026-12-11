@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { useEffect as mockUseEffect } from 'react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { AccessibilityInfo, Platform } from 'react-native';
 
 import PointDetailScreen from '@/app/point/[id]';
@@ -10,6 +11,8 @@ import { createWrapper } from '@/test/query-wrapper';
 
 // Not: router ve veri katmanı taklittir; ekran okuyucu davranışı cihazda doğrulanmadı.
 
+const ID = '3f2b8c1e-5a4d-4e7b-9c10-2d6f8a9b0c11';
+let mockParams: { id?: string | string[] } = { id: ID };
 jest.mock('expo-router', () => ({
   useRouter: () => ({
     push: jest.fn(),
@@ -17,14 +20,15 @@ jest.mock('expo-router', () => ({
     canGoBack: () => true,
     replace: jest.fn(),
   }),
-  useLocalSearchParams: () => ({ id: 'p1' }),
+  useLocalSearchParams: () => mockParams,
+  useFocusEffect: (cb: () => void) => mockUseEffect(cb, [cb]),
 }));
 jest.mock('@/points/api', () => ({ fetchPointDetail: jest.fn() }));
 
 const fetchDetail = jest.mocked(fetchPointDetail);
 
 const DETAIL: PointDetailRow = {
-  id: 'p1',
+  id: ID,
   campus_id: 'c1',
   type: 'ramp',
   lat: 1,
@@ -48,6 +52,7 @@ const renderScreen = () => render(<PointDetailScreen />, { wrapper: createWrappe
 const rowLabel = (label: string, value: string) => screen.getByLabelText(`${label}: ${value}`);
 
 beforeEach(() => {
+  mockParams = { id: ID };
   fetchDetail.mockReset();
   jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
 });
@@ -59,10 +64,14 @@ describe('PointDetailScreen', () => {
     fetchDetail.mockReturnValue(new Promise(() => {}));
     await renderScreen();
 
-    expect(fetchDetail).toHaveBeenCalledWith('p1');
+    expect(fetchDetail).toHaveBeenCalledWith(ID);
     expect(screen.getByText(tr.points.detail.loading)).toBeTruthy();
-    expect(AccessibilityInfo.announceForAccessibility).toHaveBeenCalledWith(
-      tr.points.detail.loading,
+    // Duyuru ekran geçişiyle çakışmasın diye gecikmeli gelir.
+    expect(AccessibilityInfo.announceForAccessibility).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(AccessibilityInfo.announceForAccessibility).toHaveBeenCalledWith(
+        tr.points.detail.loading,
+      ),
     );
   });
 
@@ -74,8 +83,8 @@ describe('PointDetailScreen', () => {
     expect(screen.getByRole('header')).toHaveTextContent('Rampa');
     expect(rowLabel(tr.points.detail.status, 'Onay bekliyor')).toBeTruthy();
     expect(rowLabel(tr.points.detail.description, 'Giriş rampası')).toBeTruthy();
-    expect(rowLabel(tr.points.detail.slope, '%6.5')).toBeTruthy();
-    expect(rowLabel(tr.points.detail.width, '120 cm')).toBeTruthy();
+    expect(rowLabel(tr.points.detail.slope, 'yüzde 6.5')).toBeTruthy();
+    expect(rowLabel(tr.points.detail.width, '120 santimetre')).toBeTruthy();
     expect(rowLabel(tr.points.detail.photos, '2')).toBeTruthy();
     expect(rowLabel(tr.points.detail.approvals, '3')).toBeTruthy();
     expect(rowLabel(tr.points.detail.rejections, '1')).toBeTruthy();
@@ -112,6 +121,51 @@ describe('PointDetailScreen', () => {
     fetchDetail.mockResolvedValue(DETAIL);
     await fireEvent.press(screen.getByRole('button', { name: tr.common.retry }));
     expect(await screen.findByTestId('point-detail')).toBeTruthy();
+  });
+
+  it('geçersiz id (UUID değil): istek atılmaz, "bulunamadı" görünür, tekrar dene yok', async () => {
+    mockParams = { id: 'p1' };
+    await renderScreen();
+
+    expect(await screen.findByText(tr.points.detail.notFound)).toBeTruthy();
+    expect(fetchDetail).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: tr.common.retry })).toBeNull();
+    expect(screen.queryByText(tr.points.detail.loading)).toBeNull();
+  });
+
+  it('id yoksa ve dizi içinde geçersizse de istek atılmaz', async () => {
+    mockParams = { id: ['../x', ID] };
+    await renderScreen();
+
+    expect(await screen.findByText(tr.points.detail.notFound)).toBeTruthy();
+    expect(fetchDetail).not.toHaveBeenCalled();
+  });
+
+  it('reddedilen durumlu kayıt "Reddedildi" yazısıyla gösterilir', async () => {
+    fetchDetail.mockResolvedValue({ ...DETAIL, status: 'rejected' });
+    await renderScreen();
+
+    await screen.findByTestId('point-detail');
+    expect(rowLabel(tr.points.detail.status, tr.points.status.rejected)).toBeTruthy();
+  });
+
+  it('sunucu hatası (rejected sözü): notConfigured metni ve tekrar dene düğmesi', async () => {
+    fetchDetail.mockRejectedValueOnce(new PointsApiError('errors.notConfigured'));
+    await renderScreen();
+
+    expect(await screen.findByText(tr.errors.notConfigured)).toBeTruthy();
+    expect(screen.getByRole('button', { name: tr.common.retry })).toBeTruthy();
+  });
+
+  it('ekran okuyucu etiketinde genişlik "santimetre", eğim "yüzde"; görünür metin aynı', async () => {
+    fetchDetail.mockResolvedValue({ ...DETAIL, slope_pct: 8, width_cm: 120 });
+    await renderScreen();
+
+    await screen.findByTestId('point-detail');
+    expect(rowLabel(tr.points.detail.width, '120 santimetre')).toBeTruthy();
+    expect(rowLabel(tr.points.detail.slope, 'yüzde 8')).toBeTruthy();
+    expect(screen.getByText('120 cm')).toBeTruthy();
+    expect(screen.getByText('%8')).toBeTruthy();
   });
 
   it('fotoğraf galerisi, oy ve rota düğmesi yok (T-58)', async () => {

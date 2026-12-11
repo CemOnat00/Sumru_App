@@ -67,7 +67,10 @@ export interface SumruMapProps {
   mapPadding?: Partial<MapEdgePadding>;
   /** Yalnızca konum izni verilmişse true yapılmalıdır. */
   showsUserLocation?: boolean;
-  /** Kullanıcı haritayı kaydırmayı/yakınlaştırmayı bitirdiğinde çağrılır. */
+  /**
+   * Harita hazır olunca (gerçek görünür sınırlar) ve kullanıcı haritayı kaydırmayı/yakınlaştırmayı
+   * bitirdiğinde çağrılır.
+   */
   onRegionChange?: (region: MapRegion) => void;
   /** Bir işaretçiye dokunulduğunda (veya ekran okuyucuyla etkinleştirildiğinde) id ile çağrılır. */
   onMarkerPress?: (id: string) => void;

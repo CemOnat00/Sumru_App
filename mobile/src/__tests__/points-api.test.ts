@@ -114,6 +114,27 @@ describe('pointsErrorKey (sözleşme §5)', () => {
     expect(pointsErrorKey({ code, message: 'x' })).toBe(key);
   });
 
+  it.each(['TypeError: Network request failed', 'TypeError: Failed to fetch', 'Request timed out'])(
+    'ağ deseni: "%s" -> errors.network',
+    (message) => {
+      expect(pointsErrorKey({ code: '', message })).toBe('errors.network');
+      expect(pointsErrorKey(new TypeError(message))).toBe('errors.network');
+    },
+  );
+
+  it.each(['network', 'fetch', 'offline', 'internet', 'syntax error near fetch_row', 'timeout'])(
+    'sıkı desen: "%s" tek başına ağ hatası sayılmaz',
+    (message) => {
+      expect(pointsErrorKey({ message })).toBe('errors.unknown');
+    },
+  );
+
+  it('kodu olan hata ileti ağ gibi görünse de ağ sayılmaz', () => {
+    expect(pointsErrorKey({ code: 'XX000', message: 'Network request failed' })).toBe(
+      'errors.unknown',
+    );
+  });
+
   it('boş/garip değerlerde errors.unknown', () => {
     expect(pointsErrorKey(null)).toBe('errors.unknown');
     expect(pointsErrorKey({ message: 'ilgisiz' })).toBe('errors.unknown');

@@ -38,10 +38,12 @@
       "title": "Kampüsteki noktalar",
       "open": "Listede gör",
       "openHint": "Noktaları metinli liste olarak açar",
-      "rowHint": "Nokta ayrıntılarını açar",
       "rowLabel": "{{type}}, {{description}}, {{status}}",
       "rowLabelDistance": "{{label}}, {{distance}}",
-      "rowMeta": "{{status}} · {{distance}}"
+      "rowMeta": "{{status}} · {{distance}}",
+      "empty": "Kampüste henüz nokta yok.",
+      "sortedByDistance": "Yakından uzağa sıralı",
+      "sortedByType": "Türe göre sıralı"
     },
     "empty": "Bu alanda henüz nokta yok",
     "loading": "Noktalar yükleniyor",
@@ -66,7 +68,9 @@
       "photos": "Fotoğraf sayısı",
       "approvals": "Onay oyu",
       "rejections": "Ret oyu",
-      "row": "{{label}}: {{value}}"
+      "row": "{{label}}: {{value}}",
+      "slopeValueA11y": "yüzde {{value}}",
+      "widthValueA11y": "{{value}} santimetre"
     }
   },
   "common": {
@@ -76,11 +80,11 @@
     "retryHint": "Yüklemeyi yeniden dener"
   },
   "errors": {
-    "network": "Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.",
-    "unauthorized": "Bu işlem için giriş yapmanız veya yetkiniz olması gerekiyor.",
-    "invalidValue": "Girilen bilgi geçersiz veya kampüs sınırı dışında.",
+    "network": "Bağlantı kurulamadı. İnternetinizi kontrol edip tekrar deneyin.",
+    "unauthorized": "Bunun için giriş yapmanız gerekiyor.",
+    "invalidValue": "Girilen bilgi geçersiz. Kontrol edip tekrar deneyin.",
     "alreadyVoted": "Bu noktaya daha önce oy verdiniz.",
-    "notConfigured": "Sunucu bağlantısı ayarlanmamış; noktalar yüklenemiyor.",
-    "unknown": "Beklenmeyen bir hata oluştu. Tekrar deneyin."
+    "notConfigured": "Şu an noktalar gösterilemiyor.",
+    "unknown": "Noktalar yüklenemedi. Tekrar deneyin."
   }
 }

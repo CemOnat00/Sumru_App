@@ -1,5 +1,6 @@
 import type { TFunction } from 'i18next';
 
+import i18n from '@/i18n';
 import type { MapCoordinate } from '@/components/map/types';
 
 import { formatDistance, haversineMeters } from './distance';
@@ -18,8 +19,6 @@ export interface PointListItem {
   accessibilityLabel: string;
 }
 
-const collator = new Intl.Collator('tr');
-
 // Reddedilenler listeye girmez. origin verilmişse (konum izni var) uzaklık hesaplanır ve yakından
 // uzağa sıralanır; yoksa uzaklık gösterilmez, sıra tür adı sonra açıklamadır.
 export function buildListItems(
@@ -27,6 +26,8 @@ export function buildListItems(
   origin: MapCoordinate | null,
   t: TFunction,
 ): PointListItem[] {
+  // Dil, formatDistance ile aynı yerden (i18n.language) okunur.
+  const collator = new Intl.Collator(i18n.language);
   const items = rows
     .filter((r) => r.status !== 'rejected')
     .map((r): PointListItem => {

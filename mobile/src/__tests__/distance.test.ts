@@ -36,6 +36,14 @@ describe('formatDistance', () => {
     expect(formatDistance(1000, t)).toBe('1000 m');
   });
 
+  it('sınırlar: 999.6 yuvarlanıp 1000 m, 1000 m, 1000.1 km biçimine geçer', () => {
+    expect(formatDistance(999.6, t)).toBe('1000 m');
+    expect(formatDistance(1000, t)).toBe('1000 m');
+    expect(formatDistance(1000.1, t)).toBe('1 km');
+    expect(formatDistance(999.6, t, true)).toBe('1000 metre');
+    expect(formatDistance(1000.1, t, true)).toBe('1 kilometre');
+  });
+
   it('1000 m üstü 1 ondalıklı km', () => {
     expect(formatDistance(1500, t)).toBe('1,5 km');
     expect(formatDistance(12_340, t)).toBe('12,3 km');
@@ -77,6 +85,13 @@ describe('buildListItems', () => {
     expect(items.every((i) => i.distanceMeters === null)).toBe(true);
     expect(items[0].meta).toBe('Onaylı');
     expect(items[0].accessibilityLabel).toBe('Asansör, A, Onaylı');
+  });
+
+  it('sıralama dili i18n.language üzerinden okunur (formatDistance ile aynı yer)', () => {
+    const spy = jest.spyOn(Intl, 'Collator');
+    buildListItems(rows, null, t);
+    expect(spy).toHaveBeenCalledWith(i18n.language);
+    spy.mockRestore();
   });
 
   it('onay bekleyen durum yazıyla gelir', () => {

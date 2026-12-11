@@ -198,7 +198,9 @@ describe('HomeScreen', () => {
       await render(<HomeScreen />, { wrapper: createWrapper() });
 
       const text = await screen.findByText(tr.map.location.denied);
-      expect(locationAnnounces()).toHaveLength(1);
+      // Duyuru ekran geçişiyle çakışmasın diye gecikmeli gelir.
+      expect(locationAnnounces()).toHaveLength(0);
+      await waitFor(() => expect(locationAnnounces()).toHaveLength(1));
       expect(announce).toHaveBeenCalledWith(tr.map.location.denied);
       expect(screen.queryByRole('alert', { name: tr.map.location.denied })).toBeNull();
       let node: typeof text.parent = text;
@@ -217,7 +219,7 @@ describe('HomeScreen', () => {
 
       expect(await screen.findByText(tr.map.location.servicesDisabled)).toBeTruthy();
       expect(screen.queryByText(tr.map.location.error)).toBeNull();
-      expect(announce).toHaveBeenCalledWith(tr.map.location.servicesDisabled);
+      await waitFor(() => expect(announce).toHaveBeenCalledWith(tr.map.location.servicesDisabled));
       expect(screen.getByTestId('mock-map-view').props.showsUserLocation).toBe(false);
     });
 
@@ -227,7 +229,7 @@ describe('HomeScreen', () => {
 
       expect(await screen.findByText(tr.map.location.error)).toBeTruthy();
       expect(screen.queryByText(tr.map.location.servicesDisabled)).toBeNull();
-      expect(announce).toHaveBeenCalledWith(tr.map.location.error);
+      await waitFor(() => expect(announce).toHaveBeenCalledWith(tr.map.location.error));
     });
   });
 
@@ -252,12 +254,30 @@ describe('HomeScreen', () => {
     });
   });
 
-  it('konum durumu kartı başlık kartından önce gelir', async () => {
+  it('üst kartlarda okuma sırası: başlık, "Listede gör", sonra durum kartları', async () => {
     getPermission.mockResolvedValue(response(false, 'denied', false));
     await render(<HomeScreen />, { wrapper: createWrapper() });
 
     await screen.findByText(tr.map.location.denied);
     const texts = screen.getAllByText(/./).map((n) => n.props.children);
-    expect(texts.indexOf(tr.map.location.denied)).toBeLessThan(texts.indexOf(tr.home.title));
+    const title = texts.indexOf(tr.home.title);
+    const list = texts.indexOf(tr.points.list.open);
+    expect(title).toBeGreaterThanOrEqual(0);
+    expect(list).toBeGreaterThan(title);
+    expect(texts.indexOf(tr.map.location.denied)).toBeGreaterThan(list);
+  });
+
+  it('"Listede gör" üst kaplamada durur, haritanın alt çocuklarında değildir', async () => {
+    await render(<HomeScreen />, { wrapper: createWrapper() });
+
+    const button = screen.getByTestId('open-points-list');
+    const inside = (rootId: string) =>
+      findNode(screen.toJSON(), (n) => n.props.testID === rootId) as Json;
+    expect(
+      findNode(inside('home-overlay'), (n) => n.props.testID === 'open-points-list'),
+    ).not.toBeNull();
+    expect(button.props.accessibilityLabel).toBe(tr.points.list.open);
+    // Düğme tek yerde (üst kaplama); haritanın alt alanında ikinci bir kopya yok.
+    expect(screen.getAllByTestId('open-points-list')).toHaveLength(1);
   });
 });
