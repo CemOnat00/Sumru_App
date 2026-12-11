@@ -46,3 +46,5 @@ export const typography = {
   // Not 14/18 400
   note: { fontSize: 14, lineHeight: 18, fontWeight: '400' },
 } as const;
+
+export const minTarget = 48;

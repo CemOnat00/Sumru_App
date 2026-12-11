@@ -69,6 +69,8 @@ export interface SumruMapProps {
   showsUserLocation?: boolean;
   /** Kullanıcı haritayı kaydırmayı/yakınlaştırmayı bitirdiğinde çağrılır. */
   onRegionChange?: (region: MapRegion) => void;
+  /** Bir işaretçiye dokunulduğunda (veya ekran okuyucuyla etkinleştirildiğinde) id ile çağrılır. */
+  onMarkerPress?: (id: string) => void;
   /** Haritanın sağ altında, atıfın üstünde dizilen denetimler (ör. MapControls). */
   children?: ReactNode;
   ref?: Ref<SumruMapHandle>;

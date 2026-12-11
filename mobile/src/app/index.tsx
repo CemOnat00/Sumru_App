@@ -1,4 +1,5 @@
 import * as Location from 'expo-location';
+import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -14,15 +15,16 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { MapControls, SumruMap, type SumruMapHandle } from '@/components/map';
+import { ActionButton } from '@/components/ActionButton';
+import { MapControls, SumruMap, type MapRegion, type SumruMapHandle } from '@/components/map';
+import { StateMessage } from '@/components/StateMessage';
+import { DEFAULT_REGION } from '@/config/default-region';
 import { useForegroundLocationStatus } from '@/location/useForegroundLocationStatus';
 import type { LocationStatus } from '@/location/useForegroundLocationStatus';
-import { SAMPLE_POINT_ROWS } from '@/points/sample-points';
+import { errorMessageKey } from '@/points/errors';
+import { usePointsInBbox } from '@/points/hooks';
 import { toMapMarkers } from '@/points/to-map-markers';
 import { colors, stroke } from '@/theme/tokens';
-
-// ÖRNEK VERİ (T-57'de gerçek veriyle değişecek).
-const SAMPLE_MARKERS = toMapMarkers(SAMPLE_POINT_ROWS);
 
 const OVERLAY_MAX_HEIGHT_RATIO = 0.4;
 // WCAG 1.4.4: gövde metni %200'e kadar büyüyebilmeli; taşmayı ScrollView + maxHeight karşılar.
@@ -43,6 +45,14 @@ export default function HomeScreen() {
   const { t } = useTranslation();
   const { height } = useWindowDimensions();
   const locationStatus = useForegroundLocationStatus();
+  const router = useRouter();
+
+  // Haritanın son görünen bölgesi; değişince (debounce ile) nokta sorgusu yenilenir.
+  const [region, setRegion] = useState<MapRegion>(DEFAULT_REGION);
+  const points = usePointsInBbox(region);
+  const markers = useMemo(() => toMapMarkers(points.data ?? []), [points.data]);
+  const handleMarkerPress = useCallback((id: string) => router.push(`/point/${id}`), [router]);
+  const handleOpenList = useCallback(() => router.push('/points'), [router]);
 
   const mapRef = useRef<SumruMapHandle>(null);
   // "Konumuma git" konumu alamazsa görünen/duyurulan hata metni için.
@@ -163,6 +173,20 @@ export default function HomeScreen() {
               </View>
             ) : null}
           </View>
+          {points.isPending ? (
+            <StateMessage text={t('points.loading')} busy testID="map-points-loading" />
+          ) : points.isError ? (
+            <StateMessage text={t(errorMessageKey(points.error))} testID="map-points-error">
+              <ActionButton
+                label={t('common.retry')}
+                hint={t('common.retryHint')}
+                onPress={() => void points.refetch()}
+                testID="map-points-retry"
+              />
+            </StateMessage>
+          ) : markers.length === 0 ? (
+            <StateMessage text={t('points.empty')} testID="map-points-empty" />
+          ) : null}
           <View style={styles.card}>
             <Text
               accessibilityRole="header"
@@ -180,7 +204,9 @@ export default function HomeScreen() {
       <SumruMap
         ref={mapRef}
         accessibilityLabel={t('home.mapLabel')}
-        markers={SAMPLE_MARKERS}
+        markers={markers}
+        onMarkerPress={handleMarkerPress}
+        onRegionChange={setRegion}
         showsUserLocation={locationStatus === 'granted'}
         mapPadding={mapPadding}
       >
@@ -189,6 +215,13 @@ export default function HomeScreen() {
           onZoomOut={handleZoomOut}
           onLocate={handleLocate}
           locateAvailable={locationStatus === 'granted'}
+        />
+        <ActionButton
+          icon="list"
+          label={t('points.list.open')}
+          hint={t('points.list.openHint')}
+          onPress={handleOpenList}
+          testID="open-points-list"
         />
       </SumruMap>
     </View>

@@ -1,4 +1,4 @@
-// ÖRNEK VERİ, T-57'de gerçek veriyle değişecek. Gerçek nokta değildir.
+// Yalnızca test fixture'ı (T-57'den beri uygulama ekranlarında kullanılmaz). Gerçek nokta değildir.
 // Konumlar varsayılan bölge merkezinden ofsetle üretilir (koordinat burada sabit tutulmaz).
 import { DEFAULT_REGION } from '@/config/default-region';
 

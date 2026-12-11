@@ -34,6 +34,7 @@ function SumruMapComponent({
   showsUserLocation = false,
   mapPadding,
   onRegionChange,
+  onMarkerPress,
   testID,
 }: SumruMapProps) {
   const { t } = useTranslation();
@@ -149,10 +150,11 @@ function SumruMapComponent({
             accessibilityLabel={accessibilityLabel}
             kindLabel={kindLabel}
             pendingLabel={pending ? t('points.status.pending') : undefined}
+            onPress={onMarkerPress}
           />
         );
       }),
-    [markers, t, fontScale],
+    [markers, t, fontScale, onMarkerPress],
   );
 
   return (

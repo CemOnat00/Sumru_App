@@ -4,7 +4,16 @@
 // Lisans metni: https://www.apache.org/licenses/LICENSE-2.0
 
 export type IconName =
-  'accessible_forward' | 'elevator' | 'wc' | 'local_parking' | 'add' | 'remove' | 'my_location';
+  | 'accessible_forward'
+  | 'elevator'
+  | 'wc'
+  | 'local_parking'
+  | 'add'
+  | 'remove'
+  | 'my_location'
+  | 'arrow_back'
+  | 'list'
+  | 'chevron_right';
 
 export const ICON_PATHS: Record<IconName, string> = {
   // Apache-2.0, Google LLC: accessible_forward
@@ -25,4 +34,10 @@ export const ICON_PATHS: Record<IconName, string> = {
   // Apache-2.0, Google LLC: my_location
   my_location:
     'M440-42v-80q-125-14-214.5-103.5T122-440H42v-80h80q14-125 103.5-214.5T440-838v-80h80v80q125 14 214.5 103.5T838-520h80v80h-80q-14 125-103.5 214.5T520-122v80h-80Zm40-158q116 0 198-82t82-198q0-116-82-198t-198-82q-116 0-198 82t-82 198q0 116 82 198t198 82Zm0-120q-66 0-113-47t-47-113q0-66 47-113t113-47q66 0 113 47t47 113q0 66-47 113t-113 47Zm0-80q33 0 56.5-23.5T560-480q0-33-23.5-56.5T480-560q-33 0-56.5 23.5T400-480q0 33 23.5 56.5T480-400Zm0-80Z',
+  // Apache-2.0, Google LLC: arrow_back
+  arrow_back: 'm313-440 224 224-57 56-320-320 320-320 57 56-224 224h487v80H313Z',
+  // Apache-2.0, Google LLC: list
+  list: 'M280-600v-80h560v80H280Zm0 160v-80h560v80H280Zm0 160v-80h560v80H280ZM160-600q-17 0-28.5-11.5T120-640q0-17 11.5-28.5T160-680q17 0 28.5 11.5T200-640q0 17-11.5 28.5T160-600Zm0 160q-17 0-28.5-11.5T120-480q0-17 11.5-28.5T160-520q17 0 28.5 11.5T200-480q0 17-11.5 28.5T160-440Zm0 160q-17 0-28.5-11.5T120-320q0-17 11.5-28.5T160-360q17 0 28.5 11.5T200-320q0 17-11.5 28.5T160-280Z',
+  // Apache-2.0, Google LLC: chevron_right
+  chevron_right: 'M504-480 320-664l56-56 240 240-240 240-56-56 184-184Z',
 };
