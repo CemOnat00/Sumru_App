@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -22,6 +23,7 @@ import { StatusBadge } from '@/components/StatusBadge';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { StateMessage } from '@/components/StateMessage';
 import i18n from '@/i18n';
+import { useGuardedPush } from '@/navigation/useGuardedPush';
 import { errorMessageKey } from '@/points/errors';
 import { formatCreatedDate } from '@/points/format';
 import { usePointDetail } from '@/points/hooks';
@@ -60,12 +62,28 @@ function DetailRow({
 }
 
 const ACTIONS_MAX_HEIGHT_RATIO = 0.5;
+// Rota hedef adında açıklamanın en çok bu kadar karakteri kullanılır.
+const ROUTE_NAME_DESCRIPTION_CHARS = 40;
+
+// "Rampa: Ana giriş yanındaki rampa": yalnızca tür değil, noktayı ayırt eden bağlam da yazılır.
+// Açıklama boşsa yalnızca tür.
+function pointRouteName(point: PointDetailRow, t: TFunction): string {
+  const type = t(`points.type.${point.type}`);
+  const raw = point.description.trim();
+  if (!raw) return type;
+  const description =
+    raw.length > ROUTE_NAME_DESCRIPTION_CHARS
+      ? `${raw.slice(0, ROUTE_NAME_DESCRIPTION_CHARS).trimEnd()}…`
+      : raw;
+  return t('route.entry.pointName', { type, description });
+}
 
 // İçerik kayar; eylemler altta sabit kalır (Figma B3). Birincil eylem "Buraya rota": hedef
 // seçimi atlanır, doğrudan başlangıç seçimine gidilir (hedef adı tür etiketidir).
 function PointActions({ point }: { point: PointDetailRow }) {
   const { t } = useTranslation();
   const router = useRouter();
+  const push = useGuardedPush();
   const { height } = useWindowDimensions();
   const showOnMap = () =>
     router.navigate({
@@ -78,15 +96,15 @@ function PointActions({ point }: { point: PointDetailRow }) {
       },
     } as never);
   const routeHere = () =>
-    router.push({
+    push({
       pathname: '/route/start',
       params: {
         dLat: String(point.lat),
         dLng: String(point.lng),
-        dName: t(`points.type.${point.type}`),
+        dName: pointRouteName(point, t),
         dKind: 'point',
       },
-    } as never);
+    });
   return (
     <View style={styles.actions} testID="point-actions">
       <ScrollView

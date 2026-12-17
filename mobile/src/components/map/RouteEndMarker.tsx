@@ -2,11 +2,14 @@ import { memo, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Marker } from 'react-native-maps';
 
+import { colors } from '@/theme/tokens';
+
 import type { MapCoordinate } from './types';
 
 const FREEZE_DELAY_MS = 500;
 const CENTER_ANCHOR = { x: 0.5, y: 0.5 };
-const DARK = '#121a2b';
+const DARK = colors.bg.inverse;
+const LIGHT = colors.border.onMap;
 const SIZE = 28;
 
 interface RouteEndMarkerProps {
@@ -54,10 +57,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 3,
-    borderColor: '#ffffff',
+    borderColor: LIGHT,
   },
   circle: { borderRadius: SIZE / 2, backgroundColor: DARK },
-  circleDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#ffffff' },
+  circleDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: LIGHT },
   square: { borderRadius: 4, backgroundColor: DARK },
-  squareInner: { width: 10, height: 10, backgroundColor: '#ffffff' },
+  squareInner: { width: 10, height: 10, backgroundColor: LIGHT },
 });

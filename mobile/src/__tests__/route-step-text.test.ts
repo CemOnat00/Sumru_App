@@ -94,8 +94,8 @@ describe('buildStepText', () => {
 
   it('road_name varsa ad kullanılır; ekran okuyucuda parantezsiz', () => {
     const s = step({ road_name: 'Ana Cadde', highway: 'pedestrian', highway_key: 'pedestrian' });
-    expect(buildStepText(s, t)).toBe('Ana Cadde (yaya alanı) boyunca düz 120 m devam edin.');
-    expect(buildStepA11yText(s, t)).toBe('Ana Cadde, yaya alanı boyunca düz 120 metre devam edin.');
+    expect(buildStepText(s, t)).toBe('Ana Cadde (yaya yolu) boyunca düz 120 m devam edin.');
+    expect(buildStepA11yText(s, t)).toBe('Ana Cadde, yaya yolu boyunca düz 120 metre devam edin.');
   });
 
   it('merdiven uyarısı is_steps ile eklenir, varışta eklenmez', () => {
@@ -217,5 +217,49 @@ describe('formatRouteDuration', () => {
     [75, 'yaklaşık 1 saat 15 dakika'],
   ])('%p dk -> %s', (m, expected) => {
     expect(formatRouteDuration(m, t)).toBe(expected);
+  });
+});
+
+describe('varış adımı: giriş bilgisi', () => {
+  const arrive = (params: RouteStep['instruction_params'], over: Partial<RouteStep> = {}) =>
+    step({
+      turn: 'straight',
+      instruction_key: 'route.step.arrive',
+      distance_m: 0,
+      params: { destination: 'Bilgisayar Mühendisliği', ...params },
+      ...over,
+    });
+
+  it('alanlar yoksa bugünkü metin aynen kalır', () => {
+    expect(buildStepText(arrive({}), t)).toBe('Hedefe ulaştınız: Bilgisayar Mühendisliği.');
+  });
+
+  it('giriş adı ve erişilebilirliği cümleye girer', () => {
+    const s = arrive({
+      entrance_label: 'Ana ve Erişilebilir Giriş',
+      entrance_is_accessible: true,
+    });
+    expect(buildStepText(s, t)).toBe(
+      'Hedefe ulaştınız: Bilgisayar Mühendisliği, Ana ve Erişilebilir Giriş (erişilebilir giriş).',
+    );
+    expect(
+      buildStepText(arrive({ entrance_label: 'Yan Giriş', entrance_is_accessible: false }), t),
+    ).toContain('(erişilebilir olmayan giriş)');
+  });
+
+  it('erişilebilirlik bilinmiyorsa (null) yalnızca giriş adı', () => {
+    expect(
+      buildStepText(arrive({ entrance_label: 'Yan Giriş', entrance_is_accessible: null }), t),
+    ).toBe('Hedefe ulaştınız: Bilgisayar Mühendisliği, Yan Giriş.');
+  });
+
+  it('accessibility_feature (rampa, asansör) eklenir; ekran okuyucu metni de aynı', () => {
+    const ramp = arrive({}, { accessibility_feature: 'ramp' });
+    expect(buildStepText(ramp, t)).toBe(
+      'Hedefe ulaştınız: Bilgisayar Mühendisliği. Girişe rampayla ulaşılır.',
+    );
+    expect(buildStepA11yText(arrive({ accessibility_feature: 'elevator' }), t)).toContain(
+      'Girişe asansörle ulaşılır.',
+    );
   });
 });

@@ -82,3 +82,21 @@ describe('arama', () => {
     expect(splitMatch('Kütüphane', '')).toBeNull();
   });
 });
+
+describe('sayı ve ad ayrıştırma', () => {
+  it.each(['1e1', '0x10', '4 0', '.5', '5.', 'Infinity', '--1'])(
+    'düz ondalık olmayan sayı reddedilir: %s',
+    (v) => {
+      expect(parseSelection({ dLat: v, dLng: '39', dName: 'A' }).destination).toBeNull();
+    },
+  );
+
+  it.each(['40', '-12.5', ' 40.99 '])('düz ondalık kabul edilir: %s', (v) => {
+    expect(parseSelection({ dLat: v, dLng: '39', dName: 'A' }).destination).not.toBeNull();
+  });
+
+  it('ad 120 karaktere kırpılır', () => {
+    const sel = parseSelection({ dLat: '40', dLng: '39', dName: 'a'.repeat(300) });
+    expect(sel.destination?.name).toHaveLength(120);
+  });
+});

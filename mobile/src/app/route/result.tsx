@@ -1,59 +1,104 @@
-import { useRouter } from 'expo-router';
-import { useMemo, useRef, useState } from 'react';
+import * as Location from 'expo-location';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ActionButton } from '@/components/ActionButton';
 import { FormButton } from '@/components/FormButton';
+import { MaterialIcon } from '@/components/icons/MaterialIcon';
 import { InfoStrip } from '@/components/InfoStrip';
-import { SumruMap, type SumruMapHandle } from '@/components/map';
+import { MapControls, SumruMap, type SumruMapHandle } from '@/components/map';
+import { LiveStatus } from '@/components/route/LiveStatus';
+import { RouteFixtureBanner } from '@/components/route/RouteFixtureBanner';
 import { RouteProfileLine } from '@/components/route/RouteProfileLine';
 import { StepRow } from '@/components/route/StepRow';
-import { RouteFixtureBanner } from '@/components/route/RouteFixtureBanner';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { StateMessage } from '@/components/StateMessage';
+import { locationMessageKey } from '@/location/useForegroundLocationStatus';
 import { useGuardedPush } from '@/navigation/useGuardedPush';
 import { errorMessageKey } from '@/points/errors';
-import { destinationParams, parseSelection } from '@/route/params';
+import { isPermanentRouteError } from '@/route/errors';
+import { useRouteExits, stringParams } from '@/route/navigation';
+import { buildStepA11yText } from '@/route/step-text';
 import { summaryTexts } from '@/route/summary';
 import { useRouteResult } from '@/route/useRouteResult';
-import { colors, radius, space, stroke, typography } from '@/theme/tokens';
+import { colors, minTarget, radius, space, stroke, typography } from '@/theme/tokens';
 
 const SHEET_MAX_HEIGHT_RATIO = 0.5;
+// WCAG 1.4.4: bu ölçeğin üstünde ekran tek ScrollView olur, harita küçük sabit yükseklikte kalır.
+const LARGE_FONT_SCALE = 1.5;
+const SMALL_MAP_HEIGHT = 320;
 const NO_ROUTE_KEY = 'route.error.no_route';
 
 // C4-C5-C7: rota hesaplanır (yükleniyor), özet + harita çizgisi ya da "rota bulunamadı".
+// Okuma sırası: metin özeti (sheet) önce, harita sonra (ağaçta önce gelir; görsel sıra column-reverse).
 export default function RouteResultScreen() {
   const { t } = useTranslation();
-  const router = useRouter();
   const push = useGuardedPush();
-  const { height } = useWindowDimensions();
-  const { destination, hasSelection, start, locating, locateFailed, query, params } =
-    useRouteResult();
+  const { height, fontScale } = useWindowDimensions();
+  const largeText = fontScale > LARGE_FONT_SCALE;
+  const {
+    destination,
+    hasSelection,
+    start,
+    locating,
+    locateFailed,
+    query,
+    locationStatus,
+    params,
+  } = useRouteResult();
+  const { changeStart, changeDestination } = useRouteExits(params);
   const mapRef = useRef<SumruMapHandle>(null);
   const [retried, setRetried] = useState(false);
+  // Alt kart: kapalıyken başlık, özet ve "Adımları göster"; açıkken ayrıntılar. Büyük yazıda
+  // (zaten tek ScrollView, kaydırarak okunur) varsayılan açık: gizli içerik aramak zorunda kalınmaz.
+  // Kullanıcı seçimi sonrası ölçek değişse de seçim korunur.
+  const [expandedChoice, setExpandedChoice] = useState<boolean | null>(null);
+  const expanded = expandedChoice ?? largeText;
+  // "Konumuma git" konumu alamazsa görünen metin; her basışta yeniden bağlanır (odak + duyuru).
+  const [locateNotice, setLocateNotice] = useState<{ key: string; n: number } | null>(null);
 
   const route = query.data;
+  // routeLine yalnızca çizgi (uzunluk + uç koordinatlar) ya da etiketler değişince yeniden kurulur;
+  // aynı rotanın yeniden render'ı haritayı rotaya geri sıçratmasın (SumruMap değişimde sığdırır).
+  const polyline = route?.polyline;
+  const polylineKey = polyline
+    ? `${polyline.length}|${polyline[0]?.latitude},${polyline[0]?.longitude}|${polyline[polyline.length - 1]?.latitude},${polyline[polyline.length - 1]?.longitude}`
+    : null;
+  const startName = start?.name;
+  const destinationName = destination?.name;
   const routeLine = useMemo(
     () =>
-      route && start && destination
+      polyline && startName && destinationName
         ? {
-            coordinates: route.polyline,
-            startLabel: t('route.result.startMarker', { name: start.name }),
-            endLabel: t('route.result.endMarker', { name: destination.name }),
+            coordinates: polyline,
+            startLabel: t('route.result.startMarker', { name: startName }),
+            endLabel: t('route.result.endMarker', { name: destinationName }),
           }
         : undefined,
-    [route, start, destination, t],
+    // polyline kimliği yerine anahtarı izlenir (bilerek).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [polylineKey, startName, destinationName, t],
   );
 
-  // Parametreler bozuksa ya da eksikse hedef seçimine yönlendiren durum.
-  const changeStart = () =>
-    router.replace({
-      pathname: '/route/start',
-      params: destinationParams(parseSelection(params)),
-    } as never);
-  const changeDestination = () => router.replace('/route/destination' as never);
+  const handleZoomIn = useCallback(() => mapRef.current?.zoomIn(), []);
+  const handleZoomOut = useCallback(() => mapRef.current?.zoomOut(), []);
+  const handleLocate = useCallback(async () => {
+    const notice = (key: string) => setLocateNotice((p) => ({ key, n: (p?.n ?? 0) + 1 }));
+    const unavailable =
+      locationMessageKey(locationStatus) ??
+      (locationStatus === 'pending' ? 'map.location.pending' : null);
+    if (unavailable) return notice(unavailable);
+    try {
+      const p = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      setLocateNotice(null);
+      mapRef.current?.animateTo({ latitude: p.coords.latitude, longitude: p.coords.longitude });
+    } catch {
+      notice('map.location.error');
+    }
+  }, [locationStatus]);
+
   const showSteps = () => push({ pathname: '/route/steps', params: stringParams(params) });
 
   const changeButtons = (
@@ -74,7 +119,7 @@ export default function RouteResultScreen() {
   );
 
   let sheet;
-  if (!hasSelection) {
+  if (!hasSelection || !destination) {
     sheet = (
       <StateMessage text={t('route.result.missing')} testID="result-missing">
         <ActionButton
@@ -85,102 +130,49 @@ export default function RouteResultScreen() {
         />
       </StateMessage>
     );
-  } else if (locating) {
-    sheet = <StateMessage text={t('route.result.locating')} busy testID="result-locating" />;
-  } else if (locateFailed) {
-    sheet = (
-      <StateMessage text={t('route.result.locateFailed')} testID="result-locate-failed">
-        {changeButtons}
-      </StateMessage>
-    );
-  } else if (query.isPending || !route) {
-    sheet = query.isError ? null : (
-      <StateMessage text={t('route.result.loading')} busy testID="result-loading" />
-    );
-  }
-  if (!sheet && query.isError) {
-    const key = errorMessageKey(query.error);
-    if (key === NO_ROUTE_KEY) {
-      // C7: kısa neden + çıkış yolları.
-      sheet = (
-        <View style={styles.card} testID="result-no-route">
-          <Text accessibilityRole="header" maxFontSizeMultiplier={2} style={styles.title}>
-            {t('route.result.noRouteTitle')}
-          </Text>
-          <RouteProfileLine />
-          <StateMessage
-            text={t(NO_ROUTE_KEY)}
-            focusOnMount={retried}
-            testID="result-no-route-reason"
-          >
-            {changeButtons}
-          </StateMessage>
-        </View>
-      );
-    } else {
-      sheet = (
-        <StateMessage text={t(key)} focusOnMount={retried} testID="result-error">
-          <ActionButton
-            label={t('common.retry')}
-            hint={t('common.retryHint')}
-            onPress={() => {
-              setRetried(true);
-              void query.refetch();
-            }}
-            testID="result-retry"
-          />
-          {changeButtons}
-        </StateMessage>
-      );
-    }
-  }
-  if (!sheet && route && start && destination) {
-    const { visible, spoken } = summaryTexts(route, t);
-    const first = route.written_steps[0];
-    sheet = (
-      <View style={styles.card} testID="result-summary">
-        <Text
-          accessibilityRole="header"
-          maxFontSizeMultiplier={2}
-          style={styles.title}
-          testID="result-title"
-        >
-          {destination.name}
-        </Text>
-        <RouteProfileLine />
-        {route.already_at_destination ? (
-          <Text maxFontSizeMultiplier={2} style={styles.summary} testID="result-already">
-            {t('route.result.alreadyThere')}
-          </Text>
-        ) : (
-          <Text
-            accessibilityLabel={spoken}
-            maxFontSizeMultiplier={2}
-            style={styles.summary}
-            testID="result-summary-text"
-          >
-            {visible}
-          </Text>
-        )}
-        <Text maxFontSizeMultiplier={2} style={styles.fromTo}>
-          {t('route.result.fromTo', { from: start.name, to: destination.name })}
-        </Text>
-        {first ? (
-          <View>
-            <Text maxFontSizeMultiplier={2} style={styles.preview}>
-              {t('route.result.firstStep')}
-            </Text>
-            <StepRow
-              step={first}
-              index={1}
-              total={route.written_steps.length}
-              testID="result-first-step"
-            />
-          </View>
-        ) : null}
-        {route.summary.steps_segments_count > 0 ? (
-          <InfoStrip text={t('route.result.stairsNotice')} testID="result-stairs-notice" />
-        ) : null}
+  } else {
+    // Tek durum bölgesi (LiveStatus) yükleniyor -> özet boyunca bağlı kalır; bitince duyurulur.
+    const errorKey =
+      !locating && !locateFailed && query.isError ? errorMessageKey(query.error) : null;
+    const noRoute = errorKey === NO_ROUTE_KEY;
+    const ready = Boolean(!locating && !locateFailed && route && start);
+    let status = {
+      text: '',
+      label: undefined as string | undefined,
+      busy: false,
+      id: 'result-status',
+    };
+    let readyBlock = null;
+    if (locating) {
+      status = {
+        text: t('route.result.locating'),
+        label: undefined,
+        busy: true,
+        id: 'result-locating',
+      };
+    } else if (!locateFailed && !errorKey && !ready) {
+      status = {
+        text: t('route.result.loading'),
+        label: undefined,
+        busy: true,
+        id: 'result-loading',
+      };
+    } else if (ready && route && start) {
+      const { visible, spoken } = summaryTexts(route, t);
+      const first = route.written_steps[0];
+      const firstSpoken = first ? buildStepA11yText(first, t) : null;
+      const readyLabel = firstSpoken
+        ? t('route.result.ready', { summary: spoken, step: firstSpoken })
+        : t('route.result.readyNoStep', { summary: spoken });
+      status = route.already_at_destination
+        ? {
+            text: t('route.result.alreadyThere'),
+            label: t('route.result.alreadyThere'),
+            busy: false,
+            id: 'result-already',
+          }
+        : { text: visible, label: readyLabel, busy: false, id: 'result-summary-text' };
+      const showStepsButton = route.already_at_destination ? null : (
         <FormButton
           variant="primary"
           label={t('route.result.showSteps')}
@@ -188,47 +180,189 @@ export default function RouteResultScreen() {
           onPress={showSteps}
           testID="result-show-steps"
         />
-        {changeButtons}
+      );
+      readyBlock = (
+        <>
+          {showStepsButton}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t(expanded ? 'route.result.toggleHide' : 'route.result.toggleShow')}
+            accessibilityHint={t(
+              expanded ? 'route.result.toggleHideHint' : 'route.result.toggleShowHint',
+            )}
+            accessibilityState={{ expanded }}
+            onPress={() => setExpandedChoice(!expanded)}
+            style={styles.toggle}
+            testID="result-toggle"
+          >
+            <Text maxFontSizeMultiplier={2} style={styles.toggleText}>
+              {t(expanded ? 'route.result.toggleHide' : 'route.result.toggleShow')}
+            </Text>
+            <MaterialIcon
+              name={expanded ? 'expand_less' : 'expand_more'}
+              size={24}
+              color={colors.icon.primary}
+            />
+          </Pressable>
+          {expanded ? (
+            <>
+              <Text maxFontSizeMultiplier={2} style={styles.fromTo}>
+                {t('route.result.fromTo', { from: start.name, to: destination.name })}
+              </Text>
+              {first ? (
+                <View>
+                  <Text maxFontSizeMultiplier={2} style={styles.preview}>
+                    {t('route.result.firstStep')}
+                  </Text>
+                  <StepRow
+                    step={first}
+                    index={1}
+                    total={route.written_steps.length}
+                    testID="result-first-step"
+                  />
+                </View>
+              ) : null}
+              {route.summary.steps_segments_count > 0 ? (
+                <InfoStrip text={t('route.result.stairsNotice')} testID="result-stairs-notice" />
+              ) : null}
+              {changeButtons}
+            </>
+          ) : null}
+        </>
+      );
+    }
+
+    let problem = null;
+    if (locateFailed) {
+      problem = (
+        <StateMessage text={t('route.result.locateFailed')} testID="result-locate-failed">
+          {changeButtons}
+        </StateMessage>
+      );
+    } else if (errorKey) {
+      const permanent = isPermanentRouteError(errorKey);
+      problem = (
+        <StateMessage
+          text={t(errorKey)}
+          focusOnMount={retried}
+          testID={noRoute ? 'result-no-route-reason' : 'result-error'}
+        >
+          {permanent ? null : (
+            <ActionButton
+              label={t('common.retry')}
+              hint={t('common.retryHint')}
+              onPress={() => {
+                setRetried(true);
+                void query.refetch();
+              }}
+              testID="result-retry"
+            />
+          )}
+          {changeButtons}
+        </StateMessage>
+      );
+    }
+
+    sheet = (
+      <View
+        style={styles.card}
+        testID={noRoute ? 'result-no-route' : ready ? 'result-summary' : undefined}
+      >
+        <Text
+          accessibilityRole="header"
+          maxFontSizeMultiplier={2}
+          style={styles.title}
+          testID="result-title"
+        >
+          {noRoute ? t('route.result.noRouteTitle') : destination.name}
+        </Text>
+        <RouteProfileLine />
+        <LiveStatus
+          text={status.text}
+          label={status.label}
+          busy={status.busy}
+          tick={query.dataUpdatedAt}
+          testID={status.id}
+          style={styles.summary}
+        />
+        {readyBlock}
+        {problem}
       </View>
     );
   }
 
+  const content = (
+    <>
+      {locateNotice ? (
+        <StateMessage
+          key={locateNotice.n}
+          text={t(locateNotice.key)}
+          focusOnMount
+          testID="result-locate-notice"
+        />
+      ) : null}
+      {sheet}
+    </>
+  );
+
+  const map = (
+    <SumruMap
+      ref={mapRef}
+      accessibilityLabel={routeLine ? t('route.result.mapLabel') : t('route.result.mapLabelEmpty')}
+      routeLine={routeLine}
+      showsUserLocation={locationStatus === 'granted'}
+    >
+      <MapControls
+        onZoomIn={handleZoomIn}
+        onZoomOut={handleZoomOut}
+        onLocate={handleLocate}
+        locateAvailable={locationStatus === 'granted'}
+      />
+    </SumruMap>
+  );
+
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <ScreenHeader title={t('route.result.title')} />
-      <View style={styles.banner}>
-        <RouteFixtureBanner />
-      </View>
-      <View style={styles.map}>
-        <SumruMap
-          ref={mapRef}
-          accessibilityLabel={t('route.result.mapLabel')}
-          routeLine={routeLine}
-        />
-      </View>
-      <ScrollView
-        style={[styles.sheet, { maxHeight: height * SHEET_MAX_HEIGHT_RATIO }]}
-        contentContainerStyle={styles.sheetContent}
-      >
-        {sheet}
-      </ScrollView>
+      {largeText ? (
+        <ScrollView testID="result-scroll" contentContainerStyle={styles.largeContent}>
+          <View style={styles.banner}>
+            <RouteFixtureBanner />
+          </View>
+          <View style={styles.sheetContent}>{content}</View>
+          <View style={styles.smallMap} testID="result-map-small">
+            {map}
+          </View>
+        </ScrollView>
+      ) : (
+        <>
+          <View style={styles.banner}>
+            <RouteFixtureBanner />
+          </View>
+          {/* Metin özeti ağaçta önce (ekran okuyucu önce okur); column-reverse ile görsel olarak altta. */}
+          <View style={styles.body}>
+            <ScrollView
+              style={[styles.sheet, { maxHeight: height * SHEET_MAX_HEIGHT_RATIO }]}
+              contentContainerStyle={styles.sheetContent}
+              testID="result-sheet"
+            >
+              {content}
+            </ScrollView>
+            <View style={styles.map}>{map}</View>
+          </View>
+        </>
+      )}
     </SafeAreaView>
   );
-}
-
-function stringParams(p: Record<string, string | string[] | undefined>): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const [k, v] of Object.entries(p)) {
-    const s = Array.isArray(v) ? v[0] : v;
-    if (typeof s === 'string') out[k] = s;
-  }
-  return out;
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg.surface },
   banner: { paddingHorizontal: space[4], paddingBottom: space[2] },
+  body: { flex: 1, flexDirection: 'column-reverse' },
   map: { flex: 1, minHeight: 160 },
+  smallMap: { height: SMALL_MAP_HEIGHT },
+  largeContent: { paddingBottom: space[4] },
   sheet: {
     flexGrow: 0,
     borderTopWidth: stroke.strong,
@@ -239,8 +373,16 @@ const styles = StyleSheet.create({
   },
   sheetContent: { padding: space[3], gap: space[2] },
   card: { gap: space[3] },
+  toggle: {
+    minHeight: minTarget,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space[2],
+  },
+  toggleText: { ...typography.label, color: colors.text.link, textDecorationLine: 'underline' },
   title: { ...typography.title, color: colors.text.primary },
-  summary: { ...typography.label, fontSize: 17, color: colors.text.primary },
+  summary: { ...typography.label, fontSize: 17 },
   fromTo: { ...typography.note, color: colors.text.secondary },
   preview: { ...typography.note, color: colors.text.secondary },
 });

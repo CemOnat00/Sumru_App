@@ -1,43 +1,59 @@
 import { useLocalSearchParams } from 'expo-router';
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useCurrentPositionResult } from '@/location/useCurrentPosition';
 import { useForegroundLocationStatus } from '@/location/useForegroundLocationStatus';
 import { useProfile } from '@/profile/ProfileProvider';
 
+import { getHerePosition, roundCoord, setHerePosition } from './here-position';
 import { useRoute } from './hooks';
 import { parseSelection, type RawParams } from './params';
 import type { Place } from './places';
 
 // Sonuç ve adım ekranlarının ortak girdisi: parametrelerden seçim, "Bulunduğum yer" için konum
-// ve profil. Konum yalnızca bellekte tutulur (saklanmaz, loglanmaz).
+// ve profil. Konum rota akışı boyunca bir kez okunur ve bellekte paylaşılır (here-position.ts);
+// adım ekranı sonuç ekranının okuduğu konumu ve önbellekteki rotayı kullanır.
 export function useRouteResult() {
   const { t } = useTranslation();
   const params = useLocalSearchParams() as RawParams;
   const { routeProfile } = useProfile();
-  const selection = parseSelection(params);
+  const paramsKey = JSON.stringify(params);
+  const selection = useMemo(() => parseSelection(JSON.parse(paramsKey) as RawParams), [paramsKey]);
   const isHere = selection.start?.type === 'here';
+  const shared = isHere ? getHerePosition() : null;
   const status = useForegroundLocationStatus();
-  const position = useCurrentPositionResult(isHere && status === 'granted');
+  const position = useCurrentPositionResult(isHere && !shared && status === 'granted');
+  const read = position.position;
 
+  useEffect(() => {
+    if (isHere && read && !getHerePosition())
+      setHerePosition({ lat: read.latitude, lng: read.longitude });
+  }, [isHere, read]);
+
+  const here =
+    shared ?? (read ? { lat: roundCoord(read.latitude), lng: roundCoord(read.longitude) } : null);
   const hereName = t('route.start.here');
+  const startSelection = selection.start;
+  const hereLat = here?.lat;
+  const hereLng = here?.lng;
   const start: Place | null = useMemo(() => {
-    if (!selection.start) return null;
-    if (selection.start.type === 'place') return selection.start.place;
-    if (!position.position) return null;
+    if (!startSelection) return null;
+    if (startSelection.type === 'place') return startSelection.place;
+    if (hereLat === undefined || hereLng === undefined) return null;
     return {
       id: 'here',
       kind: 'location',
       name: hereName,
-      lat: position.position.latitude,
-      lng: position.position.longitude,
+      lat: hereLat,
+      lng: hereLng,
       buildingCode: null,
     };
-  }, [selection.start, position.position, hereName]);
+  }, [startSelection, hereLat, hereLng, hereName]);
 
-  const locating = isHere && (status === 'pending' || (status === 'granted' && !position.settled));
-  const locateFailed = isHere && !locating && (status !== 'granted' || position.position === null);
+  const locating =
+    isHere && !shared && (status === 'pending' || (status === 'granted' && !position.settled));
+  const locateFailed = isHere && !locating && !here;
 
   const query = useRoute({
     start,
@@ -53,6 +69,7 @@ export function useRouteResult() {
     locateFailed,
     query,
     routeProfile,
+    locationStatus: status,
     params,
   };
 }

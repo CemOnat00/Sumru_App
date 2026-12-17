@@ -1,12 +1,13 @@
-import { useMemo, useState } from 'react';
+import { type ComponentRef, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { useDelayedAnnounce } from '@/a11y/announce';
+import { FOCUS_DELAY_MS, focusNode } from '@/a11y/focus';
 import { ActionButton } from '@/components/ActionButton';
 import { FocusPressable } from '@/components/FocusPressable';
 import { MaterialIcon } from '@/components/icons/MaterialIcon';
+import { LiveStatus } from '@/components/route/LiveStatus';
 import { RouteProfileLine } from '@/components/route/RouteProfileLine';
 import { RouteFixtureBanner } from '@/components/route/RouteFixtureBanner';
 import { ScreenHeader } from '@/components/ScreenHeader';
@@ -69,11 +70,24 @@ export default function RouteDestinationScreen() {
     ].filter((g) => g.items.length > 0);
   }, [filtered, t]);
 
-  const countText =
-    searching && destinations.isSuccess
-      ? t('route.destination.results', { count: filtered.length })
-      : null;
-  useDelayedAnnounce(countText);
+  // Tek durum bölgesi (LiveStatus, hep bağlı): yükleniyor -> sayaç. Sonuç 0 iken sayaç yok;
+  // yalnızca "sonuç yok" mesajı duyurulur (iki ayrı duyuru çakışmasın).
+  const loading = destinations.isPending;
+  const statusText = loading
+    ? t('route.destination.loading')
+    : destinations.isSuccess && filtered.length > 0
+      ? searching
+        ? t('route.destination.results', { count: filtered.length })
+        : t('route.destination.listed', { count: filtered.length })
+      : '';
+
+  // Arama temizlenince odak (ekran okuyucu ve klavye) yeniden kutuya döner.
+  const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const clearSearch = () => {
+    setQuery('');
+    inputRef.current?.focus();
+    setTimeout(() => focusNode(inputRef.current), FOCUS_DELAY_MS);
+  };
 
   const [retried, setRetried] = useState(false);
   const choose = (place: Place) =>
@@ -81,7 +95,7 @@ export default function RouteDestinationScreen() {
 
   let body;
   if (destinations.isPending) {
-    body = <StateMessage text={t('route.destination.loading')} busy testID="destination-loading" />;
+    body = null; // yükleniyor metni ve göstergesi yukarıdaki durum bölgesinde
   } else if (destinations.isError) {
     body = (
       <StateMessage
@@ -114,7 +128,7 @@ export default function RouteDestinationScreen() {
           <ActionButton
             label={t('route.destination.clear')}
             hint={t('route.destination.clearHint')}
-            onPress={() => setQuery('')}
+            onPress={clearSearch}
             testID="destination-empty-clear"
           />
         ) : null}
@@ -133,7 +147,6 @@ export default function RouteDestinationScreen() {
               key={p.id}
               accessibilityRole="button"
               accessibilityLabel={t('route.destination.itemLabel', { name: p.name, kind })}
-              accessibilityHint={t('route.destination.itemHint')}
               onPress={() => choose(p)}
               style={styles.row}
               testID={`destination-item-${p.id}`}
@@ -158,11 +171,13 @@ export default function RouteDestinationScreen() {
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <RouteProfileLine />
         <RouteFixtureBanner />
-        <Text maxFontSizeMultiplier={2} style={styles.searchLabel}>
+        {/* Görünür etiket; ekran okuyucu etiketi TextInput'tadır (çift okuma olmasın). */}
+        <Text accessible={false} maxFontSizeMultiplier={2} style={styles.searchLabel}>
           {t('route.destination.searchLabel')}
         </Text>
         <View style={styles.searchBox}>
           <TextInput
+            ref={inputRef}
             value={query}
             onChangeText={setQuery}
             placeholder={t('route.destination.searchPlaceholder')}
@@ -180,24 +195,20 @@ export default function RouteDestinationScreen() {
               accessibilityRole="button"
               accessibilityLabel={t('route.destination.clear')}
               accessibilityHint={t('route.destination.clearHint')}
-              onPress={() => setQuery('')}
+              onPress={clearSearch}
               style={styles.clear}
               testID="destination-clear"
             >
-              <Text maxFontSizeMultiplier={2} style={styles.clearText}>
-                ✕
-              </Text>
+              <MaterialIcon name="close" size={24} color={colors.icon.primary} />
             </FocusPressable>
           ) : null}
         </View>
-        {/* Android'de canlı bölge; iOS'ta gecikmeli duyuru (yukarıda). Metin her durumda görünür. */}
-        <View accessibilityLiveRegion={Platform.OS === 'android' ? 'polite' : undefined}>
-          {countText ? (
-            <Text maxFontSizeMultiplier={2} style={styles.count} testID="destination-count">
-              {countText}
-            </Text>
-          ) : null}
-        </View>
+        <LiveStatus
+          text={statusText}
+          busy={loading}
+          testID={loading ? 'destination-loading' : 'destination-count'}
+          style={styles.count}
+        />
         {body}
       </ScrollView>
     </SafeAreaView>
@@ -225,8 +236,7 @@ const styles = StyleSheet.create({
     color: colors.text.primary,
   },
   clear: { width: minTarget, height: minTarget, alignItems: 'center', justifyContent: 'center' },
-  clearText: { fontSize: 20, fontWeight: '700', color: colors.text.primary },
-  count: { ...typography.label, color: colors.text.primary },
+  count: { ...typography.label },
   section: { ...typography.title, marginTop: space[3], color: colors.text.primary },
   row: {
     minHeight: 64,

@@ -5,6 +5,8 @@ import { colors, radius, size, space, typography } from '@/theme/tokens';
 
 interface FormButtonProps {
   label: string;
+  /** Ekran okuyucu etiketi; verilmezse label. Görünür metni içermelidir (WCAG 2.5.3). */
+  accessibilityLabel?: string;
   hint?: string;
   variant: 'primary' | 'text';
   /** true ise basılamaz; nedeni ekranda yazıyla verilmelidir (renk tek başına bilgi taşımaz). */
@@ -14,13 +16,21 @@ interface FormButtonProps {
 }
 
 // Form eylemi: dolu (birincil) veya yalnızca metin (ikincil) düğme. En az 52 pt yüksek.
-export function FormButton({ label, hint, variant, disabled, onPress, testID }: FormButtonProps) {
+export function FormButton({
+  label,
+  accessibilityLabel,
+  hint,
+  variant,
+  disabled,
+  onPress,
+  testID,
+}: FormButtonProps) {
   const [focused, setFocused] = useState(false);
   const primary = variant === 'primary';
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={accessibilityLabel ?? label}
       accessibilityHint={hint}
       accessibilityState={{ disabled: Boolean(disabled) }}
       onPress={disabled ? undefined : onPress}

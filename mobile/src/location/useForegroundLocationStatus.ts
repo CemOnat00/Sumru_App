@@ -4,6 +4,14 @@ import { AppState } from 'react-native';
 
 export type LocationStatus = 'pending' | 'granted' | 'denied' | 'servicesDisabled' | 'error';
 
+// Konum yokken gösterilecek i18n anahtarı (izin/servis durumu); sorun yoksa null.
+export function locationMessageKey(status: LocationStatus): string | null {
+  if (status === 'denied') return 'map.location.denied';
+  if (status === 'servicesDisabled') return 'map.location.servicesDisabled';
+  if (status === 'error') return 'map.location.error';
+  return null;
+}
+
 // Yalnızca ön plan izni ister (arka plan YOK). Konum değeri okunmaz/saklanmaz/loglanmaz;
 // harita kendi mavi noktasını izin verilince gösterir.
 async function resolveStatus(): Promise<LocationStatus> {

@@ -265,7 +265,9 @@
       "ramp": "Erişilebilir rampadan {{distance}} ilerleyin.",
       "rampNamed": "Erişilebilir rampadan ({{name}}) {{distance}} ilerleyin.",
       "elevator": "Asansörü kullanın.",
-      "elevatorNamed": "Asansörü kullanın ({{name}})."
+      "elevatorNamed": "Asansörü kullanın ({{name}}).",
+      "arriveEntrance": "Hedefe ulaştınız: {{destination}}, {{entrance}}.",
+      "arriveEntranceAccess": "Hedefe ulaştınız: {{destination}}, {{entrance}} ({{access}})."
     },
     "stairsWarning": "Uyarı: bu bölüm merdiven içerir.",
     "roadWithName": "{{name}} ({{type}})",
@@ -282,16 +284,16 @@
     },
     "highway": {
       "footway": "yaya yolu",
-      "pedestrian": "yaya alanı",
-      "path": "patika",
+      "pedestrian": "yaya yolu",
+      "path": "yaya yolu",
       "steps": "merdiven",
-      "service": "kampüs içi yol",
-      "residential": "kampüs içi araç yolu",
-      "living_street": "yaya öncelikli yol",
-      "unclassified": "bağlantı yolu",
-      "tertiary": "ana bağlantı yolu",
-      "track": "toprak veya servis yolu",
-      "cycleway": "bisiklet ve yaya yolu",
+      "service": "servis yolu",
+      "residential": "araç yolu",
+      "living_street": "yaya yolu",
+      "unclassified": "yol",
+      "tertiary": "araç yolu",
+      "track": "servis yolu",
+      "cycleway": "yaya yolu",
       "yol": "yol",
       "ramp": "rampa",
       "elevator": "asansör"
@@ -324,13 +326,17 @@
       "where": "Nereye?",
       "whereHint": "Rota için hedef listesini açar",
       "toHere": "Buraya rota",
-      "toHereHint": "Bu noktaya rota için başlangıç seçimini açar"
+      "toHereHint": "Bu noktaya rota için başlangıç seçimini açar",
+      "whereA11y": "Nereye? Rota bul",
+      "pointName": "{{type}}: {{description}}"
     },
     "profileLine": {
       "label": "Profil: {{name}}",
       "change": "Değiştir",
       "changeHint": "Profil ekranını açar; seçiminizi buradan değiştirebilirsiniz",
-      "a11y": "Rota profili: {{name}}"
+      "a11y": "Rota profili: {{name}}",
+      "changeA11y": "Profili değiştir",
+      "unsupported": "Seçtiğiniz profil henüz rota için desteklenmiyor; merdivensiz rota gösteriliyor."
     },
     "kind": {
       "building": "Bina",
@@ -365,8 +371,8 @@
       "sectionBuildings": "Binalar",
       "sectionPlaces": "Yerler",
       "itemLabel": "{{name}}, {{kind}}",
-      "itemHint": "Hedef olarak seçer ve başlangıç seçimine geçer",
-      "loading": "Hedefler yükleniyor"
+      "loading": "Hedefler yükleniyor",
+      "listed": "{{count}} hedef listelendi"
     },
     "start": {
       "title": "Nereden başlayacaksınız?",
@@ -378,14 +384,13 @@
       "hereServicesReason": "Konum servisi kapalı olduğu için kullanılamıyor. Listeden bir başlangıç seçin.",
       "herePendingReason": "Konum izni bekleniyor.",
       "hereErrorReason": "Konum şu an alınamıyor. Listeden bir başlangıç seçin.",
-      "unavailableA11y": "Kullanılamıyor",
-      "sectionPlaces": "Binalar ve girişler",
       "loading": "Başlangıç yerleri yükleniyor",
       "submit": "Rotayı göster",
       "submitHint": "Seçtiğiniz başlangıçtan hedefe rotayı hesaplar",
       "submitNeedsSelection": "Önce bir başlangıç seçin",
-      "optionHint": "Başlangıç olarak seçer",
-      "sameAsDestination": "Hedefle aynı"
+      "sameAsDestination": "Hedefle aynı",
+      "sectionTransit": "Duraklar",
+      "sectionParking": "Otoparklar"
     },
     "result": {
       "title": "Rota",
@@ -410,11 +415,19 @@
       "errorTitle": "Rota hesaplanamadı",
       "alreadyThere": "Zaten hedefin yanındasınız.",
       "stairsNotice": "Bu rota merdiven içerir.",
-      "missing": "Rota için hedef ve başlangıç gerekli. Hedef listesinden başlayın."
+      "missing": "Rota için hedef ve başlangıç gerekli. Hedef listesinden başlayın.",
+      "mapLabelEmpty": "Rota haritası",
+      "ready": "Rota hazır: {{summary}}. İlk adım: {{step}}",
+      "readyNoStep": "Rota hazır: {{summary}}",
+      "toggleShow": "Ayrıntıları göster",
+      "toggleShowHint": "Rota ayrıntılarını ve diğer seçenekleri açar",
+      "toggleHide": "Ayrıntıları gizle",
+      "toggleHideHint": "Rota ayrıntılarını daraltır",
+      "alreadyThereSteps": "Zaten hedeftesiniz; gösterilecek adım yok."
     },
     "steps": {
       "title": "Rota adımları",
-      "stepOf": "Adım {{n}} / {{total}}: {{text}}",
+      "stepOf": "Adım {{n}}, toplam {{total}}: {{text}}",
       "number": "Adım {{n}}",
       "stairs": "Uyarı",
       "stairsA11y": "Uyarı: merdiven",
@@ -423,6 +436,12 @@
       "listLabel": "Yazılı adımlar",
       "summary": "{{distance}} · {{duration}} · {{steps}}",
       "titleFor": "{{name}}: rota adımları"
+    },
+    "entranceAccessible": "erişilebilir giriş",
+    "entranceNotAccessible": "erişilebilir olmayan giriş",
+    "arriveFeature": {
+      "ramp": "Girişe rampayla ulaşılır.",
+      "elevator": "Girişe asansörle ulaşılır."
     }
   }
 }

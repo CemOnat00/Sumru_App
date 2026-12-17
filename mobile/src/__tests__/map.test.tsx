@@ -200,20 +200,77 @@ describe('SumruMap', () => {
     });
   });
 
-  it('fitTo: tek noktada hiçbir şey yapmaz; harita hazır olmadan çağrılırsa bekler, hazır olunca uygular', async () => {
-    const ref = createRef<SumruMapHandle>();
-    await render(<SumruMap ref={ref} accessibilityLabel="harita" />);
+  it('ilk sığdırma getMapBoundaries okumasından sonra yapılır; pencere kapalı, bölge güncellenir', async () => {
+    const order: string[] = [];
+    mapMock.getMapBoundaries.mockImplementation(async () => {
+      order.push('okuma');
+      return { northEast: { latitude: 2, longitude: 2 }, southWest: { latitude: 1, longitude: 1 } };
+    });
+    mapMock.fitToCoordinates.mockImplementation(() => order.push('sığdırma'));
+    await render(
+      <SumruMap
+        accessibilityLabel="harita"
+        routeLine={{ coordinates: ROUTE, startLabel: 'a', endLabel: 'b' }}
+      />,
+    );
+    await act(async () => {
+      screen.getByTestId('mock-map-view').props.onMapReady();
+    });
+    expect(order).toEqual(['okuma', 'sığdırma']);
+    mapMock.fitToCoordinates.mockReset();
+  });
 
-    ref.current?.fitTo([ROUTE[0]]);
-    ref.current?.fitTo(ROUTE);
-    expect(mapMock.fitToCoordinates).not.toHaveBeenCalled();
+  it('rota çizgisi değişince yeniden sığdırır; aynı çizgiyle yeniden render sığdırmaz', async () => {
+    const line = { coordinates: ROUTE, startLabel: 'a', endLabel: 'b' };
+    const { rerender } = await render(<SumruMap accessibilityLabel="harita" routeLine={line} />);
     await act(async () => {
       screen.getByTestId('mock-map-view').props.onMapReady();
     });
     expect(mapMock.fitToCoordinates).toHaveBeenCalledTimes(1);
-    expect(mapMock.fitToCoordinates.mock.calls[0][0]).toEqual(ROUTE);
-    // Hazırken doğrudan uygulanır.
-    ref.current?.fitTo(ROUTE);
+
+    await rerender(<SumruMap accessibilityLabel="harita" routeLine={line} />);
+    expect(mapMock.fitToCoordinates).toHaveBeenCalledTimes(1);
+
+    await rerender(
+      <SumruMap
+        accessibilityLabel="harita"
+        routeLine={{ ...line, coordinates: [ROUTE[0], ROUTE[1]] }}
+      />,
+    );
     expect(mapMock.fitToCoordinates).toHaveBeenCalledTimes(2);
+  });
+
+  it('sığdırmadan sonra yakınlaştırma, sığdırılmış bölgeden devam eder', async () => {
+    const ref = createRef<SumruMapHandle>();
+    await render(
+      <SumruMap
+        ref={ref}
+        accessibilityLabel="harita"
+        routeLine={{ coordinates: ROUTE, startLabel: 'a', endLabel: 'b' }}
+      />,
+    );
+    await act(async () => {
+      screen.getByTestId('mock-map-view').props.onMapReady();
+    });
+    const fitted = { latitude: 3, longitude: 4, latitudeDelta: 4, longitudeDelta: 4 };
+    await act(async () => {
+      screen.getByTestId('mock-map-view').props.onRegionChangeComplete(fitted);
+    });
+    ref.current?.zoomIn();
+    expect(mapMock.animateToRegion).toHaveBeenLastCalledWith(
+      expect.objectContaining({ latitude: 3, latitudeDelta: 2 }),
+      expect.any(Number),
+    );
+  });
+
+  it('rota çizgisi kenarlığı 1, çizgi 2 zIndex ile çizilir', async () => {
+    await render(
+      <SumruMap
+        accessibilityLabel="harita"
+        routeLine={{ coordinates: ROUTE, startLabel: 'a', endLabel: 'b' }}
+      />,
+    );
+    expect(screen.getByTestId('route-casing').props.zIndex).toBe(1);
+    expect(screen.getByTestId('route-line').props.zIndex).toBe(2);
   });
 });

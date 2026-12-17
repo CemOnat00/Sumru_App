@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import * as Location from 'expo-location';
-import { AccessibilityInfo, Platform } from 'react-native';
+import { AccessibilityInfo, Dimensions, Platform } from 'react-native';
 
 import HomeScreen from '@/app/index';
 import { ANNOUNCE_DELAY_MS } from '@/a11y/announce';
@@ -266,7 +266,7 @@ describe('HomeScreen', () => {
     });
   });
 
-  it('üst kartlarda okuma sırası: başlık, "Listede gör", sonra durum kartları', async () => {
+  it('üst kartlarda okuma sırası: başlık, durum kartları (O1), sonra "Listede gör"', async () => {
     getPermission.mockResolvedValue(response(false, 'denied', false));
     await render(<HomeScreen />, { wrapper: createWrapper() });
 
@@ -275,8 +275,8 @@ describe('HomeScreen', () => {
     const title = texts.indexOf(tr.home.title);
     const list = texts.indexOf(tr.points.list.open);
     expect(title).toBeGreaterThanOrEqual(0);
-    expect(list).toBeGreaterThan(title);
-    expect(texts.indexOf(tr.map.location.denied)).toBeGreaterThan(list);
+    expect(texts.indexOf(tr.map.location.denied)).toBeGreaterThan(title);
+    expect(list).toBeGreaterThan(texts.indexOf(tr.map.location.denied));
   });
 
   it('"Listede gör" üst kaplamada durur, haritanın alt çocuklarında değildir', async () => {
@@ -331,9 +331,55 @@ describe('HomeScreen', () => {
     expect(ids).toEqual(['open-route', 'open-points-list', 'open-profile']);
     const button = screen.getByTestId('open-route');
     expect(button.props.accessibilityRole).toBe('button');
-    expect(button.props.accessibilityLabel).toBe(tr.route.entry.where);
+    expect(button.props.accessibilityLabel).toBe(tr.route.entry.whereA11y);
     expect(button.props.accessibilityHint).toBe(tr.route.entry.whereHint);
     await fireEvent.press(button);
     expect(mockPush).toHaveBeenCalledWith('/route/destination');
+  });
+});
+
+describe('HomeScreen büyük yazı ve kart sırası (O1)', () => {
+  const original = Dimensions.get('window');
+  const setFontScale = (fontScale: number) =>
+    Dimensions.set({ window: { ...original, fontScale }, screen: Dimensions.get('screen') });
+  afterEach(() => setFontScale(original.fontScale));
+
+  const maxHeightOf = () => {
+    const scroll = findNode(screen.toJSON(), (n) => n.props.testID === 'home-overlay');
+    const inner = findNode(
+      childNodes(scroll as Json),
+      (n) => (n.props.style as { maxHeight?: number } | undefined)?.maxHeight !== undefined,
+    ) as Json;
+    return (inner.props.style as { maxHeight: number }).maxHeight;
+  };
+
+  it('fontScale 1,5 üstünde üst alan oranı 0,6; altında 0,4', async () => {
+    const height = Dimensions.get('window').height;
+    setFontScale(1);
+    fetchPoints.mockResolvedValue([...SAMPLE_POINT_ROWS]);
+    await render(<HomeScreen />, { wrapper: createWrapper() });
+    expect(maxHeightOf()).toBeCloseTo(height * 0.4);
+    await screen.unmount();
+
+    setFontScale(2);
+    await render(<HomeScreen />, { wrapper: createWrapper() });
+    expect(maxHeightOf()).toBeCloseTo(height * 0.6);
+  });
+
+  it('hata kartı düğmelerden önce gelir', async () => {
+    fetchPoints.mockRejectedValue(new Error('x'));
+    await render(<HomeScreen />, { wrapper: createWrapper() });
+    await screen.findByTestId('map-points-error');
+
+    const order: string[] = [];
+    const walk = (n: unknown) => {
+      if (!n || typeof n === 'string') return;
+      const node = n as Json;
+      const id = node.props?.testID;
+      if (id === 'map-points-error' || id === 'open-route') order.push(id as string);
+      childNodes(node).forEach(walk);
+    };
+    walk(findNode(screen.toJSON(), (n) => n.props.testID === 'home-overlay'));
+    expect(order).toEqual(['map-points-error', 'open-route']);
   });
 });

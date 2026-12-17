@@ -1,5 +1,8 @@
+import { CAMPUS_BBOX } from '@/config/campus';
 import { haversineMeters } from '@/points/distance';
 
+import { RouteApiError } from './errors';
+import routeErrors from './fixtures/route-errors.json';
 import alreadyAtDestination from './fixtures/route-already-at-destination.json';
 import coordinatesUnnamed from './fixtures/route-coordinates-unnamed.json';
 import fromKut from './fixtures/route-from-kut.json';
@@ -15,6 +18,22 @@ const SAME_POINT_M = 1;
 // eklenir; böylece haritadaki çizgi seçilen başlangıçtan başlar.
 const START_GAP_M = 10;
 
+const toCoord = (p: { lat: number; lng: number }) => ({ latitude: p.lat, longitude: p.lng });
+
+const inCampus = (p: RoutePoint) =>
+  p.lat >= CAMPUS_BBOX.minLat &&
+  p.lat <= CAMPUS_BBOX.maxLat &&
+  p.lng >= CAMPUS_BBOX.minLng &&
+  p.lng <= CAMPUS_BBOX.maxLng;
+
+// route-errors.json'daki koordinat uçlardan birindeyse ve profil listedeyse rota yoktur (C7 demosu).
+const isNoRoutePoint = (p: RoutePoint, profile: RouteProfile) =>
+  routeErrors.noRoute.some(
+    (n) =>
+      (n.profiles as string[]).includes(profile) &&
+      haversineMeters(toCoord(p), { latitude: n.lat, longitude: n.lng }) < SAME_POINT_M,
+  );
+
 const clone = (r: unknown): RouteResponse => JSON.parse(JSON.stringify(r)) as RouteResponse;
 
 // Adayların hepsi aynı odak binanın erişilebilir girişinde biter (kaynak: focus_buildings json).
@@ -28,9 +47,7 @@ const CANDIDATES: { data: unknown; profiles: RouteProfile[] }[] = [
   { data: fromOgr, profiles: ['hareket_kisitli', 'standart'] },
 ];
 
-const toCoord = (p: { lat: number; lng: number }) => ({ latitude: p.lat, longitude: p.lng });
-
-// Fixture seçimi: aynı nokta -> already_at_destination; aksi halde profile uyan fixture'lar
+// Fixture seçimi: kampüs dışı -> out_of_campus; route-errors.json noktası -> no_route; aynı nokta -> already_at_destination; aksi halde profile uyan fixture'lar
 // arasından başlangıcı istenen başlangıca en yakın olan. Yanıttaki start istenen başlangıçla
 // değiştirilir (snap alanları fixture'dan kalır); mesafe START_GAP_M'den büyükse polyline'ın başına
 // istenen nokta eklenir (adım konumları ve toplam mesafe fixture'ın kendisinden gelir).
@@ -39,6 +56,11 @@ export function pickFixtureRoute(
   start: RoutePoint,
   end: RoutePoint,
 ): RouteResponse {
+  // Sunucu gibi: kampüs sınırı dışındaki uç out_of_campus hatasıdır.
+  if (!inCampus(start) || !inCampus(end)) throw new RouteApiError('route.error.out_of_campus');
+  if (isNoRoutePoint(start, profile) || isNoRoutePoint(end, profile)) {
+    throw new RouteApiError('route.error.no_route');
+  }
   if (haversineMeters(toCoord(start), toCoord(end)) < SAME_POINT_M) {
     return { ...clone(alreadyAtDestination), profile };
   }

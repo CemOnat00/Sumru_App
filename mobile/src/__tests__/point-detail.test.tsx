@@ -205,8 +205,39 @@ describe('PointDetailScreen', () => {
     fireEvent.press(await screen.findByTestId('route-here'));
     expect(mockPush).toHaveBeenCalledWith({
       pathname: '/route/start',
-      params: { dLat: '40.5', dLng: '39.5', dName: tr.points.type.ramp, dKind: 'point' },
+      params: {
+        dLat: '40.5',
+        dLng: '39.5',
+        dName: `${tr.points.type.ramp}: ${DETAIL.description}`,
+        dKind: 'point',
+      },
     });
+  });
+
+  it('"Buraya rota" hedef adı: açıklama 40 karaktere kısalır', async () => {
+    fetchDetail.mockResolvedValue({ ...DETAIL, description: 'a'.repeat(60) });
+    await renderScreen();
+    fireEvent.press(await screen.findByTestId('route-here'));
+    expect(mockPush.mock.calls.at(-1)?.[0].params.dName).toBe(
+      `${tr.points.type.ramp}: ${'a'.repeat(40)}…`,
+    );
+  });
+
+  it('"Buraya rota" hedef adı: açıklama boşsa yalnızca tür', async () => {
+    fetchDetail.mockResolvedValue({ ...DETAIL, description: '   ' });
+    await renderScreen();
+    fireEvent.press(await screen.findByTestId('route-here'));
+    expect(mockPush.mock.calls.at(-1)?.[0].params.dName).toBe(tr.points.type.ramp);
+  });
+
+  it('"Buraya rota" çift basışta bir kez gider (çift basma kilidi)', async () => {
+    fetchDetail.mockResolvedValue(DETAIL);
+    await renderScreen();
+    const before = mockPush.mock.calls.length;
+    const button = await screen.findByTestId('route-here');
+    await fireEvent.press(button);
+    await fireEvent.press(button);
+    expect(mockPush.mock.calls.length - before).toBe(1);
   });
 
   it('reddedilen noktada "Buraya rota" yok', async () => {

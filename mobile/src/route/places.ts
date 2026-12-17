@@ -117,7 +117,11 @@ export function toDestinations(
   ].sort(byName);
 }
 
-// Başlangıç listesi: bina girişleri + binalar. Giriş adı etikettir; erişilebilir giriş işaretlidir.
+// Başlangıç adayı olan POI kategorileri (C2 "Durak" ve "Otopark" grupları).
+export const START_POI_CATEGORIES = ['transit', 'parking'] as const;
+
+// Başlangıç listesi: bina girişleri + binalar + durak/otopark POI'leri. Giriş adı etikettir;
+// erişilebilir giriş işaretlidir.
 export function toStartPlaces(
   data: PlacesData,
   profile: RouteProfile = 'hareket_kisitli',
@@ -132,7 +136,25 @@ export function toStartPlaces(
     buildingCode: codeOf.get(e.building_id) ?? null,
     isAccessible: e.is_accessible,
   }));
-  return [...data.buildings.map((b) => buildingPlace(data, b, profile)), ...entrances].sort(byName);
+  const pois = data.pois
+    .filter((p) => (START_POI_CATEGORIES as readonly string[]).includes(p.category))
+    .map((p) => poiPlace(p, codeOf));
+  return [
+    ...data.buildings.map((b) => buildingPlace(data, b, profile)),
+    ...entrances,
+    ...pois,
+  ].sort(byName);
+}
+
+// Başlangıç ekranı grupları (her grup kendi içinde ada göre sıralı kalır): binalar ve girişler,
+// duraklar, otoparklar. Boş grup boş dizidir.
+export function groupStartPlaces(places: Place[]) {
+  const isPoi = (p: Place, category: string) => p.kind === 'poi' && p.category === category;
+  return {
+    places: places.filter((p) => p.kind !== 'poi'),
+    transit: places.filter((p) => isPoi(p, 'transit')),
+    parking: places.filter((p) => isPoi(p, 'parking')),
+  };
 }
 
 function client() {

@@ -16,9 +16,14 @@ export interface RouteSelection {
 
 const first = (v: ParamValue): string | undefined => (Array.isArray(v) ? v[0] : v);
 
+// Yalnızca düz ondalık sayı (üstel gösterim, boşluk, onaltılık yok).
+const NUMBER_PATTERN = /^-?\d+(\.\d+)?$/;
+// URL'den gelen ad uzunluğu sınırı.
+export const MAX_NAME_LENGTH = 120;
+
 function parseNumber(v: ParamValue, min: number, max: number): number | null {
-  const raw = first(v);
-  if (raw === undefined || raw.trim() === '') return null;
+  const raw = first(v)?.trim();
+  if (raw === undefined || !NUMBER_PATTERN.test(raw)) return null;
   const n = Number(raw);
   return Number.isFinite(n) && n >= min && n <= max ? n : null;
 }
@@ -28,7 +33,7 @@ const KINDS = ['building', 'entrance', 'poi', 'point'] as const;
 function parsePlace(p: RawParams, prefix: 'd' | 's'): Place | null {
   const lat = parseNumber(p[`${prefix}Lat`], -90, 90);
   const lng = parseNumber(p[`${prefix}Lng`], -180, 180);
-  const name = first(p[`${prefix}Name`])?.trim();
+  const name = first(p[`${prefix}Name`])?.trim().slice(0, MAX_NAME_LENGTH);
   if (lat === null || lng === null || !name) return null;
   const rawKind = first(p[`${prefix}Kind`]);
   const kind = (KINDS as readonly string[]).includes(rawKind ?? '')

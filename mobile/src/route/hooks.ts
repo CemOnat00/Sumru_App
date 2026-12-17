@@ -3,6 +3,7 @@ import { skipToken, useQuery } from '@tanstack/react-query';
 import { getDataSource } from '@/config/data-source';
 
 import { calculateRoute, calculateRouteBetweenBuildings } from './api';
+import { roundCoord } from './here-position';
 import { fetchPlaces, type Place, toDestinations, toStartPlaces } from './places';
 import type { RouteProfile, RouteResponse } from './types';
 
@@ -11,6 +12,9 @@ export interface UseRouteInput {
   end: Place | null | undefined;
   profile: RouteProfile;
 }
+
+// Anahtarda koordinat 5 ondalığa yuvarlanır (GPS titreşimi aynı rotayı yeniden yüklemesin).
+const placeKey = (p: Place) => [p.buildingCode, roundCoord(p.lat), roundCoord(p.lng), p.name];
 
 const isBuilding = (p: Place) => p.kind === 'building' && Boolean(p.buildingCode);
 
@@ -24,8 +28,8 @@ export function useRoute({ start, end, profile }: UseRouteInput) {
       getDataSource(),
       profile,
       betweenBuildings ? 'buildings' : 'coordinates',
-      start ? [start.buildingCode, start.lat, start.lng, start.name] : null,
-      end ? [end.buildingCode, end.lat, end.lng, end.name] : null,
+      start ? placeKey(start) : null,
+      end ? placeKey(end) : null,
     ],
     queryFn:
       start && end

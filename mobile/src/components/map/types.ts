@@ -49,11 +49,6 @@ export interface SumruMapHandle {
    * görünüm bu değere indirilir. Harita hazır olmadan çağrılırsa hedef bekler, hazır olunca uygulanır.
    */
   animateTo: (coordinate: MapCoordinate, options?: { maxDelta?: number }) => void;
-  /**
-   * Verilen koordinatların hepsi görünecek şekilde haritayı sığdırır (en az 2 nokta). Harita
-   * hazır olmadan çağrılırsa bekler, hazır olunca uygulanır.
-   */
-  fitTo: (coordinates: readonly MapCoordinate[]) => void;
 }
 
 /** Rota çizgisi: çizgi + başlangıç/bitiş işaretçileri; harita çizgiye otomatik sığar. */

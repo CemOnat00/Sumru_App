@@ -5,6 +5,7 @@ import places from '@/route/fixtures/places.json';
 import { ERROR_KEY_NETWORK, PointsApiError } from '@/points/errors';
 import { shouldRetry } from '@/lib/query-client';
 import tr from '@/i18n/locales/tr.json';
+import routeErrors from '@/route/fixtures/route-errors.json';
 
 const mockRpc = jest.fn();
 let mockClient: { rpc: jest.Mock } | null;
@@ -263,5 +264,38 @@ describe('fixture kaynağı', () => {
     );
     expect(r.already_at_destination).toBe(true);
     expect(r.written_steps[0].instruction_params.destination).toBe(b.name);
+  });
+});
+
+describe('fixture: kampüs dışı ve rota yok', () => {
+  beforeEach(() => {
+    delete process.env.EXPO_PUBLIC_DATA_SOURCE;
+  });
+  const inside = { lat: 40.9978, lng: 39.7707, name: 'A' };
+  const end = { lat: 40.993042, lng: 39.775542, name: 'B' };
+
+  it('kampüs sınır kutusu dışındaki başlangıç ya da hedef out_of_campus', async () => {
+    await expect(
+      calculateRoute({
+        start: { lat: 41.5, lng: 39.77, name: 'X' },
+        end,
+        profile: 'hareket_kisitli',
+      }),
+    ).rejects.toMatchObject({ i18nKey: 'route.error.out_of_campus' });
+    await expect(
+      calculateRoute({ start: inside, end: { ...end, lng: 40.5 }, profile: 'standart' }),
+    ).rejects.toMatchObject({ i18nKey: 'route.error.out_of_campus' });
+  });
+
+  it('route-errors.json noktası: yalnızca listelenen profilde no_route', async () => {
+    const n = routeErrors.noRoute[0];
+    const point = { lat: n.lat, lng: n.lng, name: 'Acil' };
+    await expect(
+      calculateRoute({ start: point, end, profile: 'hareket_kisitli' }),
+    ).rejects.toMatchObject({ i18nKey: 'route.error.no_route' });
+    await expect(
+      calculateRoute({ start: inside, end: point, profile: 'hareket_kisitli' }),
+    ).rejects.toMatchObject({ i18nKey: 'route.error.no_route' });
+    await expect(calculateRoute({ start: point, end, profile: 'standart' })).resolves.toBeTruthy();
   });
 });

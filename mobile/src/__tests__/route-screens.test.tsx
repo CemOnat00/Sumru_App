@@ -1,8 +1,9 @@
 import { useEffect as mockUseEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import * as Location from 'expo-location';
-import { AccessibilityInfo, Platform } from 'react-native';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { AccessibilityInfo, Dimensions, Platform } from 'react-native';
 
 import RouteDestinationScreen from '@/app/route/destination';
 import RouteResultScreen from '@/app/route/result';
@@ -13,7 +14,13 @@ import { mapMock } from '@/test/map-mock';
 import { createWrapper } from '@/test/query-wrapper';
 import { PROFILE_KEY } from '@/profile/storage';
 import { calculateRoute } from '@/route/api';
+import { createQueryClient } from '@/lib/query-client';
+import { ProfileProvider } from '@/profile/ProfileProvider';
 import { RouteApiError } from '@/route/errors';
+import { focusNode } from '@/a11y/focus';
+import { fetchPlaces } from '@/route/places';
+import alreadyFixture from '@/route/fixtures/route-already-at-destination.json';
+import routeErrors from '@/route/fixtures/route-errors.json';
 import places from '@/route/fixtures/places.json';
 import stairsFixture from '@/route/fixtures/route-standard-stairs.json';
 import type { RouteResponse } from '@/route/types';
@@ -24,13 +31,16 @@ import type { RouteResponse } from '@/route/types';
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
 const mockBack = jest.fn();
+const mockDismissTo = jest.fn();
+let mockCanGoBack = true;
 let mockParams: Record<string, string> = {};
 jest.mock('expo-router', () => ({
   useRouter: () => ({
     push: mockPush,
     replace: mockReplace,
     back: mockBack,
-    canGoBack: () => true,
+    dismissTo: mockDismissTo,
+    canGoBack: () => mockCanGoBack,
   }),
   useLocalSearchParams: () => mockParams,
   useFocusEffect: (cb: () => void) => mockUseEffect(cb, [cb]),
@@ -45,6 +55,18 @@ jest.mock('@/route/api', () => {
     calculateRouteBetweenBuildings: jest.fn(actual.calculateRouteBetweenBuildings),
   };
 });
+
+jest.mock('@/a11y/focus', () => {
+  const actual = jest.requireActual<typeof import('@/a11y/focus')>('@/a11y/focus');
+  return { ...actual, focusNode: jest.fn(actual.focusNode) };
+});
+jest.mock('@/route/places', () => {
+  const actual = jest.requireActual<typeof import('@/route/places')>('@/route/places');
+  return { ...actual, fetchPlaces: jest.fn(actual.fetchPlaces) };
+});
+const actualFetchPlaces =
+  jest.requireActual<typeof import('@/route/places')>('@/route/places').fetchPlaces;
+const placesMock = jest.mocked(fetchPlaces);
 
 const calc = jest.mocked(calculateRoute);
 const actualCalc = jest.requireActual<typeof import('@/route/api')>('@/route/api').calculateRoute;
@@ -77,8 +99,12 @@ beforeEach(() => {
   mockPush.mockClear();
   mockReplace.mockClear();
   mockBack.mockClear();
+  mockDismissTo.mockClear();
+  mockCanGoBack = true;
   calc.mockReset();
   calc.mockImplementation(actualCalc);
+  placesMock.mockReset();
+  placesMock.mockImplementation(actualFetchPlaces);
   getPermission.mockResolvedValue({ granted: true, status: 'granted', canAskAgain: true } as never);
   getPosition.mockResolvedValue({ coords: { latitude: 40.995, longitude: 39.772 } } as never);
   announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
@@ -136,8 +162,9 @@ describe('hedef seçimi (C1)', () => {
 
     await fireEvent.changeText(screen.getByTestId('destination-search'), 'muhendis');
 
-    const count = await screen.findByTestId('destination-count');
-    expect(count.props.children).toBe('1 sonuç');
+    await waitFor(() =>
+      expect(screen.getByTestId('destination-count').props.children).toBe('1 sonuç'),
+    );
     expect(screen.getByText('Mühendis').props.style).toEqual(
       expect.objectContaining({ fontWeight: '800' }),
     );
@@ -153,7 +180,9 @@ describe('hedef seçimi (C1)', () => {
     const empty = await screen.findByTestId('destination-empty');
     expect(empty).toBeTruthy();
     expect(screen.getByText(/zzzz/)).toBeTruthy();
-    expect(screen.getByTestId('destination-count').props.children).toBe('0 sonuç');
+    // O3: sonuç 0 iken sayaç yok; yalnızca "sonuç yok" mesajı duyurulur.
+    expect(screen.getByTestId('destination-count').props.children).toBe('');
+    expect(screen.queryByText('0 sonuç')).toBeNull();
     await fireEvent.press(screen.getByTestId('destination-empty-clear'));
     expect(await screen.findByText(focus.name)).toBeTruthy();
     expect(screen.getByTestId('destination-search').props.value).toBe('');
@@ -230,7 +259,8 @@ describe('başlangıç seçimi (C2, C3)', () => {
     expect(await screen.findByText(tr.route.start.hereDeniedReason)).toBeTruthy();
     const here = screen.getByTestId('start-option-here');
     expect(here.props.accessibilityState.disabled).toBe(true);
-    expect(here.props.accessibilityLabel).toContain(tr.route.start.unavailableA11y);
+    // D8: "Kullanılamıyor" etikette yok (accessibilityState.disabled söyler), neden yazılı.
+    expect(here.props.accessibilityLabel).not.toContain('Kullanılamıyor');
     expect(here.props.accessibilityLabel).toContain(tr.route.start.hereDeniedReason);
     await fireEvent.press(here);
     expect(screen.getByTestId('start-option-here').props.accessibilityState.checked).toBe(false);
@@ -290,15 +320,16 @@ describe('rota sonucu (C4, C5, C7)', () => {
     const summary = await screen.findByTestId('result-summary-text');
     expect(summary.props.children).toMatch(/^\d+ m · yaklaşık \d+ dakika · \d+ adım$/);
     expect(summary.props.accessibilityLabel).toMatch(
-      /^Toplam \d+ metre, yaklaşık \d+ dakika, \d+ adım$/,
+      /^Rota hazır: Toplam \d+ metre, yaklaşık \d+ dakika, \d+ adım\. İlk adım: .+/,
     );
     expect(
       screen.getByText(
         tr.route.result.fromTo.replace('{{from}}', rekEntrance.label).replace('{{to}}', focus.name),
       ),
     ).toBeTruthy();
+    // İlk adım önizlemesi kart genişleyince görünür (büyük yazıda varsayılan açık).
     expect(screen.getByTestId('result-first-step').props.accessibilityLabel).toMatch(
-      /^Adım 1 \/ \d+: /,
+      /^Adım 1, toplam \d+: /,
     );
     expect(screen.getByTestId('result-title').props.children).toBe(focus.name);
     expect(screen.getByText(tr.route.fixtureBanner)).toBeTruthy();
@@ -364,22 +395,26 @@ describe('rota sonucu (C4, C5, C7)', () => {
     expect(screen.getByText('Bu iki nokta arasında erişilebilir rota bulunamadı.')).toBeTruthy();
     expect(screen.queryByTestId('result-show-steps')).toBeNull();
     await fireEvent.press(screen.getByTestId('result-change-start'));
-    expect(mockReplace).toHaveBeenCalledWith({
+    // TD-25: geçmiş büyümesin; yığındaki ekrana dönülür.
+    expect(mockDismissTo).toHaveBeenCalledWith({
       pathname: '/route/start',
       params: expect.objectContaining({ dName: focus.name }),
     });
     await fireEvent.press(screen.getByTestId('result-change-destination'));
-    expect(mockReplace).toHaveBeenCalledWith('/route/destination');
+    expect(mockDismissTo).toHaveBeenCalledWith('/route/destination');
+    expect(mockReplace).not.toHaveBeenCalled();
   });
 
-  it('diğer hatalarda route.error.* metni ve "Tekrar dene"', async () => {
+  it('kalıcı hatada route.error.* metni; "Tekrar dene" yok, çıkış yolları var', async () => {
     calc.mockRejectedValueOnce(new RouteApiError('route.error.out_of_campus'));
     await render(<RouteResultScreen />, { wrapper: createWrapper() });
 
     expect(await screen.findByText(tr.route.error.out_of_campus)).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('result-retry'));
-    expect(await screen.findByTestId('result-summary')).toBeTruthy();
-    expect(calc).toHaveBeenCalledTimes(2);
+    // Kalıcı hata: "Tekrar dene" yok; başlangıcı ya da hedefi değiştirme yolu var.
+    expect(screen.queryByTestId('result-retry')).toBeNull();
+    expect(screen.getByTestId('result-change-start')).toBeTruthy();
+    expect(screen.getByTestId('result-change-destination')).toBeTruthy();
+    expect(calc).toHaveBeenCalledTimes(1);
   });
 
   it('ağ hatasında ağ metni gösterilir', async () => {
@@ -462,13 +497,15 @@ describe('adım listesi (C6)', () => {
 
     const total = stairsFixture.written_steps.length;
     const first = await screen.findByTestId('step-1');
-    expect(first.props.accessibilityLabel).toMatch(new RegExp(`^Adım 1 / ${total}: `));
+    expect(first.props.accessibilityLabel).toMatch(new RegExp(`^Adım 1, toplam ${total}: `));
     expect(first.props.accessibilityLabel).toContain('metre');
     expect(first.props.accessibilityLabel).not.toMatch(/\d m\b/);
     // Görünür metin kısa birimli.
-    expect(screen.getAllByText(/\d+ m$/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/\d+ m\b/).length).toBeGreaterThan(0);
     const last = screen.getByTestId(`step-${total}`);
-    expect(last.props.accessibilityLabel).toContain(`Adım ${total} / ${total}: Hedefe ulaştınız`);
+    expect(last.props.accessibilityLabel).toContain(
+      `Adım ${total}, toplam ${total}: Hedefe ulaştınız`,
+    );
     expect(screen.getByTestId('steps-summary').props.accessibilityLabel).toMatch(/metre/);
   });
 
@@ -495,6 +532,7 @@ describe('adım listesi (C6)', () => {
   });
 
   it('"Haritada göster" geri döner; yükleniyor ve hata durumları', async () => {
+    mockCanGoBack = true;
     let release!: () => void;
     mockDelay = new Promise<void>((r) => (release = r));
     calc.mockImplementationOnce(async () => {
@@ -554,5 +592,476 @@ describe('akış: hedef -> başlangıç -> sonuç', () => {
         end: expect.objectContaining({ name: focus.name }),
       }),
     );
+  });
+});
+
+// Ağaçtaki testID sırası (okuma sırası yaklaşığı; gerçek ekran okuyucu sırası cihazda doğrulanmadı).
+function idOrder(): string[] {
+  const out: string[] = [];
+  const walk = (n: unknown) => {
+    if (!n || typeof n === 'string') return;
+    if (Array.isArray(n)) return n.forEach(walk);
+    const node = n as { props?: { testID?: string }; children?: unknown };
+    if (node.props?.testID) out.push(node.props.testID);
+    walk(node.children);
+  };
+  walk(screen.toJSON());
+  return out;
+}
+
+const original = Dimensions.get('window');
+const setFontScale = (fontScale: number) =>
+  Dimensions.set({ window: { ...original, fontScale }, screen: Dimensions.get('screen') });
+
+describe('rota sonucu: konum paylaşımı, duyuru, uyarılar', () => {
+  afterEach(() => setFontScale(original.fontScale));
+  beforeEach(() => {
+    mockParams = { ...DEST, ...START_PLACE };
+  });
+
+  it('"Bulunduğum yer" rota başına bir kez okunur: adım ekranı farklı konum dönse de yeniden yüklenmez', async () => {
+    mockParams = { ...DEST, sHere: '1' };
+    getPosition.mockClear();
+    getPosition
+      .mockResolvedValueOnce({ coords: { latitude: 40.995, longitude: 39.772 } } as never)
+      .mockResolvedValue({ coords: { latitude: 40.9961, longitude: 39.7731 } } as never);
+    const wrapper = createWrapper();
+    await render(<RouteResultScreen />, { wrapper });
+    await screen.findByTestId('result-summary');
+    await screen.unmount();
+
+    await render(<RouteStepsScreen />, { wrapper });
+    // Önbellekteki rota hemen görünür: yükleniyor yok, ikinci rota hesabı yok.
+    expect(screen.queryByText(tr.route.result.loading)).toBeNull();
+    expect(screen.getByTestId('step-1')).toBeTruthy();
+    expect(getPosition).toHaveBeenCalledTimes(1);
+    expect(calc).toHaveBeenCalledTimes(1);
+  });
+
+  it('GPS titreşimi (5. ondalık altı) sorgu anahtarını değiştirmez', async () => {
+    mockParams = { ...DEST, sHere: '1' };
+    getPosition.mockResolvedValue({
+      coords: { latitude: 40.9950001, longitude: 39.7720004 },
+    } as never);
+    await render(<RouteResultScreen />, { wrapper: createWrapper() });
+    await screen.findByTestId('result-summary');
+    expect(calc).toHaveBeenCalledWith(
+      expect.objectContaining({ start: expect.objectContaining({ lat: 40.995, lng: 39.772 }) }),
+    );
+  });
+
+  it('rota hazır (iOS): "Rota hazır: mesafe, süre, ilk adım" gecikmeli duyurulur; yeniden hesapta yine', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    const client = createQueryClient({ retry: false, gcTime: Infinity });
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <QueryClientProvider client={client}>
+        <ProfileProvider>{children}</ProfileProvider>
+      </QueryClientProvider>
+    );
+    await render(<RouteResultScreen />, { wrapper });
+    const ready = (c: [string][]) => c.filter(([m]) => m.startsWith('Rota hazır:'));
+    await waitFor(() => expect(ready(announce.mock.calls)).toHaveLength(1));
+    expect(ready(announce.mock.calls)[0][0]).toMatch(
+      /^Rota hazır: Toplam \d+ metre, yaklaşık \d+ dakika, \d+ adım\. İlk adım: /,
+    );
+
+    // Profil değişimi/yeniden hesap: veri yenilenince aynı duyuru tekrarlanır.
+    await act(async () => {
+      await client.refetchQueries({ queryKey: ['route'] });
+    });
+    await waitFor(() => expect(ready(announce.mock.calls)).toHaveLength(2));
+  });
+
+  it("rota hazır (Android): yükleniyor ve özet aynı canlı bölge Text'inde", async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    let release!: () => void;
+    mockDelay = new Promise<void>((r) => (release = r));
+    await render(<RouteResultScreen />, { wrapper: createWrapper() });
+
+    const loading = screen.getByTestId('result-loading');
+    expect(loading.props.accessibilityLiveRegion).toBe('polite');
+    await act(async () => release());
+    const summary = await screen.findByTestId('result-summary-text');
+    expect(summary.props.accessibilityLiveRegion).toBe('polite');
+    expect(summary.props.accessibilityLabel).toMatch(/^Rota hazır: /);
+  });
+
+  it('haritada konum denetimleri var; yakınlaştır haritaya gider; konum alınır ve haritaya kaydırılır', async () => {
+    await render(<RouteResultScreen />, { wrapper: createWrapper() });
+    await screen.findByTestId('result-summary');
+    await act(async () => {
+      screen.getByTestId('mock-map-view').props.onMapReady();
+    });
+
+    await fireEvent.press(screen.getByTestId('map-control-zoom-in'));
+    expect(mapMock.animateToRegion).toHaveBeenCalledTimes(1);
+    await fireEvent.press(screen.getByTestId('map-control-zoom-out'));
+    expect(mapMock.animateToRegion).toHaveBeenCalledTimes(2);
+    await waitFor(() =>
+      expect(screen.getByTestId('map-control-locate').props.accessibilityHint).toBeUndefined(),
+    );
+    await fireEvent.press(screen.getByTestId('map-control-locate'));
+    await waitFor(() =>
+      expect(mapMock.animateToRegion).toHaveBeenLastCalledWith(
+        expect.objectContaining({ latitude: 40.995, longitude: 39.772 }),
+        expect.any(Number),
+      ),
+    );
+  });
+
+  it('konum izni yokken "Konumuma git" nedeni görünür metinle söyler', async () => {
+    getPermission.mockResolvedValue({
+      granted: false,
+      status: 'denied',
+      canAskAgain: false,
+    } as never);
+    await render(<RouteResultScreen />, { wrapper: createWrapper() });
+    await screen.findByTestId('result-summary');
+    await waitFor(() =>
+      expect(screen.getByTestId('map-control-locate').props.accessibilityHint).toBeTruthy(),
+    );
+
+    await fireEvent.press(screen.getByTestId('map-control-locate'));
+    expect(await screen.findByText(tr.map.location.denied)).toBeTruthy();
+  });
+
+  it('harita etiketi: rota yokken "Rota haritası", rota gelince çizgi açıklaması', async () => {
+    let release!: () => void;
+    mockDelay = new Promise<void>((r) => (release = r));
+    await render(<RouteResultScreen />, { wrapper: createWrapper() });
+
+    expect(screen.getByTestId('map-label').props.accessibilityLabel).toBe(
+      tr.route.result.mapLabelEmpty,
+    );
+    await act(async () => release());
+    await screen.findByTestId('result-summary');
+    expect(screen.getByTestId('map-label').props.accessibilityLabel).toBe(tr.route.result.mapLabel);
+  });
+
+  it('aynı rotayla yeniden render (kart aç/kapat) haritayı yeniden sığdırmaz', async () => {
+    setFontScale(1);
+    await render(<RouteResultScreen />, { wrapper: createWrapper() });
+    await screen.findByTestId('result-summary');
+    await act(async () => {
+      screen.getByTestId('mock-map-view').props.onMapReady();
+    });
+    const before = mapMock.fitToCoordinates.mock.calls.length;
+    expect(before).toBe(1);
+
+    await fireEvent.press(screen.getByTestId('result-toggle'));
+    await fireEvent.press(screen.getByTestId('result-toggle'));
+    expect(mapMock.fitToCoordinates).toHaveBeenCalledTimes(before);
+  });
+
+  it('desteklenmeyen profil: rota yine gösterilir, uyarı şeridi yazılıdır; etkin profilde yok', async () => {
+    await render(<RouteResultScreen />, { wrapper: createWrapper() });
+    await screen.findByTestId('result-summary');
+    expect(screen.queryByTestId('route-profile-unsupported')).toBeNull();
+    await screen.unmount();
+
+    await AsyncStorage.setItem(PROFILE_KEY, 'gorme_engelli');
+    await render(<RouteResultScreen />, { wrapper: createWrapper() });
+    await screen.findByTestId('result-summary');
+    const strip = screen.getByTestId('route-profile-unsupported');
+    expect(strip.props.accessibilityLabel).toBe(tr.route.profileLine.unsupported);
+    expect(screen.getByText(tr.route.profileLine.unsupported)).toBeTruthy();
+  });
+
+  it('"Değiştir" düğmesinin etiketi "Profili değiştir"', async () => {
+    await render(<RouteResultScreen />, { wrapper: createWrapper() });
+    expect(screen.getByTestId('route-profile-change').props.accessibilityLabel).toBe(
+      'Profili değiştir',
+    );
+  });
+
+  it('büyük yazıda (2.0) ekran tek ScrollView: özet haritadan önce, harita küçük kutuda, kart açık', async () => {
+    setFontScale(2);
+    await render(<RouteResultScreen />, { wrapper: createWrapper() });
+    await screen.findByTestId('result-summary');
+
+    const scroll = screen.getByTestId('result-scroll');
+    expect(scroll).toBeTruthy();
+    expect(screen.queryByTestId('result-sheet')).toBeNull();
+    const order = idOrder();
+    expect(order.indexOf('result-summary')).toBeLessThan(order.indexOf('result-map-small'));
+    expect(order.indexOf('result-summary')).toBeLessThan(order.indexOf('mock-map-view'));
+    expect(screen.getByTestId('result-toggle').props.accessibilityState.expanded).toBe(true);
+    expect(screen.getByTestId('result-first-step')).toBeTruthy();
+  });
+
+  it('normal yazıda özet ağaçta haritadan önce (okuma sırası); kart kapalı açılır, düğme açar', async () => {
+    setFontScale(1);
+    await render(<RouteResultScreen />, { wrapper: createWrapper() });
+    await screen.findByTestId('result-summary');
+
+    expect(screen.queryByTestId('result-scroll')).toBeNull();
+    const order = idOrder();
+    expect(order.indexOf('result-summary')).toBeLessThan(order.indexOf('mock-map-view'));
+    const toggle = screen.getByTestId('result-toggle');
+    expect(toggle.props.accessibilityState.expanded).toBe(false);
+    expect(toggle.props.accessibilityLabel).toBe(tr.route.result.toggleShow);
+    // Kapalıyken de özet ve "Adımları göster" erişilebilir; ayrıntılar gizli.
+    expect(screen.getByTestId('result-show-steps')).toBeTruthy();
+    expect(screen.queryByTestId('result-first-step')).toBeNull();
+
+    await fireEvent.press(toggle);
+    expect(screen.getByTestId('result-toggle').props.accessibilityState.expanded).toBe(true);
+    expect(screen.getByTestId('result-first-step')).toBeTruthy();
+    expect(screen.getByTestId('result-change-start')).toBeTruthy();
+  });
+
+  it('zaten hedefte: "Adımları göster" gizli, mesaj yazılı', async () => {
+    calc.mockResolvedValue(alreadyFixture as unknown as RouteResponse);
+    await render(<RouteResultScreen />, { wrapper: createWrapper() });
+
+    await screen.findByTestId('result-summary');
+    expect(screen.getByText(tr.route.result.alreadyThere)).toBeTruthy();
+    expect(screen.queryByTestId('result-show-steps')).toBeNull();
+  });
+
+  it('geçmiş yoksa (derin bağlantı) çıkışlar replace kullanır', async () => {
+    mockCanGoBack = false;
+    calc.mockRejectedValue(new RouteApiError('route.error.no_route'));
+    await render(<RouteResultScreen />, { wrapper: createWrapper() });
+
+    await fireEvent.press(await screen.findByTestId('result-change-start'));
+    expect(mockReplace).toHaveBeenCalledWith({
+      pathname: '/route/start',
+      params: expect.objectContaining({ dName: focus.name }),
+    });
+    await fireEvent.press(screen.getByTestId('result-change-destination'));
+    expect(mockReplace).toHaveBeenCalledWith('/route/destination');
+    expect(mockDismissTo).not.toHaveBeenCalled();
+  });
+
+  it('geçici hatada (genel, ağ) "Tekrar dene" kalır ve çalışır', async () => {
+    calc.mockRejectedValueOnce(new RouteApiError('route.error.generic'));
+    await render(<RouteResultScreen />, { wrapper: createWrapper() });
+
+    await fireEvent.press(await screen.findByTestId('result-retry'));
+    expect(await screen.findByTestId('result-summary')).toBeTruthy();
+    expect(calc).toHaveBeenCalledTimes(2);
+  });
+
+  it('fixture: kampüs dışı başlangıç out_of_campus hatası verir (C7 yolu)', async () => {
+    mockParams = { ...DEST, sLat: '41.5', sLng: '39.77', sName: 'Dışarıda', sKind: 'poi' };
+    calc.mockImplementation(actualCalc);
+    await render(<RouteResultScreen />, { wrapper: createWrapper() });
+
+    expect(await screen.findByText(tr.route.error.out_of_campus)).toBeTruthy();
+    expect(screen.queryByTestId('result-retry')).toBeNull();
+  });
+
+  it('fixture: route-errors.json noktasından hareket kısıtlı rota yok (no_route, C7)', async () => {
+    const n = routeErrors.noRoute[0];
+    mockParams = {
+      ...DEST,
+      sLat: String(n.lat),
+      sLng: String(n.lng),
+      sName: n.label,
+      sKind: 'entrance',
+    };
+    await render(<RouteResultScreen />, { wrapper: createWrapper() });
+
+    expect(await screen.findByTestId('result-no-route')).toBeTruthy();
+    expect(screen.getByText(tr.route.error.no_route)).toBeTruthy();
+    expect(screen.queryByTestId('result-retry')).toBeNull();
+  });
+});
+
+describe('adım ekranı: konum, hata, zaten hedefte', () => {
+  beforeEach(() => {
+    mockParams = { ...DEST, ...START_PLACE };
+  });
+
+  it('konum alınamadı: doğru metin ve "Başka başlangıç seç"', async () => {
+    getPermission.mockResolvedValue({
+      granted: false,
+      status: 'denied',
+      canAskAgain: false,
+    } as never);
+    mockParams = { ...DEST, sHere: '1' };
+    await render(<RouteStepsScreen />, { wrapper: createWrapper() });
+
+    expect(await screen.findByText(tr.route.result.locateFailed)).toBeTruthy();
+    expect(screen.queryByText(tr.route.result.missing)).toBeNull();
+    await fireEvent.press(screen.getByTestId('steps-change-start'));
+    expect(mockDismissTo).toHaveBeenCalledWith({
+      pathname: '/route/start',
+      params: expect.objectContaining({ dName: focus.name }),
+    });
+  });
+
+  it('no_route: çıkış düğmeleri var, "Tekrar dene" yok', async () => {
+    calc.mockRejectedValue(new RouteApiError('route.error.no_route'));
+    await render(<RouteStepsScreen />, { wrapper: createWrapper() });
+
+    expect(await screen.findByTestId('steps-change-start')).toBeTruthy();
+    expect(screen.getByTestId('steps-change-destination')).toBeTruthy();
+    expect(screen.queryByTestId('steps-retry')).toBeNull();
+  });
+
+  it('ağ hatasında "Tekrar dene" kalır', async () => {
+    calc.mockRejectedValueOnce(new RouteApiError('errors.network'));
+    await render(<RouteStepsScreen />, { wrapper: createWrapper() });
+
+    await fireEvent.press(await screen.findByTestId('steps-retry'));
+    expect(await screen.findByTestId('step-1')).toBeTruthy();
+  });
+
+  it('liste "list" rolünde ve başlıklı; yükleniyor -> özet aynı bölgede (Android canlı bölge)', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    let release!: () => void;
+    mockDelay = new Promise<void>((r) => (release = r));
+    await render(<RouteStepsScreen />, { wrapper: createWrapper() });
+
+    expect(screen.getByTestId('steps-status').props.accessibilityLiveRegion).toBe('polite');
+    await act(async () => release());
+    const list = await screen.findByTestId('steps-list');
+    expect(list.props.accessibilityRole).toBe('list');
+    expect(screen.getByTestId('steps-summary').props.accessibilityLiveRegion).toBe('polite');
+    expect(screen.getByText(tr.route.steps.listLabel)).toBeTruthy();
+  });
+
+  it('zaten hedefte: aynı mesaj, adım listesi yok', async () => {
+    calc.mockResolvedValue(alreadyFixture as unknown as RouteResponse);
+    await render(<RouteStepsScreen />, { wrapper: createWrapper() });
+
+    expect(await screen.findByTestId('steps-already')).toBeTruthy();
+    expect(screen.getByText(tr.route.result.alreadyThere)).toBeTruthy();
+    expect(screen.queryByTestId('steps-list')).toBeNull();
+  });
+
+  it('"Haritada göster": geçmiş yoksa sonuç ekranına replace', async () => {
+    mockCanGoBack = false;
+    await render(<RouteStepsScreen />, { wrapper: createWrapper() });
+
+    await fireEvent.press(await screen.findByTestId('steps-show-on-map'));
+    expect(mockReplace).toHaveBeenCalledWith({
+      pathname: '/route/result',
+      params: expect.objectContaining({ ...DEST, ...START_PLACE }),
+    });
+  });
+});
+
+describe('başlangıç ve hedef ekranı: erişilebilirlik', () => {
+  it('başlangıç: radiogroup yalnızca seçenekleri sarar; başlık ve hata/yükleniyor dışarıda; satırda ipucu yok', async () => {
+    mockParams = { ...DEST };
+    let release!: () => void;
+    mockDelay = new Promise<void>((r) => (release = r));
+    await render(<RouteStartScreen />, { wrapper: createWrapper() });
+
+    expect(screen.getByTestId('start-loading')).toBeTruthy();
+    const group = screen.getByTestId('start-radiogroup');
+    expect(within(group).queryByTestId('start-loading')).toBeNull();
+    expect(within(group).queryByRole('header')).toBeNull();
+    await act(async () => release());
+    const card = await screen.findByTestId(`start-option-${rekEntrance.id}`);
+    expect(card.props.accessibilityHint).toBeUndefined();
+    expect(screen.getByRole('header', { name: tr.route.start.radioGroup })).toBeTruthy();
+  });
+
+  it("başlangıç: durak ve otopark POI'leri kendi gruplarında; seçilince koordinat gider", async () => {
+    mockParams = { ...DEST };
+    const data = JSON.parse(JSON.stringify(places));
+    data.pois = [
+      {
+        id: 'p-park',
+        building_id: null,
+        default_entrance_id: null,
+        name: 'Otopark X',
+        category: 'parking',
+        lat: 40.995,
+        lng: 39.77,
+      },
+      {
+        id: 'p-stop',
+        building_id: null,
+        default_entrance_id: null,
+        name: 'Durak Y',
+        category: 'transit',
+        lat: 40.996,
+        lng: 39.771,
+      },
+      {
+        id: 'p-cafe',
+        building_id: null,
+        default_entrance_id: null,
+        name: 'Kafe Z',
+        category: 'dining',
+        lat: 40.996,
+        lng: 39.772,
+      },
+    ];
+    placesMock.mockResolvedValue(data);
+    await render(<RouteStartScreen />, { wrapper: createWrapper() });
+
+    expect(await screen.findByText(tr.route.start.sectionTransit)).toBeTruthy();
+    expect(screen.getByText(tr.route.start.sectionParking)).toBeTruthy();
+    expect(screen.getByTestId('start-option-p-stop').props.accessibilityLabel).toBe(
+      `Durak Y, ${tr.route.category.transit}`,
+    );
+    expect(screen.queryByTestId('start-option-p-cafe')).toBeNull();
+    await fireEvent.press(screen.getByTestId('start-option-p-stop'));
+    await fireEvent.press(screen.getByTestId('start-submit'));
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/route/result',
+      params: expect.objectContaining({ sName: 'Durak Y', sLat: '40.996' }),
+    });
+  });
+
+  it('başlangıç gönderilince paylaşılan konum silinir (yeni rota yeniden okur)', async () => {
+    const { setHerePosition, getHerePosition } =
+      jest.requireActual<typeof import('@/route/here-position')>('@/route/here-position');
+    setHerePosition({ lat: 1, lng: 2 });
+    mockParams = { ...DEST };
+    await render(<RouteStartScreen />, { wrapper: createWrapper() });
+    await fireEvent.press(await screen.findByTestId(`start-option-${rekEntrance.id}`));
+    await fireEvent.press(screen.getByTestId('start-submit'));
+    expect(getHerePosition()).toBeNull();
+  });
+
+  it('hedef: görünür etiket ekran okuyucudan gizli, silme düğmesi ikon + etiket, silince odak kutuya', async () => {
+    const setFocus = jest.mocked(focusNode);
+    setFocus.mockClear();
+    await render(<RouteDestinationScreen />, { wrapper: createWrapper() });
+    await screen.findByText(focus.name);
+
+    expect(screen.getByText(tr.route.destination.searchLabel).props.accessible).toBe(false);
+    const row = screen.getByTestId(`destination-item-${focus.id}`);
+    expect(row.props.accessibilityHint).toBeUndefined();
+    await fireEvent.changeText(screen.getByTestId('destination-search'), 'mü');
+    const clear = await screen.findByTestId('destination-clear');
+    expect(clear.props.accessibilityLabel).toBe(tr.route.destination.clear);
+    expect(screen.getByTestId('icon-close', { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.queryByText('✕')).toBeNull();
+    await fireEvent.press(clear);
+    expect(screen.getByTestId('destination-search').props.value).toBe('');
+    await waitFor(() => expect(setFocus).toHaveBeenCalled());
+  });
+
+  it('hedef: durum bölgesi hep bağlı; yüklenince "N hedef listelendi" duyurulur (iOS)', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    let release!: () => void;
+    mockDelay = new Promise<void>((r) => (release = r));
+    await render(<RouteDestinationScreen />, { wrapper: createWrapper() });
+
+    const status = screen.getByTestId('destination-loading');
+    expect(status.props.children).toBe(tr.route.destination.loading);
+    await act(async () => release());
+    await waitFor(() => expect(announce).toHaveBeenCalledWith('1 hedef listelendi'));
+  });
+
+  it('sonuç 0: sayaç duyurulmaz, yalnızca "sonuç yok" mesajı', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    await render(<RouteDestinationScreen />, { wrapper: createWrapper() });
+    await screen.findByText(focus.name);
+    await fireEvent.changeText(screen.getByTestId('destination-search'), 'zzzz');
+
+    await screen.findByTestId('destination-empty');
+    await waitFor(() =>
+      expect(announce).toHaveBeenCalledWith(expect.stringContaining('için sonuç yok')),
+    );
+    expect(announce).not.toHaveBeenCalledWith('0 sonuç');
   });
 });

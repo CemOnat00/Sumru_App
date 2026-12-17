@@ -62,13 +62,36 @@ function turnLabel(step: RouteStep, t: TFunction): string {
 
 const capitalize = (s: string) => (s ? s.charAt(0).toLocaleUpperCase('tr-TR') + s.slice(1) : s);
 
+// Varış: hedef adı; giriş adı, erişilebilirliği ve (rampa/asansör) özelliği varsa eklenir.
+// Alanlar yoksa metin eskisi gibi kalır.
+function arriveSentence(step: RouteStep, t: TFunction): string {
+  const params = step.instruction_params ?? {};
+  const destination = filled(params.destination) || t('route.label.destination');
+  const entrance = filled(params.entrance_label);
+  const accessible = params.entrance_is_accessible;
+  const feature = step.accessibility_feature ?? params.accessibility_feature;
+  let text: string;
+  if (!entrance) {
+    text = t('route.step.arrive', { destination });
+  } else if (typeof accessible === 'boolean') {
+    text = t('route.step.arriveEntranceAccess', {
+      destination,
+      entrance,
+      access: t(accessible ? 'route.entranceAccessible' : 'route.entranceNotAccessible'),
+    });
+  } else {
+    text = t('route.step.arriveEntrance', { destination, entrance });
+  }
+  return feature === 'ramp' || feature === 'elevator'
+    ? `${text} ${t(`route.arriveFeature.${feature}`)}`
+    : text;
+}
+
 function sentence(step: RouteStep, t: TFunction, a11y: boolean): string {
   const params = step.instruction_params ?? {};
   switch (step.instruction_key) {
     case 'route.step.arrive':
-      return t('route.step.arrive', {
-        destination: filled(params.destination) || t('route.label.destination'),
-      });
+      return arriveSentence(step, t);
     case 'route.step.already_at_destination': {
       const name = filled(params.destination);
       return t('route.step.already_at_destination', {

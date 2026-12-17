@@ -2,6 +2,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import '@/i18n';
+import { clearHerePosition } from '@/route/here-position';
 import { mapMock } from './map-mock';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
@@ -85,6 +86,7 @@ const storageMocks = (['getItem', 'setItem'] as const).map((name) => {
 });
 
 beforeEach(async () => {
+  clearHerePosition();
   storageMocks.forEach(({ mock, impl }) => {
     mock.mockReset();
     if (impl) mock.mockImplementation(impl);

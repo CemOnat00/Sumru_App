@@ -1,79 +1,110 @@
-import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ActionButton } from '@/components/ActionButton';
+import { LiveStatus } from '@/components/route/LiveStatus';
+import { RouteFixtureBanner } from '@/components/route/RouteFixtureBanner';
 import { RouteProfileLine } from '@/components/route/RouteProfileLine';
 import { StepRow } from '@/components/route/StepRow';
-import { RouteFixtureBanner } from '@/components/route/RouteFixtureBanner';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { StateMessage } from '@/components/StateMessage';
 import { errorMessageKey } from '@/points/errors';
+import { isPermanentRouteError } from '@/route/errors';
+import { useRouteExits } from '@/route/navigation';
 import { summaryTexts } from '@/route/summary';
 import { useRouteResult } from '@/route/useRouteResult';
 import { colors, space, typography } from '@/theme/tokens';
 
 // C6: yazılı adımlar. Harita adım listesinin yerine geçmez; tüm bilgi metinle de verilir.
+// Rota, sonuç ekranının önbelleğinden gelir (aynı sorgu anahtarı); konum da sonuç ekranından paylaşılır.
 export default function RouteStepsScreen() {
   const { t } = useTranslation();
-  const router = useRouter();
-  const { destination, hasSelection, locating, locateFailed, query } = useRouteResult();
+  const { destination, hasSelection, locating, locateFailed, query, params } = useRouteResult();
+  const { changeStart, changeDestination, showOnMap } = useRouteExits(params);
   const [retried, setRetried] = useState(false);
   const route = query.data;
-  const backToMap = () =>
-    router.canGoBack() ? router.back() : router.replace('/route/destination' as never);
 
-  let body;
-  if (!hasSelection || locateFailed) {
-    body = <StateMessage text={t('route.result.missing')} testID="steps-missing" />;
-  } else if (locating || query.isPending) {
-    body = <StateMessage text={t('route.result.loading')} busy testID="steps-loading" />;
-  } else if (query.isError || !route) {
-    body = (
-      <StateMessage
-        text={t(errorMessageKey(query.error))}
-        focusOnMount={retried}
-        testID="steps-error"
-      >
+  const exitButtons = (
+    <>
+      <ActionButton
+        label={t('route.result.changeStart')}
+        hint={t('route.result.changeStartHint')}
+        onPress={changeStart}
+        testID="steps-change-start"
+      />
+      <ActionButton
+        label={t('route.result.changeDestination')}
+        hint={t('route.result.changeDestinationHint')}
+        onPress={changeDestination}
+        testID="steps-change-destination"
+      />
+    </>
+  );
+
+  // Tek durum bölgesi: "yükleniyor" -> özet aynı Text'te değişir ve bitince duyurulur.
+  let status = { text: '', label: undefined as string | undefined, busy: false };
+  let problem = null;
+  let list = null;
+  if (!hasSelection) {
+    problem = (
+      <StateMessage text={t('route.result.missing')} testID="steps-missing">
         <ActionButton
-          label={t('common.retry')}
-          hint={t('common.retryHint')}
-          onPress={() => {
-            setRetried(true);
-            void query.refetch();
-          }}
-          testID="steps-retry"
+          label={t('route.result.changeDestination')}
+          hint={t('route.result.changeDestinationHint')}
+          onPress={changeDestination}
+          testID="steps-missing-action"
         />
       </StateMessage>
     );
+  } else if (locateFailed) {
+    problem = (
+      <StateMessage text={t('route.result.locateFailed')} testID="steps-locate-failed">
+        {exitButtons}
+      </StateMessage>
+    );
+  } else if (locating || query.isPending) {
+    status = { text: t('route.result.loading'), label: undefined, busy: true };
+  } else if (query.isError || !route) {
+    const key = errorMessageKey(query.error);
+    problem = (
+      <StateMessage text={t(key)} focusOnMount={retried} testID="steps-error">
+        {isPermanentRouteError(key) ? (
+          exitButtons
+        ) : (
+          <ActionButton
+            label={t('common.retry')}
+            hint={t('common.retryHint')}
+            onPress={() => {
+              setRetried(true);
+              void query.refetch();
+            }}
+            testID="steps-retry"
+          />
+        )}
+      </StateMessage>
+    );
+  } else if (route.already_at_destination) {
+    // Sonuç ekranı bu durumda "Adımları göster" sunmaz; doğrudan açılırsa aynı mesaj görünür.
+    status = {
+      text: t('route.result.alreadyThere'),
+      label: t('route.result.alreadyThere'),
+      busy: false,
+    };
   } else {
     const { visible, spoken } = summaryTexts(route, t);
     const total = route.written_steps.length;
-    body = (
-      <>
-        <RouteProfileLine />
-        <Text
-          accessibilityLabel={spoken}
-          maxFontSizeMultiplier={2}
-          style={styles.summary}
-          testID="steps-summary"
-        >
-          {visible}
+    status = { text: visible, label: spoken, busy: false };
+    list = (
+      <View accessibilityRole="list" testID="steps-list">
+        <Text accessibilityRole="header" maxFontSizeMultiplier={2} style={styles.listTitle}>
+          {t('route.steps.listLabel')}
         </Text>
-        <View accessibilityLabel={t('route.steps.listLabel')} testID="steps-list">
-          {route.written_steps.map((s, i) => (
-            <StepRow
-              key={s.step_no}
-              step={s}
-              index={i + 1}
-              total={total}
-              testID={`step-${i + 1}`}
-            />
-          ))}
-        </View>
-      </>
+        {route.written_steps.map((s, i) => (
+          <StepRow key={s.step_no} step={s} index={i + 1} total={total} testID={`step-${i + 1}`} />
+        ))}
+      </View>
     );
   }
 
@@ -88,13 +119,29 @@ export default function RouteStepsScreen() {
       />
       <ScrollView contentContainerStyle={styles.content}>
         <RouteFixtureBanner />
-        {body}
+        {hasSelection && !locateFailed ? <RouteProfileLine /> : null}
+        <LiveStatus
+          text={status.text}
+          label={status.label}
+          busy={status.busy}
+          tick={query.dataUpdatedAt}
+          testID={
+            route?.already_at_destination
+              ? 'steps-already'
+              : route && !status.busy
+                ? 'steps-summary'
+                : 'steps-status'
+          }
+          style={styles.summary}
+        />
+        {problem}
+        {list}
       </ScrollView>
       <View style={styles.footer}>
         <ActionButton
           label={t('route.steps.showOnMap')}
           hint={t('route.steps.showOnMapHint')}
-          onPress={backToMap}
+          onPress={showOnMap}
           testID="steps-show-on-map"
         />
       </View>
@@ -105,6 +152,7 @@ export default function RouteStepsScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg.surface },
   content: { padding: space[4], gap: space[3] },
-  summary: { ...typography.label, fontSize: 17, color: colors.text.primary },
+  summary: { ...typography.label, fontSize: 17 },
+  listTitle: { ...typography.title, color: colors.text.primary },
   footer: { padding: space[4], borderTopWidth: 1, borderTopColor: colors.border.subtle },
 });

@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 
 import { createQueryClient } from '@/lib/query-client';
 import { useDestinations, useRoute, useStartPlaces } from '@/route/hooks';
-import { toDestinations, toStartPlaces, type Place } from '@/route/places';
+import { groupStartPlaces, toDestinations, toStartPlaces, type Place } from '@/route/places';
 import places from '@/route/fixtures/places.json';
 
 jest.mock('@/route/delay', () => ({ fixtureDelay: async () => {}, FIXTURE_DELAY_MS: 600 }));
@@ -149,7 +149,74 @@ describe('useRoute anahtarı', () => {
   });
 });
 
+describe('useRoute anahtarı: koordinat yuvarlama', () => {
+  it('5. ondalıktan sonraki fark rotayı yeniden istemez; gerçek fark isteyi yeniler', async () => {
+    mockCalc.mockResolvedValue({ ok: 1 });
+    const client = createQueryClient({ retry: false, gcTime: Infinity });
+    const { result, rerender } = await renderHook(
+      ({ lat }: { lat: number }) =>
+        useRoute({ start: place({ lat }), end: place({ lat: 4 }), profile: 'standart' }),
+      { wrapper: wrapperFor(client), initialProps: { lat: 40.995 } },
+    );
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    await rerender({ lat: 40.9950004 });
+    expect(mockCalc).toHaveBeenCalledTimes(1);
+    await rerender({ lat: 40.9951 });
+    await waitFor(() => expect(mockCalc).toHaveBeenCalledTimes(2));
+  });
+});
+
 describe('yer listeleri', () => {
+  const poi = (id: string, name: string, category: string) => ({
+    id,
+    building_id: null,
+    default_entrance_id: null,
+    name,
+    category,
+    lat: 1,
+    lng: 1,
+  });
+  const base = {
+    buildings: [{ id: 'b1', code: 'A', name: 'Bina', lat: 1, lng: 1 }],
+    entrances: [],
+  };
+
+  it("toStartPlaces: yalnızca transit ve parking POI'leri başlangıç adayı; diğer POI yok", () => {
+    const list = toStartPlaces({
+      ...base,
+      pois: [
+        poi('p1', 'Durak B', 'transit'),
+        poi('p2', 'Kafe', 'dining'),
+        poi('p3', 'Otopark A', 'parking'),
+        poi('p4', 'Durak A', 'transit'),
+      ],
+    });
+    expect(list.map((p) => p.name)).toEqual(['Bina', 'Durak A', 'Durak B', 'Otopark A']);
+    expect(list.find((p) => p.name === 'Kafe')).toBeUndefined();
+  });
+
+  it('groupStartPlaces: binalar/girişler, duraklar, otoparklar; her grup ada göre sıralı', () => {
+    const groups = groupStartPlaces(
+      toStartPlaces({
+        ...base,
+        pois: [
+          poi('p1', 'Durak B', 'transit'),
+          poi('p3', 'Otopark A', 'parking'),
+          poi('p4', 'Durak A', 'transit'),
+        ],
+      }),
+    );
+    expect(groups.places.map((p) => p.name)).toEqual(['Bina']);
+    expect(groups.transit.map((p) => p.name)).toEqual(['Durak A', 'Durak B']);
+    expect(groups.parking.map((p) => p.name)).toEqual(['Otopark A']);
+  });
+
+  it("fixture'da POI yoksa durak ve otopark grupları boş", () => {
+    const groups = groupStartPlaces(toStartPlaces(places as never));
+    expect(groups.transit).toEqual([]);
+    expect(groups.parking).toEqual([]);
+  });
+
   it('bina noktası bina merkezi değil profile uygun giriştir (erişilebilir / ana)', () => {
     const data = {
       buildings: [{ id: 'b1', code: 'A', name: 'Alfa', lat: 1, lng: 1 }],

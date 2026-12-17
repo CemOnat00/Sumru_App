@@ -49,3 +49,17 @@ export function routeErrorKey(error: unknown): string {
 export function toRouteApiError(error: unknown): RouteApiError {
   return error instanceof RouteApiError ? error : new RouteApiError(routeErrorKey(error));
 }
+
+// Aynı girdiyle tekrar denemenin sonuç değiştirmediği kalıcı hatalar: "Tekrar dene" yerine
+// başlangıcı ya da hedefi değiştirme yolu sunulur. Ağ hatası ve genel hata geçici sayılır.
+const PERMANENT_ERROR_KEYS: readonly string[] = [
+  'route.error.invalid_profile',
+  'route.error.invalid_coordinates',
+  'route.error.out_of_campus',
+  'route.error.too_far_from_path',
+  'route.error.no_route',
+  'route.error.building_not_found',
+  'route.error.poi_not_found',
+];
+
+export const isPermanentRouteError = (key: string): boolean => PERMANENT_ERROR_KEYS.includes(key);

@@ -16,6 +16,8 @@ import { useGuardedPush } from '@/navigation/useGuardedPush';
 import { useProfile } from '@/profile/ProfileProvider';
 import { errorMessageKey } from '@/points/errors';
 import { useStartPlaces } from '@/route/hooks';
+import { groupStartPlaces } from '@/route/places';
+import { clearHerePosition } from '@/route/here-position';
 import { parseSelection, placeToParams, type RawParams, startToParams } from '@/route/params';
 import type { Place } from '@/route/places';
 import { colors, space, typography } from '@/theme/tokens';
@@ -23,6 +25,7 @@ import { colors, space, typography } from '@/theme/tokens';
 type Choice = { type: 'here' } | { type: 'place'; id: string };
 
 function placeDescription(place: Place, t: (k: string) => string): string {
+  if (place.kind === 'poi' && place.category) return t(`route.category.${place.category}`);
   if (place.kind === 'entrance') {
     return place.isAccessible ? t('route.kind.entranceAccessible') : t('route.kind.entrance');
   }
@@ -62,9 +65,36 @@ export default function RouteStartScreen() {
       ),
     [places.data, destination],
   );
+  const groups = useMemo(() => groupStartPlaces(list), [list]);
   const selectedPlace = choice?.type === 'place' ? list.find((p) => p.id === choice.id) : undefined;
   const canSubmit =
     Boolean(destination) && (choice?.type === 'here' ? hereUsable : Boolean(selectedPlace));
+
+  const renderCard = (p: Place) => {
+    const desc = placeDescription(p, t);
+    return (
+      <RadioCard
+        key={p.id}
+        name={p.name}
+        description={desc}
+        checked={choice?.type === 'place' && choice.id === p.id}
+        accessibilityLabel={`${p.name}, ${desc}`}
+        onPress={() => setChoice({ type: 'place', id: p.id })}
+        testID={`start-option-${p.id}`}
+      />
+    );
+  };
+  // Başlık radiogroup dışında; her grup yalnızca seçeneklerini sarar (seçim yine tek).
+  const renderGroup = (titleKey: string, items: Place[]) => (
+    <View key={titleKey}>
+      <Text accessibilityRole="header" maxFontSizeMultiplier={2} style={styles.section}>
+        {t(titleKey)}
+      </Text>
+      <View accessibilityRole="radiogroup" accessibilityLabel={t(titleKey)}>
+        {items.map(renderCard)}
+      </View>
+    </View>
+  );
 
   const submit = () => {
     if (!destination || !canSubmit) return;
@@ -75,6 +105,8 @@ export default function RouteStartScreen() {
           ? ({ type: 'place', place: selectedPlace } as const)
           : null;
     if (!start) return;
+    // Yeni rota denemesi: "Bulunduğum yer" konumu sonuç ekranında yeniden okunur.
+    clearHerePosition();
     push({
       pathname: '/route/result',
       params: { ...placeToParams(destination, 'd'), ...startToParams(start) },
@@ -106,60 +138,55 @@ export default function RouteStartScreen() {
         </Text>
         <RouteProfileLine />
         <RouteFixtureBanner />
-        <View accessibilityRole="radiogroup" accessibilityLabel={t('route.start.radioGroup')}>
+        <Text accessibilityRole="header" maxFontSizeMultiplier={2} style={styles.section}>
+          {t('route.start.radioGroup')}
+        </Text>
+        <View
+          accessibilityRole="radiogroup"
+          accessibilityLabel={t('route.start.radioGroup')}
+          testID="start-radiogroup"
+        >
           <RadioCard
             name={t('route.start.here')}
             description={hereUsable ? t('route.start.hereDescription') : (hereReason ?? '')}
             checked={choice?.type === 'here'}
             disabled={!hereUsable}
+            // Devre dışı olduğu accessibilityState ile söylenir; etikette yalnızca neden yazılır.
             accessibilityLabel={
               hereUsable
                 ? `${t('route.start.here')}, ${t('route.start.hereDescription')}`
-                : `${t('route.start.here')}, ${t('route.start.unavailableA11y')}. ${hereReason ?? ''}`
+                : `${t('route.start.here')}, ${hereReason ?? ''}`
             }
-            accessibilityHint={hereUsable ? t('route.start.optionHint') : undefined}
             onPress={() => hereUsable && setChoice({ type: 'here' })}
             testID="start-option-here"
           />
-          <Text accessibilityRole="header" maxFontSizeMultiplier={2} style={styles.section}>
-            {t('route.start.sectionPlaces')}
-          </Text>
-          {places.isPending ? (
-            <StateMessage text={t('route.start.loading')} busy testID="start-loading" />
-          ) : places.isError ? (
-            <StateMessage
-              text={t(errorMessageKey(places.error))}
-              focusOnMount={retried}
-              testID="start-error"
-            >
-              <ActionButton
-                label={t('common.retry')}
-                hint={t('common.retryHint')}
-                onPress={() => {
-                  setRetried(true);
-                  void places.refetch();
-                }}
-                testID="start-retry"
-              />
-            </StateMessage>
-          ) : (
-            list.map((p) => {
-              const desc = placeDescription(p, t);
-              return (
-                <RadioCard
-                  key={p.id}
-                  name={p.name}
-                  description={desc}
-                  checked={choice?.type === 'place' && choice.id === p.id}
-                  accessibilityLabel={`${p.name}, ${desc}`}
-                  accessibilityHint={t('route.start.optionHint')}
-                  onPress={() => setChoice({ type: 'place', id: p.id })}
-                  testID={`start-option-${p.id}`}
-                />
-              );
-            })
-          )}
+          {places.isSuccess ? groups.places.map(renderCard) : null}
         </View>
+        {places.isSuccess && groups.transit.length > 0
+          ? renderGroup('route.start.sectionTransit', groups.transit)
+          : null}
+        {places.isSuccess && groups.parking.length > 0
+          ? renderGroup('route.start.sectionParking', groups.parking)
+          : null}
+        {places.isPending ? (
+          <StateMessage text={t('route.start.loading')} busy testID="start-loading" />
+        ) : places.isError ? (
+          <StateMessage
+            text={t(errorMessageKey(places.error))}
+            focusOnMount={retried}
+            testID="start-error"
+          >
+            <ActionButton
+              label={t('common.retry')}
+              hint={t('common.retryHint')}
+              onPress={() => {
+                setRetried(true);
+                void places.refetch();
+              }}
+              testID="start-retry"
+            />
+          </StateMessage>
+        ) : null}
       </ScrollView>
       <View style={styles.footer}>
         {!canSubmit ? (
