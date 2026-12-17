@@ -1,0 +1,43 @@
+import { ERROR_KEY_NETWORK, PointsApiError, pointsErrorKey } from '@/points/errors';
+
+import { ROUTE_ERROR_KEYS } from './types';
+
+export const ROUTE_ERROR_GENERIC = 'route.error.generic';
+export const ROUTE_ERROR_NOT_CONFIGURED = 'route.error.notConfigured';
+
+// RouteApiError, PointsApiError'dan türer: query-client yeniden deneme kuralı (yalnızca ağ hatası,
+// en çok 1 kez) ve errorMessageKey aynen çalışır.
+export class RouteApiError extends PointsApiError {
+  constructor(i18nKey: string) {
+    super(i18nKey);
+    this.name = 'RouteApiError';
+  }
+}
+
+export function notConfiguredRouteError(): RouteApiError {
+  // errors.notConfigured metni "noktalar" der; rota için kendi anahtarı kullanılır.
+  return new RouteApiError(ROUTE_ERROR_NOT_CONFIGURED);
+}
+
+interface ErrorLike {
+  details?: unknown;
+  message?: unknown;
+}
+
+const ROUTE_ERROR_PATTERN = /route\.error\.[a-z_]+/;
+
+// Supabase hatası -> i18n anahtarı: DETAIL'deki route.error.* -> aynı anahtar; ağ hatası ->
+// errors.network (mevcut desen); diğerleri -> route.error.generic.
+export function routeErrorKey(error: unknown): string {
+  if (error instanceof PointsApiError) return error.i18nKey;
+  const e = (error ?? {}) as ErrorLike;
+  const details = typeof e.details === 'string' ? e.details : '';
+  const found = ROUTE_ERROR_PATTERN.exec(details)?.[0];
+  if (found && (ROUTE_ERROR_KEYS as readonly string[]).includes(found)) return found;
+  if (pointsErrorKey(error) === ERROR_KEY_NETWORK) return ERROR_KEY_NETWORK;
+  return ROUTE_ERROR_GENERIC;
+}
+
+export function toRouteApiError(error: unknown): RouteApiError {
+  return error instanceof RouteApiError ? error : new RouteApiError(routeErrorKey(error));
+}

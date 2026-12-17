@@ -1,0 +1,34 @@
+{
+  "buildings": [
+    {
+      "id": "fixture-building-KTU-EEMBM",
+      "code": "KTU-EEMBM",
+      "name": "Elektrik-Elektronik ve Bilgisayar Mühendisliği",
+      "lat": 40.992723,
+      "lng": 39.7750767
+    }
+  ],
+  "entrances": [
+    {
+      "id": "fixture-entrance-KTU-EEMBM-1",
+      "building_id": "fixture-building-KTU-EEMBM",
+      "label": "EEM/BM Ana ve Erişilebilir Giriş (Zemin Kat)",
+      "is_main": true,
+      "is_accessible": true,
+      "description": null,
+      "lat": 40.993042,
+      "lng": 39.775542
+    },
+    {
+      "id": "fixture-entrance-KTU-EEMBM-2",
+      "building_id": "fixture-building-KTU-EEMBM",
+      "label": "EEM/BM İkincil Giriş (3. Kat)",
+      "is_main": false,
+      "is_accessible": false,
+      "description": null,
+      "lat": 40.992519,
+      "lng": 39.774801
+    }
+  ],
+  "pois": []
+}

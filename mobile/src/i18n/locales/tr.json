@@ -253,5 +253,64 @@
       "skip": "Daha sonra",
       "skipHint": "Soruyu atlar; hareket kısıtlı profili kullanılır"
     }
+  },
+  "route": {
+    "step": {
+      "start": "{{start}} yakınından başlayın, {{road}} boyunca yaklaşık {{distance}} ilerleyin.",
+      "straight": "{{road}} boyunca düz {{distance}} devam edin.",
+      "turn": "{{turn}} ve {{road}} boyunca {{distance}} ilerleyin.",
+      "arrive": "Hedefe ulaştınız: {{destination}}.",
+      "already_at_destination": "Zaten hedef noktasındasınız: {{destination}}.",
+      "unknown": "{{road}} boyunca {{distance}} ilerleyin."
+    },
+    "stairsWarning": "Uyarı: bu bölüm merdiven içerir.",
+    "roadWithName": "{{name}} ({{type}})",
+    "roadWithNameA11y": "{{name}}, {{type}}",
+    "turn": {
+      "straight": "Düz ilerleyin",
+      "slight_right": "Hafif sağa dönün",
+      "right": "Sağa dönün",
+      "sharp_right": "Keskin sağa dönün",
+      "slight_left": "Hafif sola dönün",
+      "left": "Sola dönün",
+      "sharp_left": "Keskin sola dönün",
+      "unknown": "Yönünüzü değiştirin"
+    },
+    "highway": {
+      "footway": "yaya yolu",
+      "pedestrian": "yaya alanı",
+      "path": "patika",
+      "steps": "merdiven",
+      "service": "kampüs içi yol",
+      "residential": "kampüs içi araç yolu",
+      "living_street": "yaya öncelikli yol",
+      "unclassified": "bağlantı yolu",
+      "tertiary": "ana bağlantı yolu",
+      "track": "toprak veya servis yolu",
+      "cycleway": "bisiklet ve yaya yolu",
+      "yol": "yol"
+    },
+    "label": {
+      "start": "Başlangıç noktası",
+      "destination": "Hedef noktası"
+    },
+    "duration": {
+      "lessThanMinute": "1 dakikadan kısa",
+      "minutes": "yaklaşık {{minutes}} dakika",
+      "hours": "yaklaşık {{hours}} saat",
+      "hoursMinutes": "yaklaşık {{hours}} saat {{minutes}} dakika"
+    },
+    "fixtureBanner": "Örnek rota (test verisi)",
+    "error": {
+      "invalid_profile": "Seçilen yürüme profili desteklenmiyor.",
+      "invalid_coordinates": "Başlangıç veya hedef konumu geçersiz.",
+      "campus_not_found": "Kampüs rota verisi şu an kullanılamıyor.",
+      "out_of_campus": "Başlangıç veya hedef kampüs sınırlarının dışında.",
+      "too_far_from_path": "Başlangıç veya hedef, en yakın yaya yoluna çok uzak.",
+      "no_route": "Bu iki nokta arasında erişilebilir rota bulunamadı.",
+      "building_not_found": "Seçilen bina bulunamadı.",
+      "notConfigured": "Şu an rota hesaplanamıyor.",
+      "generic": "Rota hesaplanamadı. Tekrar deneyin."
+    }
   }
 }

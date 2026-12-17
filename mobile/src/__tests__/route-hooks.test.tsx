@@ -1,0 +1,180 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { renderHook, waitFor } from '@testing-library/react-native';
+import type { ReactNode } from 'react';
+
+import { createQueryClient } from '@/lib/query-client';
+import { useDestinations, useRoute, useStartPlaces } from '@/route/hooks';
+import { toDestinations, toStartPlaces, type Place } from '@/route/places';
+import places from '@/route/fixtures/places.json';
+
+jest.mock('@/route/delay', () => ({ fixtureDelay: async () => {}, FIXTURE_DELAY_MS: 600 }));
+
+const mockCalc = jest.fn();
+const mockBetween = jest.fn();
+jest.mock('@/route/api', () => ({
+  calculateRoute: (...a: unknown[]) => mockCalc(...a),
+  calculateRouteBetweenBuildings: (...a: unknown[]) => mockBetween(...a),
+}));
+
+const place = (over: Partial<Place> = {}): Place => ({
+  id: 'x',
+  kind: 'entrance',
+  name: 'Yer',
+  lat: 1,
+  lng: 2,
+  buildingCode: null,
+  ...over,
+});
+
+function wrapperFor(client: QueryClient) {
+  return function Wrapper({ children }: { children: ReactNode }) {
+    return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  };
+}
+
+beforeEach(() => {
+  mockCalc.mockReset();
+  mockBetween.mockReset();
+  delete process.env.EXPO_PUBLIC_DATA_SOURCE;
+});
+
+describe('useRoute', () => {
+  it('başlangıç veya hedef yokken sorgu çalışmaz', async () => {
+    const client = createQueryClient({ retry: false, gcTime: Infinity });
+    await renderHook(() => useRoute({ start: place(), end: null, profile: 'standart' }), {
+      wrapper: wrapperFor(client),
+    });
+    expect(mockCalc).not.toHaveBeenCalled();
+    expect(mockBetween).not.toHaveBeenCalled();
+  });
+
+  it('koordinat rotası: adlar ve profil iletilir', async () => {
+    mockCalc.mockResolvedValue({ ok: 1 });
+    const client = createQueryClient({ retry: false, gcTime: Infinity });
+    const { result } = await renderHook(
+      () =>
+        useRoute({
+          start: place({ name: 'A', lat: 1, lng: 2 }),
+          end: place({ name: 'B', lat: 3, lng: 4 }),
+          profile: 'hareket_kisitli',
+        }),
+      { wrapper: wrapperFor(client) },
+    );
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(mockCalc).toHaveBeenCalledWith({
+      start: { lat: 1, lng: 2, name: 'A' },
+      end: { lat: 3, lng: 4, name: 'B' },
+      profile: 'hareket_kisitli',
+    });
+  });
+
+  it('iki uç da kodlu bina ise bina rotası', async () => {
+    mockBetween.mockResolvedValue({ ok: 1 });
+    const client = createQueryClient({ retry: false, gcTime: Infinity });
+    const { result } = await renderHook(
+      () =>
+        useRoute({
+          start: place({ kind: 'building', buildingCode: 'A' }),
+          end: place({ kind: 'building', buildingCode: 'B', lat: 9 }),
+          profile: 'standart',
+        }),
+      { wrapper: wrapperFor(client) },
+    );
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(mockBetween).toHaveBeenCalledWith({ startCode: 'A', endCode: 'B', profile: 'standart' });
+    expect(mockCalc).not.toHaveBeenCalled();
+  });
+
+  it('hedef değişince eski rota gösterilmez (keepPreviousData yok)', async () => {
+    mockCalc.mockImplementation(
+      ({ end }: { end: { lat: number } }) =>
+        new Promise((resolve) =>
+          setTimeout(() => resolve({ endLat: end.lat }), end.lat === 3 ? 0 : 50),
+        ),
+    );
+    const client = createQueryClient({ retry: false, gcTime: Infinity });
+    const { result, rerender } = await renderHook(
+      ({ lat }: { lat: number }) =>
+        useRoute({ start: place(), end: place({ lat }), profile: 'standart' }),
+      { wrapper: wrapperFor(client), initialProps: { lat: 3 } },
+    );
+    await waitFor(() => expect(result.current.data).toEqual({ endLat: 3 }));
+    await rerender({ lat: 5 });
+    expect(result.current.data).toBeUndefined();
+    await waitFor(() => expect(result.current.data).toEqual({ endLat: 5 }));
+  });
+
+  it('ağ hatasında 1 kez, diğer hatada hiç yeniden denemez', async () => {
+    const { RouteApiError } = jest.requireActual<typeof import('@/route/errors')>('@/route/errors');
+    mockCalc.mockRejectedValue(new RouteApiError('route.error.no_route'));
+    const client = new QueryClient({
+      defaultOptions: {
+        queries: {
+          retry: createQueryClient().getDefaultOptions().queries?.retry,
+          retryDelay: 1,
+          gcTime: Infinity,
+        },
+      },
+    });
+    const { result } = await renderHook(
+      () => useRoute({ start: place(), end: place({ lat: 7 }), profile: 'standart' }),
+      { wrapper: wrapperFor(client) },
+    );
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(mockCalc).toHaveBeenCalledTimes(1);
+
+    mockCalc.mockReset();
+    mockCalc.mockRejectedValue(new RouteApiError('errors.network'));
+    const { result: r2 } = await renderHook(
+      () => useRoute({ start: place(), end: place({ lat: 8 }), profile: 'standart' }),
+      { wrapper: wrapperFor(client) },
+    );
+    await waitFor(() => expect(r2.current.isError).toBe(true));
+    expect(mockCalc).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('yer listeleri', () => {
+  it('toDestinations: binalar + POI, ada göre sıralı', () => {
+    const data = {
+      buildings: [
+        { id: 'b2', code: 'B', name: 'Zeta', lat: 1, lng: 1 },
+        { id: 'b1', code: 'A', name: 'Alfa', lat: 1, lng: 1 },
+      ],
+      entrances: [],
+      pois: [
+        {
+          id: 'p1',
+          building_id: 'b1',
+          default_entrance_id: null,
+          name: 'Amfi',
+          category: 'academic',
+          lat: 1,
+          lng: 1,
+        },
+      ],
+    };
+    const list = toDestinations(data);
+    expect(list.map((p) => p.name)).toEqual(['Alfa', 'Amfi', 'Zeta']);
+    expect(list[1]).toMatchObject({ kind: 'poi', buildingCode: 'A' });
+  });
+
+  it('toStartPlaces: girişler erişilebilirlik bilgisiyle', () => {
+    const list = toStartPlaces(places as never);
+    const entrances = list.filter((p) => p.kind === 'entrance');
+    expect(entrances).toHaveLength(places.entrances.length);
+    expect(entrances.some((e) => e.isAccessible === true)).toBe(true);
+    expect(entrances.some((e) => e.isAccessible === false)).toBe(true);
+    expect(entrances[0].buildingCode).toBe(places.buildings[0].code);
+  });
+
+  it('useDestinations ve useStartPlaces fixture ile yüklenir', async () => {
+    const client = createQueryClient({ retry: false, gcTime: Infinity });
+    const { result } = await renderHook(() => ({ d: useDestinations(), s: useStartPlaces() }), {
+      wrapper: wrapperFor(client),
+    });
+    await waitFor(() => expect(result.current.d.isSuccess).toBe(true));
+    expect(result.current.d.data?.length).toBe(places.buildings.length + places.pois.length);
+    expect(result.current.s.data?.length).toBe(places.buildings.length + places.entrances.length);
+  });
+});
