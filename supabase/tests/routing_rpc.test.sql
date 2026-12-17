@@ -15,6 +15,7 @@
 --   9) [T-66] Onaylı rampa/asansör grafa geçiş ekleme (pending/rejected dışlama + dik rampa engeli)
 --  10) [T-66] %20 eşik duyarlılık analizi (recompute_edge_costs ile kod değiştirmeden rota değişimi)
 --  11) [T-67] calculate_route_to_poi (profile göre erişilebilir giriş seçimi, poi_not_found, yetki)
+--  12) [T-68] 10+ deterministik senaryo toplu değişmez testi (0 merdiven, eğim sınırı, varış adımı)
 --
 -- Çalıştırma: psql -v ON_ERROR_STOP=1 -f supabase/tests/routing_rpc.test.sql
 
@@ -775,6 +776,56 @@ BEGIN
      OR has_function_privilege('anon', 'routing._trg_sync_accessibility_point_to_graph()', 'EXECUTE') THEN
     RAISE EXCEPTION 'FAIL [11d]: internal routing functions must NOT be executable by anon/authenticated';
   END IF;
+END $$;
+
+-- =============================================================================
+-- Test 12 [T-68]: 10 deterministik senaryo toplu değişmez kontrolü (CI garantisi)
+-- =============================================================================
+SET LOCAL ROLE anon;
+
+DO $$
+DECLARE
+  v_pairs DOUBLE PRECISION[][] := ARRAY[
+    ARRAY[40.9050, 39.7010, 40.9050, 39.7030], -- 1: N1 -> N2 (merdiven baypas)
+    ARRAY[40.9050, 39.7030, 40.9050, 39.7010], -- 2: N2 -> N1 (ters yön eğim)
+    ARRAY[40.9050, 39.7010, 40.9060, 39.7020], -- 3: N1 -> N3
+    ARRAY[40.9060, 39.7020, 40.9050, 39.7030], -- 4: N3 -> N2
+    ARRAY[40.9050, 39.7010, 40.9050, 39.7042], -- 5: N1 -> N6 (kuzey + footway)
+    ARRAY[40.9050, 39.7010, 40.9050, 39.7054], -- 6: N1 -> N7 (footway + residential)
+    ARRAY[40.9050, 39.7010, 40.9050, 39.7066], -- 7: N1 -> N8 (tek yönlü kenar dahil)
+    ARRAY[40.9050, 39.7054, 40.9050, 39.7010], -- 8: N7 -> N1 (uzun ters yön)
+    ARRAY[40.9055, 39.7015, 40.9050, 39.7054], -- 9: mid-edge -> N7
+    ARRAY[40.9050, 39.7042, 40.9060, 39.7020]  -- 10: N6 -> N3
+  ];
+  v_i INT;
+  v_res JSONB;
+  v_last JSONB;
+BEGIN
+  FOR v_i IN 1..array_length(v_pairs, 1) LOOP
+    v_res := public.calculate_route(
+      'test-routing-fixture',
+      v_pairs[v_i][1], v_pairs[v_i][2],
+      v_pairs[v_i][3], v_pairs[v_i][4],
+      'hareket_kisitli'
+    );
+    IF (v_res->'summary'->>'total_distance_m')::numeric <= 0 THEN
+      RAISE EXCEPTION 'FAIL [12.%]: distance must be > 0', v_i;
+    END IF;
+    IF (v_res->'summary'->>'steps_segments_count')::int <> 0 THEN
+      RAISE EXCEPTION 'FAIL [12.%]: hareket_kisitli route used stairs', v_i;
+    END IF;
+    IF (v_res->'summary'->>'max_slope_pct') IS NOT NULL
+       AND (v_res->'summary'->>'max_slope_pct')::numeric >= 8.1 THEN
+      RAISE EXCEPTION 'FAIL [12.%]: max_slope_pct exceeded TS 9111 limit (%)', v_i, v_res->'summary'->>'max_slope_pct';
+    END IF;
+    IF jsonb_array_length(v_res->'polyline') < 2 THEN
+      RAISE EXCEPTION 'FAIL [12.%]: polyline must contain >= 2 points', v_i;
+    END IF;
+    v_last := v_res->'written_steps'->(jsonb_array_length(v_res->'written_steps') - 1);
+    IF v_last->>'instruction_key' <> 'route.step.arrive' THEN
+      RAISE EXCEPTION 'FAIL [12.%]: last step must be route.step.arrive', v_i;
+    END IF;
+  END LOOP;
 END $$;
 
 ROLLBACK;

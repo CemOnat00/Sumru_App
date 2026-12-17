@@ -60,5 +60,6 @@ python routing/scripts/import_to_pgrouting.py \
 
 ## 4. Belgeler
 * Rotalama API Sözleşmesi (`T-67`, TypeScript tipleri, i18n anahtarları ve hata kodları): [docs/ROTA_API_SOZLESMESI.md](docs/ROTA_API_SOZLESMESI.md)
+* 14 Senaryolu Rota Test ve Performans Raporu (`T-68`): [docs/ROTA_TEST_RAPORU_T68.md](docs/ROTA_TEST_RAPORU_T68.md) (`python scripts/run_route_scenarios.py`)
 * Motor seçimi (Trabzon ölçeği + yeni kampüs kolaylığı): [docs/MOTOR_KARARI.md](docs/MOTOR_KARARI.md)
 * 5 odak bina, ana/erişilebilir girişler ve 18 noktalı saha planı: [docs/HEDEF_BINALAR_VE_SAHA_PLANI.md](docs/HEDEF_BINALAR_VE_SAHA_PLANI.md)

@@ -1,0 +1,142 @@
+{
+  "campus_slug": "ktu-kanuni",
+  "description": "T-68 Rota Test Senaryoları — KTÜ Kanuni Kampüsü 14 başlangıç-hedef çifti (merdivenli kısa yol vs erişilebilir rota kıyaslaması ve hesaplama süresi ölçümü).",
+  "benchmark_repeats": 3,
+  "scenarios": [
+    {
+      "id": "S01",
+      "name": "Rektörlük → EEM/BM (Ana H1 Ölçütü)",
+      "mode": "building_pair",
+      "start_code": "KTU-REK",
+      "end_code": "KTU-EEMBM",
+      "notes": "Merdivenli kısa yaya yolu ile Milli Egemenlik Caddesi erişilebilir aksı arasındaki ana kıyaslama rotası."
+    },
+    {
+      "id": "S02",
+      "name": "EEM/BM → Rektörlük (Ters Yön)",
+      "mode": "building_pair",
+      "start_code": "KTU-EEMBM",
+      "end_code": "KTU-REK",
+      "notes": "S01'in ters yönü; yönlü eğim ve giriş seçimi tutarlılığı kontrolü."
+    },
+    {
+      "id": "S03",
+      "name": "Öğrenci İşleri → Merkez Kütüphane",
+      "mode": "building_pair",
+      "start_code": "KTU-OGR",
+      "end_code": "KTU-KUT",
+      "notes": "Meydan aksındaki merdivenli kestirme ile erişilebilir yan giriş rotası kıyaslaması."
+    },
+    {
+      "id": "S04",
+      "name": "Merkez Kütüphane → Farabi Hastanesi",
+      "mode": "building_pair",
+      "start_code": "KTU-KUT",
+      "end_code": "KTU-FRB",
+      "notes": "Kuzey kampüsten sağlık kampüsüne merdivensiz erişim senaryosu."
+    },
+    {
+      "id": "S05",
+      "name": "Öğrenci İşleri → EEM/BM",
+      "mode": "building_pair",
+      "start_code": "KTU-OGR",
+      "end_code": "KTU-EEMBM",
+      "notes": "Kampüs içi çok merdivenli kısa koridora karşı engelsiz uzun rota ölçümü."
+    },
+    {
+      "id": "S06",
+      "name": "Rektörlük → Merkez Kütüphane",
+      "mode": "building_pair",
+      "start_code": "KTU-REK",
+      "end_code": "KTU-KUT",
+      "notes": "Kısa mesafede ön merdiven yerine erişilebilir giriş yönlendirmesi."
+    },
+    {
+      "id": "S07",
+      "name": "Rektörlük → Farabi Hastanesi",
+      "mode": "building_pair",
+      "start_code": "KTU-REK",
+      "end_code": "KTU-FRB",
+      "notes": "İdari merkezden hastaneye kampüs çapında erişilebilir rota."
+    },
+    {
+      "id": "S08",
+      "name": "EEM/BM → Merkez Kütüphane",
+      "mode": "building_pair",
+      "start_code": "KTU-EEMBM",
+      "end_code": "KTU-KUT",
+      "notes": "Mühendislik bölgesinden kütüphaneye merdivensiz erişim."
+    },
+    {
+      "id": "S09",
+      "name": "EEM/BM → Farabi Hastanesi",
+      "mode": "building_pair",
+      "start_code": "KTU-EEMBM",
+      "end_code": "KTU-FRB",
+      "notes": "Doğu-batı kampüs koridorunda hastane erişimi."
+    },
+    {
+      "id": "S10",
+      "name": "Öğrenci İşleri → Farabi Hastanesi",
+      "mode": "building_pair",
+      "start_code": "KTU-OGR",
+      "end_code": "KTU-FRB",
+      "notes": "Kampüs batı-güney uzun mesafe erişilebilirlik senaryosu."
+    },
+    {
+      "id": "S11",
+      "name": "Öğrenci İşleri → Rektörlük",
+      "mode": "building_pair",
+      "start_code": "KTU-OGR",
+      "end_code": "KTU-REK",
+      "notes": "Kuzey idari eksende kısa mesafe merdivensiz rota."
+    },
+    {
+      "id": "S12",
+      "name": "Fen Fakültesi → Mimarlık (Koordinat RPC)",
+      "mode": "coordinate_pair",
+      "start": { "name": "Fen Fakültesi", "latitude": 40.996528, "longitude": 39.772249 },
+      "end": { "name": "Mimarlık", "latitude": 40.994876, "longitude": 39.774017 },
+      "notes": "Merdivenli akademik koridorda doğrudan koordinat bazlı calculate_route testi."
+    },
+    {
+      "id": "S13",
+      "name": "KTÜ Camii → Makina Fakültesi (Koordinat RPC)",
+      "mode": "coordinate_pair",
+      "start": { "name": "KTÜ Camii", "latitude": 40.995209, "longitude": 39.770299 },
+      "end": { "name": "Makina Fakültesi", "latitude": 40.993755, "longitude": 39.774362 },
+      "notes": "Merkez kampüsten mühendislik yamacına koordinat bazlı rota testi."
+    },
+    {
+      "id": "S14",
+      "name": "Atatürk Kültür Merkezi → İİBF (Koordinat RPC)",
+      "mode": "coordinate_pair",
+      "start": { "name": "Atatürk Kültür Merkezi", "latitude": 40.998352, "longitude": 39.771080 },
+      "end": { "name": "İktisadi ve İdari Bilimler Fakültesi", "latitude": 40.991763, "longitude": 39.774470 },
+      "notes": "Kuzey-güney uçtan uca en uzun akademik koridor koordinat testi."
+    }
+  ],
+  "edge_case_checks": [
+    {
+      "id": "E01",
+      "name": "Desteklenmeyen profil (gorme_engelli)",
+      "kind": "invalid_profile",
+      "expected_detail": "route.error.invalid_profile"
+    },
+    {
+      "id": "E02",
+      "name": "Kampüs dışı koordinat",
+      "kind": "out_of_campus",
+      "start": { "latitude": 41.05, "longitude": 39.60 },
+      "end": { "latitude": 40.993042, "longitude": 39.775542 },
+      "expected_detail": "route.error.out_of_campus"
+    },
+    {
+      "id": "E03",
+      "name": "Aynı başlangıç ve hedef (0 m varış)",
+      "kind": "same_location",
+      "start_code": "KTU-REK",
+      "end_code": "KTU-REK"
+    }
+  ]
+}

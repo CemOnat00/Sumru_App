@@ -11,6 +11,7 @@ REPO_ROOT = ROUTING_ROOT.parent
 sys.path.insert(0, str(ROUTING_ROOT / "scripts"))
 
 import import_to_pgrouting as imp  # noqa: E402
+import run_route_scenarios as rrs  # noqa: E402
 import sensitivity_analysis as sa  # noqa: E402
 
 
@@ -116,6 +117,45 @@ class RoutingConfigAndClassificationTests(unittest.TestCase):
         res_loose_90 = imp.classify_edge({"highway": "footway", "incline": "+9.0%"}, loose_cfg)
         self.assertEqual(res_base_90["status"], "impassable")
         self.assertEqual(res_loose_90["status"], "difficult")
+
+    def test_t68_scenarios_config_has_at_least_10_valid_pairs(self):
+        sc_cfg = json.loads((ROUTING_ROOT / "config" / "test_scenarios_t68.json").read_text(encoding="utf-8"))
+        bldg_cfg = json.loads((ROUTING_ROOT / "config" / "focus_buildings_ktu_kanuni.json").read_text(encoding="utf-8"))
+        ring, _ = imp.load_polygon_geojson(ROUTING_ROOT / "config" / "ktu_kanuni_polygon.geojson")
+
+        valid_codes = {b["code"] for b in bldg_cfg["focus_buildings"]}
+        scenarios = sc_cfg["scenarios"]
+        self.assertGreaterEqual(len(scenarios), 10, "T-68 requires at least 10 routing scenarios")
+
+        seen_ids = set()
+        lons = [pt[0] for pt in ring]
+        lats = [pt[1] for pt in ring]
+        min_lon, max_lon = min(lons), max(lons)
+        min_lat, max_lat = min(lats), max(lats)
+
+        for sc in scenarios:
+            self.assertNotIn(sc["id"], seen_ids)
+            seen_ids.add(sc["id"])
+            if sc["mode"] == "building_pair":
+                self.assertIn(sc["start_code"], valid_codes)
+                self.assertIn(sc["end_code"], valid_codes)
+                self.assertNotEqual(sc["start_code"], sc["end_code"])
+            elif sc["mode"] == "coordinate_pair":
+                for end_key in ("start", "end"):
+                    pt = sc[end_key]
+                    self.assertTrue(min_lat <= pt["latitude"] <= max_lat)
+                    self.assertTrue(min_lon <= pt["longitude"] <= max_lon)
+            else:
+                self.fail(f"Unknown scenario mode: {sc['mode']}")
+
+        # Verify invariant checker catches stairs and steep slopes on hareket_kisitli
+        bad_route = {
+            "summary": {"total_distance_m": 120.0, "steps_segments_count": 1, "max_slope_pct": 9.5},
+            "polyline": [{"latitude": 40.99, "longitude": 39.77}, {"latitude": 40.991, "longitude": 39.771}],
+            "written_steps": [{"instruction_key": "route.step.arrive", "is_steps": False}],
+        }
+        errs = rrs.validate_route_invariants(bad_route, "hareket_kisitli", 8.1)
+        self.assertEqual(len(errs), 2)
 
 
 if __name__ == "__main__":
