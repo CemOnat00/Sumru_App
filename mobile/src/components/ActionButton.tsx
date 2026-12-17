@@ -10,19 +10,32 @@ interface ActionButtonProps {
   hint?: string;
   icon?: IconName;
   onPress: () => void;
+  disabled?: boolean;
+  busy?: boolean;
   testID?: string;
 }
 
-// Çerçeveli düğme (Figma A1). En az 48 pt yüksek; büyük yazıda metin sarılır, kutu büyür.
-export function ActionButton({ label, hint, icon, onPress, testID }: ActionButtonProps) {
+// Çerçeveli düğme (Figma A1 / D1-D4 ikincil düğme). En az 48 pt yüksek; büyük yazıda metin sarılır, kutu büyür.
+export function ActionButton({
+  label,
+  hint,
+  icon,
+  onPress,
+  disabled = false,
+  busy = false,
+  testID,
+}: ActionButtonProps) {
+  const isDisabled = disabled || busy;
   return (
     <FocusPressable
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint={hint}
+      accessibilityState={isDisabled || busy ? { disabled: isDisabled, busy } : undefined}
+      disabled={isDisabled}
       onPress={onPress}
       testID={testID}
-      style={styles.button}
+      style={[styles.button, isDisabled ? styles.buttonDisabled : null]}
     >
       {icon ? <MaterialIcon name={icon} size={24} color={colors.icon.primary} /> : null}
       <Text maxFontSizeMultiplier={2} style={styles.label}>
@@ -46,6 +59,9 @@ const styles = StyleSheet.create({
     borderWidth: stroke.strong,
     borderColor: colors.border.strong,
     backgroundColor: colors.bg.surface,
+  },
+  buttonDisabled: {
+    opacity: 0.6,
   },
   label: { ...typography.label, color: colors.text.primary, flexShrink: 1 },
 });
