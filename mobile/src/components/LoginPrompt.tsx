@@ -1,15 +1,18 @@
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { useLoginSoon } from '@/auth/login-soon';
+import { useAuth } from '@/auth/AuthContext';
+import { useOpenSignIn } from '@/auth/useOpenSignIn';
 import { ActionButton } from '@/components/ActionButton';
 import { colors, space } from '@/theme/tokens';
 
-// "Fotoğraf veya bilgi eklemek için giriş yapın" + ikincil "Giriş yap". Giriş henüz yok:
-// düğme ortak "Giriş yakında" uyarısını açar (useLoginSoon).
+// "Fotoğraf veya bilgi eklemek için giriş yapın" + ikincil "Giriş yap". Düğme gerçek giriş
+// ekranını açar (useOpenSignIn). Giriş yapılmışsa ve oturum yüklenirken gösterilmez.
 export function LoginPrompt() {
   const { t } = useTranslation();
-  const loginSoon = useLoginSoon();
+  const openSignIn = useOpenSignIn();
+  const { session, isLoading } = useAuth();
+  if (session || isLoading) return null;
   return (
     <View style={styles.box} testID="login-prompt">
       <Text maxFontSizeMultiplier={2} style={styles.text}>
@@ -18,7 +21,7 @@ export function LoginPrompt() {
       <ActionButton
         label={t('points.detail.login')}
         hint={t('points.detail.loginHint')}
-        onPress={loginSoon}
+        onPress={openSignIn}
         testID="login-button"
       />
     </View>

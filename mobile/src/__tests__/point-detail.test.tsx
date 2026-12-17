@@ -1,7 +1,7 @@
 import { useEffect as mockUseEffect } from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import * as RN from 'react-native';
-import { AccessibilityInfo, Alert, Platform, StyleSheet } from 'react-native';
+import { AccessibilityInfo, Platform, StyleSheet } from 'react-native';
 
 import PointDetailScreen from '@/app/point/[id]';
 import tr from '@/i18n/locales/tr.json';
@@ -14,10 +14,14 @@ import { createWrapper } from '@/test/query-wrapper';
 
 const ID = '3f2b8c1e-5a4d-4e7b-9c10-2d6f8a9b0c11';
 const mockNavigate = jest.fn();
+const mockPush = jest.fn();
+const mockUseAuth = jest.fn();
+jest.mock('@/auth/AuthContext', () => ({ useAuth: () => mockUseAuth() }));
+const signedOut = { session: null, user: null, isLoading: false, isConfigured: true };
 let mockParams: { id?: string | string[] } = { id: ID };
 jest.mock('expo-router', () => ({
   useRouter: () => ({
-    push: jest.fn(),
+    push: mockPush,
     navigate: mockNavigate,
     back: jest.fn(),
     canGoBack: () => true,
@@ -58,6 +62,8 @@ const rowLabel = (label: string, value: string) => screen.getByLabelText(`${labe
 beforeEach(() => {
   mockParams = { id: ID };
   mockNavigate.mockClear();
+  mockPush.mockClear();
+  mockUseAuth.mockReturnValue(signedOut);
   fetchDetail.mockReset();
   jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
 });
@@ -208,17 +214,24 @@ describe('PointDetailScreen', () => {
     expect(arg.params).toMatchObject({ focusLat: '40.5', focusLng: '39.5', focusId: ID });
   });
 
-  it('"Giriş yap" "Giriş yakında" uyarısını açar; gezinme yok', async () => {
-    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  it('"Giriş yap" /auth/sign-in açar', async () => {
     fetchDetail.mockResolvedValue(DETAIL);
     await renderScreen();
 
     expect(await screen.findByText(tr.points.detail.loginPrompt)).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: tr.points.detail.login }));
-    expect(alert).toHaveBeenCalledWith(tr.auth.loginSoon.title, tr.auth.loginSoon.message, [
-      { text: tr.auth.loginSoon.ok },
-    ]);
+    expect(mockPush).toHaveBeenCalledWith('/auth/sign-in');
     expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  it('giriş yapılmışsa LoginPrompt gösterilmez; "Haritada göster" kalır', async () => {
+    mockUseAuth.mockReturnValue({ ...signedOut, session: {}, user: { email: 'a@b.c' } });
+    fetchDetail.mockResolvedValue(DETAIL);
+    await renderScreen();
+
+    expect(await screen.findByTestId('show-on-map')).toBeTruthy();
+    expect(screen.queryByTestId('login-prompt')).toBeNull();
+    expect(screen.queryByText(tr.points.detail.loginPrompt)).toBeNull();
   });
 
   it('beklemede: rozet ve "rota hesaplamada kullanılmaz" şeridi; onaylıda şerit yok', async () => {
