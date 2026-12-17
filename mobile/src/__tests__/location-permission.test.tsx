@@ -1,6 +1,6 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import * as Location from 'expo-location';
-import { BackHandler, Linking, StyleSheet } from 'react-native';
+import { AccessibilityInfo, BackHandler, Linking, Platform, StyleSheet } from 'react-native';
 
 import HomeScreen from '@/app/index';
 import LocationPermissionScreen from '@/app/location-permission';
@@ -132,6 +132,67 @@ describe('LocationPermissionScreen (F3)', () => {
   });
 });
 
+describe('LocationPermissionScreen sonuç durumları', () => {
+  it('yükleme sırasında düğme etiketi değişmez, yalnızca busy olur', async () => {
+    requestPermission.mockReturnValue(new Promise(() => {}));
+    await render(<LocationPermissionScreen />);
+
+    await fireEvent.press(screen.getByTestId('location-preprompt-grant'));
+
+    const btn = screen.getByTestId('location-preprompt-grant');
+    expect(btn.props.accessibilityLabel).toBe(tr.location.prePrompt.grant);
+    expect(btn.props.accessibilityState).toMatchObject({ busy: true });
+  });
+
+  it('konum servisi kapalıysa ekran kapanmaz, açıklama gösterir', async () => {
+    requestPermission.mockResolvedValue(perm('granted', true));
+    servicesEnabled.mockResolvedValue(false);
+    await render(<LocationPermissionScreen />);
+
+    await fireEvent.press(screen.getByTestId('location-preprompt-grant'));
+
+    const problem = await screen.findByTestId('location-preprompt-problem');
+    expect(problem.props.children).toBe(
+      `${tr.common.status.warning} ${tr.location.prePrompt.servicesDisabled}`,
+    );
+    expect(mockBack).not.toHaveBeenCalled();
+    expect(mockReplace).not.toHaveBeenCalled();
+    expect(await hasSeenLocationPrompt()).toBe(true);
+  });
+
+  it('izin isteği hata verirse ekran kapanmaz, hata açıklaması gösterir', async () => {
+    requestPermission.mockRejectedValue(new Error('x'));
+    await render(<LocationPermissionScreen />);
+
+    await fireEvent.press(screen.getByTestId('location-preprompt-grant'));
+
+    const problem = await screen.findByTestId('location-preprompt-problem');
+    expect(problem.props.children).toBe(`${tr.common.status.error} ${tr.location.prePrompt.error}`);
+    expect(mockBack).not.toHaveBeenCalled();
+  });
+
+  it('Android: sorun metni assertive canlı bölgedir', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    requestPermission.mockRejectedValue(new Error('x'));
+    await render(<LocationPermissionScreen />);
+    await fireEvent.press(screen.getByTestId('location-preprompt-grant'));
+    const problem = await screen.findByTestId('location-preprompt-problem');
+    expect(problem.props.accessibilityLiveRegion).toBe('assertive');
+  });
+
+  it('iOS erişilebilirlik kaçışı "Şimdi değil" ile aynı işi yapar', async () => {
+    await render(<LocationPermissionScreen />);
+    const root = screen.getByTestId('location-preprompt-root');
+    await act(async () => {
+      root.props.onAccessibilityEscape();
+    });
+
+    await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
+    expect(requestPermission).not.toHaveBeenCalled();
+    expect(await hasSeenLocationPrompt()).toBe(true);
+  });
+});
+
 describe('HomeScreen konum izni akışı (F3 + A2)', () => {
   it('izin undetermined ve F3 henüz görülmemişse sistem penceresi yerine /location-permission açar', async () => {
     getPermission.mockResolvedValue(perm('undetermined', false, true));
@@ -148,7 +209,8 @@ describe('HomeScreen konum izni akışı (F3 + A2)', () => {
 
     await render(<HomeScreen />, { wrapper: createWrapper() });
 
-    expect(await screen.findByText(tr.map.location.denied)).toBeTruthy();
+    expect(await screen.findByText(tr.map.location.undetermined)).toBeTruthy();
+    expect(screen.queryByText(tr.map.location.denied)).toBeNull();
     expect(mockPush).not.toHaveBeenCalled();
 
     const grantBtn = screen.getByTestId('location-grant-permission');
@@ -187,5 +249,86 @@ describe('HomeScreen konum izni akışı (F3 + A2)', () => {
     expect(await screen.findByText(tr.map.location.servicesDisabled)).toBeTruthy();
     await fireEvent.press(screen.getByTestId('location-open-settings'));
     expect(openSettingsSpy).toHaveBeenCalledTimes(1);
+  });
+  it('undetermined iken F3 yönlendirmesi sürerken şerit ve duyuru yoktur; F3 sonrası "henüz verilmedi" metni gelir', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    const announce = jest
+      .spyOn(AccessibilityInfo, 'announceForAccessibility')
+      .mockImplementation(() => {});
+    getPermission.mockResolvedValue(perm('undetermined', false, true));
+
+    await render(<HomeScreen />, { wrapper: createWrapper() });
+
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/location-permission'));
+    expect(screen.queryByTestId('location-notice')).toBeNull();
+    expect(screen.queryByText(tr.map.location.denied)).toBeNull();
+    expect(announce).not.toHaveBeenCalledWith(expect.stringContaining('Konum izni'));
+
+    await act(async () => {
+      await markLocationPromptSeen();
+    });
+    expect(await screen.findByText(tr.map.location.undetermined)).toBeTruthy();
+    await waitFor(() =>
+      expect(announce).toHaveBeenCalledWith(
+        `${tr.common.status.warning} ${tr.map.location.undetermined}`,
+      ),
+    );
+    expect(announce).not.toHaveBeenCalledWith(expect.stringContaining(tr.map.location.denied));
+  });
+
+  it('F3 yalnızca bir kez gösterilir (yeniden render ve durum değişiminde tekrar açılmaz)', async () => {
+    getPermission.mockResolvedValue(perm('undetermined', false, true));
+    const view = await render(<HomeScreen />, { wrapper: createWrapper() });
+    await waitFor(() => expect(mockPush).toHaveBeenCalledTimes(1));
+
+    await act(async () => {
+      await markLocationPromptSeen();
+    });
+    await view.rerender(<HomeScreen />);
+
+    expect(mockPush).toHaveBeenCalledTimes(1);
+  });
+
+  it('şerit üst alanda, düğmelerden önce gelir (okuma sırası: kartlar sonra düğmeler)', async () => {
+    getPermission.mockResolvedValue(perm('denied', false, false));
+    await render(<HomeScreen />, { wrapper: createWrapper() });
+
+    await screen.findByTestId('location-notice');
+    const scroll = within(screen.getByTestId('home-scroll'));
+    expect(scroll.getByTestId('location-notice')).toBeTruthy();
+    expect(scroll.getByTestId('open-points-list')).toBeTruthy();
+    const ids = screen
+      .getAllByTestId(/^(location-notice|open-points-list)$/)
+      .map((n) => n.props.testID);
+    expect(ids).toEqual(['location-notice', 'open-points-list']);
+  });
+
+  it('şerit etiketi türü söyler (Uyarı:)', async () => {
+    getPermission.mockResolvedValue(perm('denied', false, false));
+    await render(<HomeScreen />, { wrapper: createWrapper() });
+    await screen.findByTestId('location-notice');
+    expect(
+      screen.getByLabelText(`${tr.common.status.warning} ${tr.map.location.denied}`),
+    ).toBeTruthy();
+  });
+
+  it('izin verildi: şerit yok, konum gösterilir', async () => {
+    getPermission.mockResolvedValue(perm('granted', true));
+    await render(<HomeScreen />, { wrapper: createWrapper() });
+    await waitFor(() =>
+      expect(screen.getByTestId('mock-map-view').props.showsUserLocation).toBe(true),
+    );
+    expect(screen.queryByTestId('location-notice')).toBeNull();
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it('konum alınamazsa (hata) şerit "Hata:" önekiyle çıkar ve "Ayarları aç" yoktur', async () => {
+    getPermission.mockRejectedValue(new Error('x'));
+    await render(<HomeScreen />, { wrapper: createWrapper() });
+    expect(await screen.findByText(tr.map.location.error)).toBeTruthy();
+    expect(
+      screen.getByLabelText(`${tr.common.status.error} ${tr.map.location.error}`),
+    ).toBeTruthy();
+    expect(screen.queryByTestId('location-open-settings')).toBeNull();
   });
 });

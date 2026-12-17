@@ -116,16 +116,21 @@ describe('HomeScreen', () => {
     expect(labelIndex).toBeLessThan(mapIndex);
   });
 
-  it('mesaj yokken canlı bölge sarmalayıcısı bağlı ve boştur (Android)', async () => {
+  it('mesaj yokken şerit ve canlı bölge yoktur (Android)', async () => {
     jest.replaceProperty(Platform, 'OS', 'android');
     await render(<HomeScreen />, { wrapper: createWrapper() });
     await waitFor(() =>
       expect(screen.getByTestId('mock-map-view').props.showsUserLocation).toBe(true),
     );
 
-    const live = findNode(screen.toJSON(), (n) => n.props.accessibilityLiveRegion === 'polite');
-    expect(live).not.toBeNull();
-    expect(childNodes(live as Json)).toHaveLength(0);
+    expect(screen.queryByTestId('location-notice')).toBeNull();
+    // Odak duyurusu kapsayıcısı (T-58) Android'de hep bağlı kalır; mesaj yokken içi boştur.
+    expect(
+      findNode(
+        screen.toJSON(),
+        (n) => n.props.accessibilityLiveRegion != null && childNodes(n).length > 0,
+      ),
+    ).toBeNull();
   });
 
   it('üst kaplamada ScrollView dokunuşları engellemez (box-none)', async () => {
@@ -209,7 +214,9 @@ describe('HomeScreen', () => {
       await waitFor(() => expect(locationAnnounces()).toHaveLength(1), {
         timeout: ANNOUNCE_DELAY_MS * 6,
       });
-      expect(announce).toHaveBeenCalledWith(tr.map.location.denied);
+      expect(announce).toHaveBeenCalledWith(
+        `${tr.common.status.warning} ${tr.map.location.denied}`,
+      );
       expect(screen.queryByRole('alert', { name: tr.map.location.denied })).toBeNull();
       let node: typeof text.parent = text;
       while (node) {
@@ -227,9 +234,13 @@ describe('HomeScreen', () => {
 
       expect(await screen.findByText(tr.map.location.servicesDisabled)).toBeTruthy();
       expect(screen.queryByText(tr.map.location.error)).toBeNull();
-      await waitFor(() => expect(announce).toHaveBeenCalledWith(tr.map.location.servicesDisabled), {
-        timeout: ANNOUNCE_DELAY_MS * 6,
-      });
+      await waitFor(
+        () =>
+          expect(announce).toHaveBeenCalledWith(
+            `${tr.common.status.warning} ${tr.map.location.servicesDisabled}`,
+          ),
+        { timeout: ANNOUNCE_DELAY_MS * 6 },
+      );
       expect(screen.getByTestId('mock-map-view').props.showsUserLocation).toBe(false);
     });
 
@@ -239,29 +250,32 @@ describe('HomeScreen', () => {
 
       expect(await screen.findByText(tr.map.location.error)).toBeTruthy();
       expect(screen.queryByText(tr.map.location.servicesDisabled)).toBeNull();
-      await waitFor(() => expect(announce).toHaveBeenCalledWith(tr.map.location.error), {
-        timeout: ANNOUNCE_DELAY_MS * 6,
-      });
+      await waitFor(
+        () =>
+          expect(announce).toHaveBeenCalledWith(
+            `${tr.common.status.error} ${tr.map.location.error}`,
+          ),
+        { timeout: ANNOUNCE_DELAY_MS * 6 },
+      );
     });
   });
 
   describe('konum durumu (Android)', () => {
     beforeEach(() => jest.replaceProperty(Platform, 'OS', 'android'));
 
-    it('mesaj yalnızca accessibilityLiveRegion=polite içinde görünür; announce ve role=alert yok', async () => {
+    it('uyarı metni polite canlı bölgenin kendisidir (kapsayıcı değil); announce ve role=alert yok', async () => {
       getPermission.mockResolvedValue(response(false, 'denied', false));
       await render(<HomeScreen />, { wrapper: createWrapper() });
 
       const text = await screen.findByText(tr.map.location.denied);
       expect(announce).not.toHaveBeenCalled();
       expect(screen.queryByRole('alert', { name: tr.map.location.denied })).toBeNull();
-      let node: typeof text.parent = text;
-      let inLive = false;
-      while (node) {
-        if (node.props.accessibilityLiveRegion === 'polite') inLive = true;
-        node = node.parent;
+      expect(text.props.accessibilityLiveRegion).toBe('polite');
+      let parent: typeof text.parent = text.parent;
+      while (parent) {
+        expect(parent.props.accessibilityLiveRegion).toBeUndefined();
+        parent = parent.parent;
       }
-      expect(inLive).toBe(true);
       expect(screen.getByTestId('mock-map-view').props.showsUserLocation).toBe(false);
     });
   });

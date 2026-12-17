@@ -12,7 +12,8 @@ export type LocationStatus =
 
 // Konum yokken gösterilecek i18n anahtarı (izin/servis durumu); sorun yoksa null.
 export function locationMessageKey(status: LocationStatus): string | null {
-  if (status === 'denied' || status === 'undetermined') return 'map.location.denied';
+  if (status === 'denied') return 'map.location.denied';
+  if (status === 'undetermined') return 'map.location.undetermined';
   if (status === 'servicesDisabled') return 'map.location.servicesDisabled';
   if (status === 'error') return 'map.location.error';
   return null;

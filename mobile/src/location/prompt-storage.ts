@@ -12,12 +12,23 @@ export async function hasSeenLocationPrompt(): Promise<boolean> {
   }
 }
 
+const seenListeners = new Set<() => void>();
+
+// F3 görüldü olarak işaretlenince haber verir (ana ekran, F3'ten dönüşte şeridi gösterir).
+export function onLocationPromptSeen(listener: () => void): () => void {
+  seenListeners.add(listener);
+  return () => {
+    seenListeners.delete(listener);
+  };
+}
+
 export async function markLocationPromptSeen(): Promise<void> {
   try {
     await AsyncStorage.setItem(LOCATION_PROMPT_SEEN_KEY, 'true');
   } catch {
     // Depolama hatası akışı engellemez.
   }
+  seenListeners.forEach((fn) => fn());
 }
 
 export async function clearLocationPromptSeen(): Promise<void> {

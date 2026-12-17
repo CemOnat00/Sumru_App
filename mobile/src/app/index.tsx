@@ -6,8 +6,8 @@ import {
   ScrollView,
   type ScrollViewInstance,
   StyleSheet,
-  Platform,
   type LayoutChangeEvent,
+  Platform,
   Text,
   useWindowDimensions,
   View,
@@ -24,11 +24,11 @@ import { StateMessage } from '@/components/StateMessage';
 import { StatusBanner, type StatusBannerVariant } from '@/components/StatusBanner';
 import { FOCUS_MAX_DELTA } from '@/config/campus';
 import { DEFAULT_REGION } from '@/config/default-region';
-import { hasSeenLocationPrompt } from '@/location/prompt-storage';
+import { hasSeenLocationPrompt, onLocationPromptSeen } from '@/location/prompt-storage';
 import {
+  locationMessageKey,
   openAppSettings,
   useForegroundLocationStatus,
-  type LocationStatus,
 } from '@/location/useForegroundLocationStatus';
 import { parseFocusParams } from '@/navigation/focus-params';
 import { useGuardedPush } from '@/navigation/useGuardedPush';
@@ -45,9 +45,8 @@ const OVERLAY_MAX_HEIGHT_RATIO_LARGE = 0.6;
 // WCAG 1.4.4: gövde metni %200'e kadar büyüyebilmeli; taşmayı ScrollView + maxHeight karşılar.
 const BODY_MAX_FONT_SCALE = 2;
 const TITLE_MAX_FONT_SCALE = 1.3;
-// "Konumuma git" bilgi kartı: vurgu süresi ve (izin beklerken) kartın ekranda kalma süresi.
+// "Konumuma git" bilgi kartı: vurgu süresi.
 const HIGHLIGHT_MS = 1500;
-const PENDING_NOTICE_MS = 4000;
 
 // İlk açılışta profil sorusu gösterilmediyse F2'ye yönlendirir. Saklama okunana kadar tema
 // renginde boş yükleniyor görünümü (expo-splash-screen kurulu değil; yeni bağımlılık eklenmedi).
@@ -79,12 +78,18 @@ function HomeContent() {
   const { user, isLoading: authLoading } = useAuth();
 
   // İzin hiç sorulmadıysa ve F3 ön ekranı henüz gösterilmediyse sistem penceresinden önce F3 açılır.
+  // promptSeen null iken (okunuyor) ve F3 yönlendirmesi sürerken "izin verilmedi" şeridi ve duyurusu
+  // gösterilmez; F3 kapanınca (görüldü bayrağı yazılınca) şerit çıkar.
+  const [promptSeen, setPromptSeen] = useState<boolean | null>(null);
   const prePromptTriggered = useRef(false);
+  useEffect(() => onLocationPromptSeen(() => setPromptSeen(true)), []);
   useEffect(() => {
-    if (locationStatus !== 'undetermined' || prePromptTriggered.current) return;
+    if (locationStatus !== 'undetermined') return;
     let active = true;
     void hasSeenLocationPrompt().then((seen) => {
-      if (!active || seen || prePromptTriggered.current) return;
+      if (!active) return;
+      setPromptSeen((prev) => prev || seen);
+      if (seen || prePromptTriggered.current) return;
       prePromptTriggered.current = true;
       push('/location-permission');
     });
@@ -141,7 +146,7 @@ function HomeContent() {
   const [noticeTick, setNoticeTick] = useState(0);
   // Basış sonrası mesaj kartı kısa süre kalın kenarlıkla vurgulanır (renkten bağımsız ipucu).
   const [highlight, setHighlight] = useState(false);
-  // İzin sorgusu sürerken basılırsa kısa "bekleniyor" mesajı.
+  // İzin sorgusu sürerken basılırsa "bekleniyor" mesajı; durum değişene kadar kalır.
   const [pendingNotice, setPendingNotice] = useState(false);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   useEffect(
@@ -151,13 +156,15 @@ function HomeContent() {
     [],
   );
 
-  const messageKey =
-    locationMessageKey(locationStatus) ??
-    (locateFailed
-      ? 'map.location.error'
-      : locationStatus === 'pending' && pendingNotice
-        ? 'map.location.pending'
-        : null);
+  const awaitingPrePrompt = locationStatus === 'undetermined' && promptSeen !== true;
+  const messageKey = awaitingPrePrompt
+    ? null
+    : (locationMessageKey(locationStatus) ??
+      (locateFailed
+        ? 'map.location.error'
+        : locationStatus === 'pending' && pendingNotice
+          ? 'map.location.pending'
+          : null));
   const message = messageKey ? t(messageKey) : null;
   const scrollRef = useRef<ScrollViewInstance>(null);
 
@@ -195,6 +202,10 @@ function HomeContent() {
         ? 'info'
         : 'warning';
 
+  // Şerit üst alandaki kaydırmalı kartların dışında, haritanın üstünde sabittir (2.0 yazı ölçeğinde
+  // de görünür kalsın diye). Duyuru metni türü de söyler.
+  const announceText = message ? `${t(`common.status.${bannerVariant}`)} ${message}` : null;
+
   // Üst kartların kapladığı yükseklik kadar harita dolgusu: Google'ın konum düğmesi durum
   // çubuğunun ve kartların altına, görünür ve erişilebilir alana iner.
   const [overlayHeight, setOverlayHeight] = useState(0);
@@ -206,21 +217,19 @@ function HomeContent() {
 
   // Tek duyuru kanalı: iOS'ta (gecikmeli) announceForAccessibility; Android'de aşağıdaki canlı
   // bölge. Metin ayrıca ekranda görünür (hiçbir bilgi yalnızca sesle verilmez).
-  useDelayedAnnounce(message, noticeTick);
+  useDelayedAnnounce(announceText, noticeTick);
 
   // Konum yalnızca basınca, tek seferlik okunur; saklanmaz ve loglanmaz.
   // Görünür geri bildirim: kart başa kaydırılır ve vurgulanır; duyuru tek kanaldan bir kez.
   const showNotice = useCallback(() => {
     setNoticeTick((n) => n + 1);
     setHighlight(true);
-    scrollRef.current?.scrollTo?.({ y: 0, animated: true });
     timers.current.push(setTimeout(() => setHighlight(false), HIGHLIGHT_MS));
   }, []);
 
   const handleLocate = useCallback(async () => {
     if (locationStatus === 'pending') {
       setPendingNotice(true);
-      timers.current.push(setTimeout(() => setPendingNotice(false), PENDING_NOTICE_MS));
       showNotice();
       return;
     }
@@ -261,6 +270,7 @@ function HomeContent() {
       >
         <ScrollView
           ref={scrollRef}
+          testID="home-scroll"
           pointerEvents="box-none"
           style={{ maxHeight: height * overlayRatio }}
           // contentContainer için pointerEvents prop'u yoktur (RN API); kartlar arası boşluk
@@ -294,22 +304,6 @@ function HomeContent() {
               </View>
             ) : null}
           </View>
-          {/* Android'de canlı bölge kapsayıcısı hep bağlı kalır (mesaj yokken yüksekliği 0). */}
-          <View accessibilityLiveRegion={Platform.OS === 'android' ? 'polite' : undefined}>
-            {message ? (
-              <StatusBanner
-                key={noticeTick}
-                variant={bannerVariant}
-                message={message}
-                actionLabel={bannerAction?.label}
-                actionHint={bannerAction?.hint}
-                onAction={bannerAction?.onPress}
-                actionTestID={bannerAction?.testID}
-                highlight={highlight}
-                testID="location-notice"
-              />
-            ) : null}
-          </View>
           {points.isPending ? (
             <StateMessage
               text={t('points.loading')}
@@ -336,6 +330,21 @@ function HomeContent() {
               focusOnMount={retried}
               testID="map-points-empty"
             />
+          ) : null}
+          {message ? (
+            <View style={styles.banner}>
+              <StatusBanner
+                key={noticeTick}
+                variant={bannerVariant}
+                message={message}
+                actionLabel={bannerAction?.label}
+                actionHint={bannerAction?.hint}
+                onAction={bannerAction?.onPress}
+                actionTestID={bannerAction?.testID}
+                highlight={highlight}
+                testID="location-notice"
+              />
+            </View>
           ) : null}
           {/* Okuma sırası: başlık, hata ve bildirim kartları, sonra düğmeler ("Nereye?", "Listede gör",
               giriş/hesap, profil). Kart önce: büyük yazıda düğmeler kartları aşağı itip gizlemesin.
@@ -430,6 +439,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: space[2],
+  },
+  banner: {
+    marginTop: 8,
   },
   title: {
     fontSize: 24,

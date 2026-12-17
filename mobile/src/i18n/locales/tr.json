@@ -14,6 +14,7 @@
       "servicesDisabled": "Konum servisi kapalı. Açmak için cihaz ayarlarına gidin.",
       "error": "Konumunuz şu an alınamadı. Birazdan uygulamayı yeniden açmayı deneyin.",
       "pending": "Konum izni bekleniyor.",
+      "undetermined": "Konum izni henüz verilmedi.",
       "openSettings": "Ayarları aç",
       "openSettingsHint": "Konum izni vermek için cihaz uygulama ayarlarını açar",
       "grantPermission": "Konum iznini ver",
@@ -200,7 +201,9 @@
       "grant": "Konum iznini ver",
       "grantHint": "Sistem konum izni penceresini açar",
       "notNow": "Şimdi değil",
-      "notNowHint": "Konum izni vermeden haritaya geçer"
+      "notNowHint": "Konum izni vermeden haritaya geçer",
+      "servicesDisabled": "Konum izni verildi ama cihazın konum servisi kapalı. Haritayı yine kullanabilirsiniz; konum için cihaz ayarlarından servisi açın.",
+      "error": "Konum izni şu an istenemedi. Haritayı yine kullanabilirsiniz; daha sonra tekrar deneyebilirsiniz."
     }
   },
   "permissions": {
