@@ -70,7 +70,17 @@ jest.mock('expo-secure-store', () => {
 
 // Varsayılan: profil sorusu daha önce gösterilmiş (ana ekran testleri onboarding'e yönlenmesin).
 // Onboarding testleri anahtarı kendisi siler.
+// Önceki testten kalan mockXOnce kuyrukları sıfırlanır; başlangıç implementasyonu korunur.
+const storageMocks = (['getItem', 'setItem'] as const).map((name) => {
+  const mock = jest.mocked(AsyncStorage[name]) as jest.Mock;
+  return { mock, impl: mock.getMockImplementation() };
+});
+
 beforeEach(async () => {
+  storageMocks.forEach(({ mock, impl }) => {
+    mock.mockReset();
+    if (impl) mock.mockImplementation(impl);
+  });
   await AsyncStorage.clear();
   await AsyncStorage.setItem('sumru.onboarding.profileAsked.v1', 'true');
   mapMock.animateToRegion.mockClear();

@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BackHandler, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -16,7 +16,13 @@ export default function OnboardingProfileScreen() {
   const router = useRouter();
   const { profile, setProfile, markProfileAsked } = useProfile();
   // Seçim "Devam"da kaydedilir; "Daha sonra" mevcut (varsayılan) profili değiştirmez.
+  const { ready } = useProfile();
   const [draft, setDraft] = useState(profile);
+  const touched = useRef(false);
+  // Saklı değer okunduktan sonra, kullanıcı dokunmadıysa taslak ona eşitlenir.
+  useEffect(() => {
+    if (ready && !touched.current) setDraft(profile);
+  }, [ready, profile]);
   const titleRef = useFocusOnMount();
 
   const finish = useCallback(() => {
@@ -54,7 +60,13 @@ export default function OnboardingProfileScreen() {
         <Text maxFontSizeMultiplier={2} style={styles.intro}>
           {t('profile.onboarding.intro')}
         </Text>
-        <ProfileOptionList value={draft} onChange={setDraft} />
+        <ProfileOptionList
+          value={draft}
+          onChange={(code) => {
+            touched.current = true;
+            setDraft(code);
+          }}
+        />
         <Text maxFontSizeMultiplier={2} style={styles.note}>
           {t('profile.onboarding.later')}
         </Text>

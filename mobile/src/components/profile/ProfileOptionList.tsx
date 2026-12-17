@@ -77,18 +77,15 @@ export function ProfileOptionList({ value, onChange }: ProfileOptionListProps) {
                 {checked ? <View style={styles.radioDot} /> : null}
               </View>
             </FocusPressable>
-            {checked && !active ? (
-              <View
-                accessible
-                accessibilityLiveRegion={Platform.OS === 'android' ? 'polite' : undefined}
-                style={styles.notice}
-                testID="profile-inactive-notice"
-              >
-                <Text maxFontSizeMultiplier={2} style={styles.noticeText}>
-                  {t('profile.inactiveNotice')}
-                </Text>
-              </View>
-            ) : null}
+            <View accessibilityLiveRegion={Platform.OS === 'android' ? 'polite' : undefined}>
+              {checked && !active ? (
+                <View accessible style={styles.notice} testID="profile-inactive-notice">
+                  <Text maxFontSizeMultiplier={2} style={styles.noticeText}>
+                    {t('profile.inactiveNotice')}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
           </View>
         );
       })}

@@ -133,3 +133,26 @@ describe('Profil ekranı (F1)', () => {
     expect(PROFILE_ASKED_KEY).toBe('sumru.onboarding.profileAsked.v1');
   });
 });
+
+describe('yarış ve hata dayanıklılığı', () => {
+  it('yükleme sürerken yapılan seçim, yükleme bitince ezilmez', async () => {
+    const releases: ((v: string | null) => void)[] = [];
+    const pending = () => new Promise<string | null>((r) => releases.push(r));
+    jest
+      .mocked(AsyncStorage.getItem)
+      .mockImplementationOnce(pending)
+      .mockImplementationOnce(pending);
+    await renderScreen();
+    await fireEvent.press(option('standart'));
+    releases.forEach((r) => r('isitme_engelli'));
+    await waitFor(() => expect(probe().startsWith('true')).toBe(true));
+    expect(probe()).toBe('true|standart|hareket_kisitli');
+  });
+
+  it('setItem reddedilirse çökmez, seçim bellekte kalır', async () => {
+    jest.mocked(AsyncStorage.setItem).mockRejectedValueOnce(new Error('disk'));
+    await renderScreen();
+    await fireEvent.press(option('basit_mod'));
+    expect(probe()).toBe('true|basit_mod|hareket_kisitli');
+  });
+});

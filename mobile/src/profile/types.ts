@@ -15,6 +15,7 @@ export const DEFAULT_PROFILE: ProfileCode = 'hareket_kisitli';
 // Dönem 1'de işlevsel (seçilince rotaya giden) profiller.
 const ACTIVE_PROFILES: readonly ProfileCode[] = ['hareket_kisitli'];
 
+// `standart`: Dönem 2'ye hazırlık (Dönem 1'de rotaya yalnızca hareket_kisitli gider).
 export type RouteProfile = 'hareket_kisitli' | 'standart';
 
 export function isProfileCode(value: unknown): value is ProfileCode {

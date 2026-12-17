@@ -44,11 +44,22 @@ function locationMessageKey(status: LocationStatus) {
   return null;
 }
 
-// İlk açılışta profil sorusu gösterilmediyse F2'ye yönlendirir. Saklama okunana kadar hiçbir şey
-// çizilmez (ana ekran yanıp sönmesin; konum izni sorusu da onboarding'in üstüne binmesin).
+// İlk açılışta profil sorusu gösterilmediyse F2'ye yönlendirir. Saklama okunana kadar tema
+// renginde boş yükleniyor görünümü (expo-splash-screen kurulu değil; yeni bağımlılık eklenmedi).
 export default function HomeScreen() {
+  const { t } = useTranslation();
   const { ready, profileAsked } = useProfile();
-  if (!ready) return null;
+  if (!ready) {
+    return (
+      <View
+        accessible
+        accessibilityLabel={t('common.loading')}
+        accessibilityRole="progressbar"
+        style={styles.loading}
+        testID="app-loading"
+      />
+    );
+  }
   if (!profileAsked) return <Redirect href="/onboarding/profile" />;
   return <HomeContent />;
 }
@@ -288,6 +299,7 @@ function HomeContent() {
 }
 
 const styles = StyleSheet.create({
+  loading: { flex: 1, backgroundColor: colors.bg.surface },
   container: {
     flex: 1,
     backgroundColor: '#FFFFFF',

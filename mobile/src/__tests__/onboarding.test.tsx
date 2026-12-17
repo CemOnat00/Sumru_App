@@ -161,3 +161,21 @@ describe('İlk açılış profil sorusu (F2)', () => {
     expect(await AsyncStorage.getItem(PROFILE_KEY)).toBe('basit_mod');
   });
 });
+
+describe('F2 taslak senkronu', () => {
+  it('ready sonrası taslak saklı profille eşitlenir', async () => {
+    await AsyncStorage.setItem(PROFILE_KEY, 'standart');
+    await renderOnboarding();
+    await waitFor(() =>
+      expect(screen.getByTestId('profile-option-standart').props.accessibilityState).toEqual({
+        checked: true,
+      }),
+    );
+  });
+
+  it('yükleme sırasında ana ekran yükleniyor görünümü gösterir', async () => {
+    jest.mocked(AsyncStorage.getItem).mockImplementation(() => new Promise(() => {}));
+    await render(<HomeScreen />, { wrapper: createWrapper() });
+    expect(screen.getByTestId('app-loading').props.accessibilityLabel).toBe(tr.common.loading);
+  });
+});

@@ -5,6 +5,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 
@@ -29,13 +30,16 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
   const [profile, setProfileState] = useState<ProfileCode>(DEFAULT_PROFILE);
   const [profileAsked, setProfileAsked] = useState(false);
   const [ready, setReady] = useState(false);
+  // Yükleme sürerken kullanıcı seçim yaptıysa yükleme sonucu seçimi ezmesin.
+  const userSetRef = useRef(false);
+  const askedSetRef = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
     void Promise.all([loadProfile(), loadProfileAsked()]).then(([stored, asked]) => {
       if (cancelled) return;
-      setProfileState(stored);
-      setProfileAsked(asked);
+      if (!userSetRef.current) setProfileState(stored);
+      if (!askedSetRef.current) setProfileAsked(asked);
       setReady(true);
     });
     return () => {
@@ -44,11 +48,13 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const setProfile = useCallback((code: ProfileCode) => {
+    userSetRef.current = true;
     setProfileState(code);
     void saveProfile(code);
   }, []);
 
   const markProfileAsked = useCallback(() => {
+    askedSetRef.current = true;
     setProfileAsked(true);
     void saveProfileAsked();
   }, []);

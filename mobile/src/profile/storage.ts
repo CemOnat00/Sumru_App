@@ -2,7 +2,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { DEFAULT_PROFILE, isProfileCode, type ProfileCode } from './types';
 
-// Sürümlü anahtarlar. Profil ve ilk açılış bilgisi küçük ve gizli değildir (secure-store değil).
+// Sürümlü anahtarlar. Engel türü sağlık ilişkili hassas veridir (KVKK özel nitelikli); yalnızca
+// cihazda durur, hesaba bağlı değildir ve sunucuya gönderilmez (rotaya yalnızca
+// hareket_kisitli/standart kodu gider). Yedekleme kararı için bkz. architecture.md ADR (T-103).
 export const PROFILE_KEY = 'sumru.profile.v1';
 export const PROFILE_ASKED_KEY = 'sumru.onboarding.profileAsked.v1';
 

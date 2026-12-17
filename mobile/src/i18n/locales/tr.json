@@ -172,6 +172,7 @@
     }
   },
   "common": {
+    "loading": "Yükleniyor",
     "back": "Geri",
     "backHint": "Önceki ekrana döner",
     "close": "Kapat",
