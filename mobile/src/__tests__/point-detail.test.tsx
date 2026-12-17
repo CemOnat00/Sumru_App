@@ -1,6 +1,7 @@
 import { useEffect as mockUseEffect } from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
-import { AccessibilityInfo, Alert, Platform } from 'react-native';
+import * as RN from 'react-native';
+import { AccessibilityInfo, Alert, Platform, StyleSheet } from 'react-native';
 
 import PointDetailScreen from '@/app/point/[id]';
 import tr from '@/i18n/locales/tr.json';
@@ -56,7 +57,6 @@ const rowLabel = (label: string, value: string) => screen.getByLabelText(`${labe
 
 beforeEach(() => {
   mockParams = { id: ID };
-  process.env.EXPO_PUBLIC_DATA_SOURCE = 'live';
   mockNavigate.mockClear();
   fetchDetail.mockReset();
   jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
@@ -180,6 +180,8 @@ describe('PointDetailScreen', () => {
     await screen.findByTestId('point-detail');
     expect(screen.queryAllByRole('button').map((b) => b.props.accessibilityLabel)).toEqual([
       tr.common.back,
+      tr.points.detail.photoPrev,
+      tr.points.detail.photoNext,
       tr.points.detail.showOnMap,
       tr.points.detail.login,
     ]);
@@ -282,5 +284,17 @@ describe('PointDetailScreen', () => {
     expect(await screen.findByTestId('detail-error')).toBeTruthy();
     expect(screen.getByRole('button', { name: tr.common.back })).toBeTruthy();
     expect(screen.queryByTestId('point-actions')).toBeNull();
+  });
+
+  it('yazı ölçeği 2.0: sabit eylem çubuğu ekranın yarısını aşmaz, içerik ayrı kayar', async () => {
+    RN.Dimensions.set({ window: { width: 390, height: 800, scale: 2, fontScale: 2 } });
+    fetchDetail.mockResolvedValue(DETAIL);
+    await renderScreen();
+
+    await screen.findByTestId('point-detail');
+
+    const style = StyleSheet.flatten(screen.getByTestId('point-actions-scroll').props.style);
+    expect(style.maxHeight).toBeLessThanOrEqual(400);
+    expect(screen.getByRole('button', { name: tr.points.detail.showOnMap })).toBeTruthy();
   });
 });

@@ -20,6 +20,7 @@ import { ActionButton } from '@/components/ActionButton';
 import { MapControls, SumruMap, type MapRegion, type SumruMapHandle } from '@/components/map';
 import { SampleDataNotice } from '@/components/SampleDataNotice';
 import { StateMessage } from '@/components/StateMessage';
+import { FOCUS_MAX_DELTA } from '@/config/campus';
 import { DEFAULT_REGION } from '@/config/default-region';
 import { useForegroundLocationStatus } from '@/location/useForegroundLocationStatus';
 import type { LocationStatus } from '@/location/useForegroundLocationStatus';
@@ -99,10 +100,17 @@ function HomeContent() {
     focusTick?: string | string[];
   }>();
   const focus = parseFocusParams(params);
+  const focusNotice = focus ? t('map.focused') : null;
+  // Aynı noktaya yeniden basışta da yeniden duyurulsun: anahtardan sayı türetilir.
+  const focusTick = [...(focus?.key ?? '')].reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) | 0, 0);
+  useDelayedAnnounce(focusNotice, focusTick);
   const focusKey = focus?.key;
   useEffect(() => {
     if (!focus) return;
-    mapRef.current?.animateTo({ latitude: focus.latitude, longitude: focus.longitude });
+    mapRef.current?.animateTo(
+      { latitude: focus.latitude, longitude: focus.longitude },
+      { maxDelta: FOCUS_MAX_DELTA },
+    );
     // Yalnızca anahtar değişince (yeni hedef ya da yeniden basış) çalışır.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusKey]);
@@ -254,6 +262,16 @@ function HomeContent() {
           </View>
           <View style={styles.notice}>
             <SampleDataNotice />
+          </View>
+          {/* Odak duyurusu: iOS'ta announce, Android'de canlı bölge; metin ekranda da görünür. */}
+          <View accessibilityLiveRegion={Platform.OS === 'android' ? 'polite' : undefined}>
+            {focusNotice ? (
+              <View key={focusTick} style={styles.card} accessible testID="focus-notice">
+                <Text maxFontSizeMultiplier={BODY_MAX_FONT_SCALE} style={styles.info}>
+                  {focusNotice}
+                </Text>
+              </View>
+            ) : null}
           </View>
           {/* Android'de canlı bölge kapsayıcısı hep bağlı kalır (mesaj yokken yüksekliği 0). */}
           <View accessibilityLiveRegion={Platform.OS === 'android' ? 'polite' : undefined}>

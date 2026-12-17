@@ -1,7 +1,16 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Image, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import {
+  Image,
+  ScrollView,
+  type ScrollViewInstance,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 
+import { ActionButton } from '@/components/ActionButton';
 import { resolvePhotoSource } from '@/points/photos';
 import type { PointPhotoItem } from '@/points/types';
 import { colors, radius, space, stroke } from '@/theme/tokens';
@@ -86,6 +95,8 @@ function GalleryPhoto({
 export function PointPhotoGallery({ photos }: { photos: readonly PointPhotoItem[] }) {
   const { t } = useTranslation();
   const { width: screenWidth } = useWindowDimensions();
+  const [current, setCurrent] = useState(0);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   // İçerik dolgusu (space[4] her yan) kadar dar; birden çok fotoğrafta yan fotoğrafın ucu görünür.
   const full = Math.max(160, screenWidth - space[4] * 2);
   const width = photos.length > 1 ? Math.round(full * 0.88) : full;
@@ -104,35 +115,71 @@ export function PointPhotoGallery({ photos }: { photos: readonly PointPhotoItem[
       </View>
     );
   }
+  const total = photos.length;
+  const step = width + GAP;
+  const goTo = (i: number) => {
+    const next = Math.min(total - 1, Math.max(0, i));
+    setCurrent(next);
+    scrollRef.current?.scrollTo({ x: next * step, animated: true });
+  };
   return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator
-      contentContainerStyle={styles.row}
-      testID="photo-gallery"
-    >
-      {photos.map((p, i) => (
-        <View key={p.id} style={{ width, gap: space[1] }}>
-          <GalleryPhoto path={p.storage_path} index={i + 1} total={photos.length} width={width} />
-          {/* Görünür sayaç; okuyucuya zaten görselin etiketi verilir, yinelenmesin. */}
-          <Text
-            importantForAccessibility="no"
-            accessibilityElementsHidden
-            maxFontSizeMultiplier={2}
-            style={styles.counter}
-            testID={`photo-counter-${i + 1}`}
-          >
-            {photos.length > 1
-              ? t('points.detail.photoCounterSwipe', { index: i + 1, total: photos.length })
-              : t('points.detail.photoLabel', { index: i + 1, total: photos.length })}
-          </Text>
+    <View style={styles.gallery} testID="photo-gallery">
+      <ScrollView
+        ref={scrollRef}
+        testID="photo-scroll"
+        horizontal
+        showsHorizontalScrollIndicator
+        contentContainerStyle={styles.row}
+        onMomentumScrollEnd={(e) =>
+          setCurrent(
+            Math.min(total - 1, Math.max(0, Math.round(e.nativeEvent.contentOffset.x / step))),
+          )
+        }
+      >
+        {photos.map((p, i) => (
+          <GalleryPhoto
+            key={p.id}
+            path={p.storage_path}
+            index={i + 1}
+            total={total}
+            width={width}
+          />
+        ))}
+      </ScrollView>
+      {/* Görünür sayaç; kaydırma yerine düğmeyle de gezilir (WCAG 2.5.7). */}
+      <Text
+        accessibilityLiveRegion="polite"
+        maxFontSizeMultiplier={2}
+        style={styles.counter}
+        testID="photo-counter"
+      >
+        {t('points.detail.photoCounterSwipe', { index: current + 1, total })}
+      </Text>
+      {total > 1 ? (
+        <View style={styles.nav}>
+          <ActionButton
+            label={t('points.detail.photoPrev')}
+            hint={t('points.detail.photoPrevHint')}
+            disabled={current === 0}
+            onPress={() => goTo(current - 1)}
+            testID="photo-prev"
+          />
+          <ActionButton
+            label={t('points.detail.photoNext')}
+            hint={t('points.detail.photoNextHint')}
+            disabled={current === total - 1}
+            onPress={() => goTo(current + 1)}
+            testID="photo-next"
+          />
         </View>
-      ))}
-    </ScrollView>
+      ) : null}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  gallery: { gap: space[2] },
+  nav: { gap: space[2] },
   row: { gap: GAP },
   frame: {
     aspectRatio: ASPECT_RATIO,

@@ -8,9 +8,12 @@ export interface FocusTarget {
 type Param = string | string[] | undefined;
 const first = (v: Param) => (Array.isArray(v) ? v[0] : v);
 
+// Yalnızca ondalık yazım: "0x10", "1e1", boşluk ve işaretli artı reddedilir.
+const DECIMAL = /^-?\d+(\.\d+)?$/;
+
 function parseCoordinate(v: Param, limit: number): number | null {
   const raw = first(v);
-  if (typeof raw !== 'string' || raw.trim() === '') return null;
+  if (typeof raw !== 'string' || !DECIMAL.test(raw)) return null;
   const n = Number(raw);
   return Number.isFinite(n) && Math.abs(n) <= limit ? n : null;
 }

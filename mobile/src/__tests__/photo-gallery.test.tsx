@@ -8,12 +8,8 @@ const photo = (id: string, p: string) => ({
   storage_path: p,
   created_at: '2026-12-01T00:00:00Z',
 });
-const prev = process.env.EXPO_PUBLIC_DATA_SOURCE;
 beforeEach(() => {
   process.env.EXPO_PUBLIC_DATA_SOURCE = 'fixture';
-});
-afterEach(() => {
-  process.env.EXPO_PUBLIC_DATA_SOURCE = prev;
 });
 
 describe('PointPhotoGallery', () => {
@@ -22,23 +18,36 @@ describe('PointPhotoGallery', () => {
     expect(screen.getByText(tr.points.detail.noPhotos)).toBeTruthy();
   });
 
-  it('1 fotoğraf: "Fotoğraf 1 / 1" etiketi ve sayaç, kaydırma ipucu yok', async () => {
+  it('1 fotoğraf: "Fotoğraf 1 / 1" etiketi ve sayaç, gezinme düğmesi yok', async () => {
     await render(<PointPhotoGallery photos={[photo('a', 'fixture/photo-1.png')]} />);
     expect(screen.getByLabelText('Fotoğraf 1 / 1')).toBeTruthy();
-    expect(
-      screen.getByTestId('photo-counter-1', { includeHiddenElements: true }),
-    ).toHaveTextContent('Fotoğraf 1 / 1');
-    expect(screen.queryByText(/kaydırarak/)).toBeNull();
+    expect(screen.getByTestId('photo-counter')).toHaveTextContent('Fotoğraf 1 / 1');
+    expect(screen.queryByTestId('photo-next')).toBeNull();
   });
 
-  it('3 fotoğraf: üç görsel, her sayaçta kaydırma ipucu', async () => {
+  it('3 fotoğraf: önceki/sonraki düğmeleri sayacı günceller, uçlarda devre dışı', async () => {
     const photos = ['a', 'b', 'c'].map((i) => photo(i, 'fixture/photo-1.png'));
     await render(<PointPhotoGallery photos={photos} />);
     expect(screen.getAllByRole('image')).toHaveLength(3);
-    expect(screen.getByLabelText('Fotoğraf 3 / 3')).toBeTruthy();
-    expect(
-      screen.getByTestId('photo-counter-2', { includeHiddenElements: true }),
-    ).toHaveTextContent(/2 \/ 3 · kaydırarak/);
+    expect(screen.getByTestId('photo-counter')).toHaveTextContent('Fotoğraf 1 / 3');
+    expect(screen.getByRole('button', { name: tr.points.detail.photoPrev })).toBeDisabled();
+
+    await fireEvent.press(screen.getByRole('button', { name: tr.points.detail.photoNext }));
+    expect(screen.getByTestId('photo-counter')).toHaveTextContent('Fotoğraf 2 / 3');
+    await fireEvent.press(screen.getByRole('button', { name: tr.points.detail.photoNext }));
+    expect(screen.getByTestId('photo-counter')).toHaveTextContent('Fotoğraf 3 / 3');
+    expect(screen.getByRole('button', { name: tr.points.detail.photoNext })).toBeDisabled();
+    await fireEvent.press(screen.getByRole('button', { name: tr.points.detail.photoPrev }));
+    expect(screen.getByTestId('photo-counter')).toHaveTextContent('Fotoğraf 2 / 3');
+  });
+
+  it('kaydırma bitince sayaç güncellenir', async () => {
+    const photos = ['a', 'b', 'c'].map((i) => photo(i, 'fixture/photo-1.png'));
+    await render(<PointPhotoGallery photos={photos} />);
+    await fireEvent(screen.getByTestId('photo-scroll'), 'momentumScrollEnd', {
+      nativeEvent: { contentOffset: { x: 100000 } },
+    });
+    expect(screen.getByTestId('photo-counter')).toHaveTextContent('Fotoğraf 3 / 3');
   });
 
   it('URL üretilemeyen yol: "Fotoğraf yüklenemedi" yer tutucusu', async () => {

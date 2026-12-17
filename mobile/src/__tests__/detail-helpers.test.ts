@@ -30,6 +30,11 @@ describe('parseFocusParams', () => {
   });
   it.each([
     [{}],
+    [{ focusLat: '0x10', focusLng: '39' }],
+    [{ focusLat: '1e1', focusLng: '39' }],
+    [{ focusLat: '+5', focusLng: '39' }],
+    [{ focusLat: ' 5', focusLng: '39' }],
+    [{ focusLat: '5.', focusLng: '39' }],
     [{ focusLat: '40' }],
     [{ focusLat: 'abc', focusLng: '39' }],
     [{ focusLat: '', focusLng: '39' }],
@@ -42,10 +47,6 @@ describe('parseFocusParams', () => {
 });
 
 describe('data-source', () => {
-  const prev = process.env.EXPO_PUBLIC_DATA_SOURCE;
-  afterEach(() => {
-    process.env.EXPO_PUBLIC_DATA_SOURCE = prev;
-  });
   it('yalnızca "live" canlıdır; boş/bilinmeyen fixture', () => {
     process.env.EXPO_PUBLIC_DATA_SOURCE = 'live';
     expect(getDataSource()).toBe('live');

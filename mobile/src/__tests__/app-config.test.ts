@@ -87,3 +87,14 @@ describe('app.config', () => {
     expect(() => withMaps({ name: 'Sumru', slug: 'sumru' }, options)).not.toThrow();
   });
 });
+
+describe('veri kaynağı', () => {
+  it('EXPO_PUBLIC_DATA_SOURCE tanımsızsa fixture; bilinmeyen değer de fixture', () => {
+    const { getDataSource } =
+      jest.requireActual<typeof import('@/config/data-source')>('@/config/data-source');
+    delete process.env.EXPO_PUBLIC_DATA_SOURCE;
+    expect(getDataSource()).toBe('fixture');
+    process.env.EXPO_PUBLIC_DATA_SOURCE = 'bilinmeyen';
+    expect(getDataSource()).toBe('fixture');
+  });
+});

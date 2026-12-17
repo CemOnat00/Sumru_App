@@ -49,3 +49,5 @@ Cihazda elle doğrulanacaklar (TalkBack ve iPhone'da VoiceOver):
 - Nokta detayında Figma'daki "Konum" (ad) satırı yok: `get_point_detail` / `points_in_bbox` yanıtında ad alanı yok, açıklama ad yerine kullanılıyor. Ad alanı Ali'ye soruldu (KARAR GEREKİYOR: Ali). Gelince detaya "Konum" satırı eklenecek.
 - "Buraya rota" düğmesi rota ekranı (T-65) gelince `PointActions` çubuğunun en üstüne eklenecek.
 - Fixture modu (`EXPO_PUBLIC_DATA_SOURCE`, varsayılan `fixture`): canlıya geçiş Cem kararıyla; fixture koordinatları KTÜ Kanuni poligonu içinde, odak bina (Bilgisayar Mühendisliği) için henüz ayrı koordinat yok.
+- Cihazda kontrol (T-58): yazı ölçeği 2.0 ve yatay modda sabit eylem çubuğu (ekranın yarısıyla sınırlı, kendi içinde kayar) içeriği ne kadar daraltıyor; Hermes'te `Intl.DateTimeFormat` `dateStyle: 'long'` Türkçe çıktısı ("12 Kasım 2026") doğru mu (başarısızsa tarih satırı gizlenir).
+- DEVOPS: `mobile/eas.json` profillerinde `EXPO_PUBLIC_DATA_SOURCE` açıkça ayarlanmalı (varsayılan `fixture`; canlı yapı için `live`). Mobil ajan eas.json'a dokunmaz.

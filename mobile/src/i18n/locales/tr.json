@@ -20,7 +20,8 @@
       "zoomOut": "Uzaklaştır",
       "locate": "Konumuma git",
       "locateUnavailableHint": "Konum izni yok. Dokunursanız nedeni gösterilir."
-    }
+    },
+    "focused": "Harita seçilen noktaya ortalandı"
   },
   "points": {
     "type": {
@@ -79,7 +80,7 @@
       },
       "pendingNotice": "Bu nokta henüz doğrulanmadı. Rota hesaplamada kullanılmaz.",
       "photoLabel": "Fotoğraf {{index}} / {{total}}",
-      "photoCounterSwipe": "Fotoğraf {{index}} / {{total}} · kaydırarak diğerlerine geçin",
+      "photoCounterSwipe": "Fotoğraf {{index}} / {{total}}",
       "photoError": "Fotoğraf yüklenemedi",
       "photoErrorLabel": "Fotoğraf {{index}} / {{total}}, yüklenemedi",
       "noPhotos": "Henüz fotoğraf yok",
@@ -87,7 +88,11 @@
       "showOnMapHint": "Ana haritaya döner ve haritayı bu noktaya ortalar",
       "loginPrompt": "Bu noktaya fotoğraf veya bilgi eklemek için giriş yapın.",
       "login": "Giriş yap",
-      "loginHint": "Giriş henüz eklenmedi; açıklama gösterir"
+      "loginHint": "Giriş henüz eklenmedi; açıklama gösterir",
+      "photoPrev": "Önceki fotoğraf",
+      "photoNext": "Sonraki fotoğraf",
+      "photoPrevHint": "Galeride bir önceki fotoğrafa geçer",
+      "photoNextHint": "Galeride bir sonraki fotoğrafa geçer"
     },
     "sampleData": "Örnek veri: gösterilen noktalar gerçek değildir."
   },

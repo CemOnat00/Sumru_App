@@ -38,10 +38,6 @@ describe('buildPhotoUrl', () => {
 });
 
 describe('resolvePhotoSource', () => {
-  const prev = process.env.EXPO_PUBLIC_DATA_SOURCE;
-  afterEach(() => {
-    process.env.EXPO_PUBLIC_DATA_SOURCE = prev;
-  });
   it('fixture: fixture/ yolu yerel görsel (uri yok), diğerleri null; dış URL yok', () => {
     process.env.EXPO_PUBLIC_DATA_SOURCE = 'fixture';
     const src = resolvePhotoSource('fixture/photo-1.png');

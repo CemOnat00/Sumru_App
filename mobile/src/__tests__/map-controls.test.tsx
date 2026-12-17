@@ -90,6 +90,10 @@ describe('harita düğmeleri', () => {
       ),
     );
 
+    // Harita hazır olmadan animasyon bekler; gerçek haritada onMapReady düğmeden önce gelir.
+    await act(async () => {
+      screen.getByTestId('mock-map-view').props.onMapReady();
+    });
     await fireEvent.press(button(tr.map.controls.locate));
 
     await waitFor(() =>

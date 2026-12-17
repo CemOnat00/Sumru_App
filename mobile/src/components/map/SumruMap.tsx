@@ -44,6 +44,10 @@ function SumruMapComponent({
   // Hedef bölge; art arda basışlar animasyon bitmeden de doğru birikir.
   const regionRef = useRef<MapRegion>(initialRegion);
   const ignoreRegionEventsUntil = useRef(0);
+  // Harita hazır olmadan gelen odak hedefi kaybolmasın: hazır olunca uygulanır.
+  const mapReady = useRef(false);
+  const applyPending = useRef<() => void>(() => {});
+  const pendingTarget = useRef<{ c: MapCoordinate; maxDelta?: number } | null>(null);
 
   // Hareketi azalt açıksa animasyon süresi 0 (WCAG 2.3.3).
   const reduceMotion = useRef(false);
@@ -78,11 +82,31 @@ function SumruMapComponent({
         longitudeDelta: Math.min(MAX_DELTA, Math.max(MIN_DELTA, r.longitudeDelta * factor)),
       });
     };
+    const applyTarget = (c: MapCoordinate, maxDelta?: number) => {
+      const r = regionRef.current;
+      go({
+        ...r,
+        latitude: c.latitude,
+        longitude: c.longitude,
+        latitudeDelta: maxDelta ? Math.min(r.latitudeDelta, maxDelta) : r.latitudeDelta,
+        longitudeDelta: maxDelta ? Math.min(r.longitudeDelta, maxDelta) : r.longitudeDelta,
+      });
+    };
+    applyPending.current = () => {
+      const p = pendingTarget.current;
+      pendingTarget.current = null;
+      if (p) applyTarget(p.c, p.maxDelta);
+    };
     return {
       zoomIn: () => zoomBy(0.5),
       zoomOut: () => zoomBy(2),
-      animateTo: (c: MapCoordinate) =>
-        go({ ...regionRef.current, latitude: c.latitude, longitude: c.longitude }),
+      animateTo: (c: MapCoordinate, options?: { maxDelta?: number }) => {
+        if (!mapReady.current) {
+          pendingTarget.current = { c, maxDelta: options?.maxDelta };
+          return;
+        }
+        applyTarget(c, options?.maxDelta);
+      },
     };
   }, []);
 
@@ -115,6 +139,7 @@ function SumruMapComponent({
     };
   }, []);
   const handleMapReady = useCallback(() => {
+    mapReady.current = true;
     void mapRef.current
       ?.getMapBoundaries()
       .then(({ northEast, southWest }) => {
@@ -128,7 +153,10 @@ function SumruMapComponent({
           longitudeDelta: lngDelta,
         });
       })
-      .catch(() => {});
+      .catch(() => {})
+      .then(() => {
+        if (mounted.current) applyPending.current();
+      });
   }, [handleRegionChangeComplete]);
 
   const polylineCoordinates = useMemo(

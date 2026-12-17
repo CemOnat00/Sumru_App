@@ -90,6 +90,16 @@ const rowIds = () =>
   screen.getAllByTestId(/^point-row-/).map((n) => n.props.testID.replace('point-row-', ''));
 
 describe('PointsScreen', () => {
+  it('fixture modunda "Örnek veri" şeridi görünür; canlıda yok', async () => {
+    process.env.EXPO_PUBLIC_DATA_SOURCE = 'fixture';
+    const { unmount } = await renderScreen();
+    expect(screen.getByTestId('sample-data-notice')).toBeTruthy();
+    await unmount();
+    process.env.EXPO_PUBLIC_DATA_SOURCE = 'live';
+    await renderScreen();
+    expect(screen.queryByTestId('sample-data-notice')).toBeNull();
+  });
+
   it('başlık başlık rolünde, kampüsün tamamını (CAMPUS_BBOX) kapsayan kutuyla sorgulanır', async () => {
     fetchPoints.mockResolvedValue([NEAR]);
     await renderScreen();

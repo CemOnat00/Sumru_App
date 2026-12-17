@@ -4,13 +4,8 @@ import { isUuid } from '@/points/validate';
 
 // Node modülleri tip bildirimi olmadan (yeni bağımlılık eklenmez); jest cwd'si mobile/.
 const fs = jest.requireActual<{ readFileSync: (p: string, enc: string) => string }>('fs');
-
-const prev = process.env.EXPO_PUBLIC_DATA_SOURCE;
 beforeEach(() => {
   process.env.EXPO_PUBLIC_DATA_SOURCE = 'fixture';
-});
-afterEach(() => {
-  process.env.EXPO_PUBLIC_DATA_SOURCE = prev;
 });
 
 function insidePolygon(lng: number, lat: number, ring: number[][]) {

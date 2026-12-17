@@ -79,6 +79,7 @@ function PointActions({ point }: { point: PointDetailRow }) {
   return (
     <View style={styles.actions} testID="point-actions">
       <ScrollView
+        testID="point-actions-scroll"
         style={{ maxHeight: height * ACTIONS_MAX_HEIGHT_RATIO }}
         contentContainerStyle={styles.actionsContent}
       >
