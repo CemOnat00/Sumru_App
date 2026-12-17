@@ -208,13 +208,13 @@ describe('harita düğmeleri', () => {
           jest.advanceTimersByTime(ANNOUNCE_DELAY_MS);
         });
         expect(locationAnnounces(announce)).toHaveLength(1);
-        expect(noticeBorder()).toBeUndefined();
+        expect(noticeBorder()).toBe(2);
         scrollTo().mockClear();
 
         await fireEvent.press(button(tr.map.controls.locate));
 
         expect(scrollTo()).toHaveBeenCalledWith({ y: 0, animated: true });
-        expect(noticeBorder()).toBe(2);
+        expect(noticeBorder()).toBe(4);
         await act(async () => {
           jest.advanceTimersByTime(ANNOUNCE_DELAY_MS);
         });
@@ -222,7 +222,7 @@ describe('harita düğmeleri', () => {
         await act(async () => {
           jest.advanceTimersByTime(2000);
         });
-        expect(noticeBorder()).toBeUndefined();
+        expect(noticeBorder()).toBe(2);
       } finally {
         jest.useRealTimers();
         jest.restoreAllMocks();

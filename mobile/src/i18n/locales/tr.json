@@ -10,10 +10,14 @@
     "attribution": "© OpenStreetMap katkıcıları",
     "noKey": "Harita sağlayıcı anahtarı tanımlı değil; harita altlığı görünmeyebilir.",
     "location": {
-      "denied": "Konum izni yok. Haritayı yine kullanabilirsiniz; konum için Ayarlar'dan izin verin.",
+      "denied": "Konum izni kapalı. Harita çalışır ama konumunuz gösterilmez.",
       "servicesDisabled": "Konum servisi kapalı. Açmak için cihaz ayarlarına gidin.",
       "error": "Konumunuz şu an alınamadı. Birazdan uygulamayı yeniden açmayı deneyin.",
-      "pending": "Konum izni bekleniyor."
+      "pending": "Konum izni bekleniyor.",
+      "openSettings": "Ayarları aç",
+      "openSettingsHint": "Konum izni vermek için cihaz uygulama ayarlarını açar",
+      "grantPermission": "Konum iznini ver",
+      "grantPermissionHint": "Konum izni açıklama ekranını açar"
     },
     "controls": {
       "zoomIn": "Yakınlaştır",
@@ -187,12 +191,27 @@
       "unknown": "İşlem tamamlanamadı. Lütfen tekrar deneyin."
     }
   },
+  "location": {
+    "prePrompt": {
+      "title": "Konumunuzu kullanalım mı?",
+      "purpose": "Haritada nerede olduğunuzu göstermek ve rotayı bulunduğunuz yerden başlatmak için.",
+      "privacy": "Konumunuz yalnızca uygulama açıkken kullanılır ve cihazınızdan ayrılmaz.",
+      "fallback": "İzin vermezseniz harita yine çalışır; başlangıcı listeden seçersiniz.",
+      "grant": "Konum iznini ver",
+      "grantHint": "Sistem konum izni penceresini açar",
+      "notNow": "Şimdi değil",
+      "notNowHint": "Konum izni vermeden haritaya geçer"
+    }
+  },
+  "permissions": {
+    "locationWhenInUse": "Sumru, bulunduğunuz yeri haritada göstermek için uygulama açıkken konumunuza erişir. Konumunuz cihazdan ayrılmaz ve arka planda kullanılmaz."
+  },
   "common": {
-    "loading": "Yükleniyor",
     "back": "Geri",
     "backHint": "Önceki ekrana döner",
     "close": "Kapat",
     "closeHint": "Ekranı kapatır",
+    "loading": "Yükleniyor",
     "status": {
       "warning": "Uyarı:",
       "error": "Hata:",

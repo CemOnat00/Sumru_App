@@ -21,11 +21,14 @@ import { FormButton } from '@/components/FormButton';
 import { MapControls, SumruMap, type MapRegion, type SumruMapHandle } from '@/components/map';
 import { SampleDataNotice } from '@/components/SampleDataNotice';
 import { StateMessage } from '@/components/StateMessage';
+import { StatusBanner, type StatusBannerVariant } from '@/components/StatusBanner';
 import { FOCUS_MAX_DELTA } from '@/config/campus';
 import { DEFAULT_REGION } from '@/config/default-region';
+import { hasSeenLocationPrompt } from '@/location/prompt-storage';
 import {
-  locationMessageKey,
+  openAppSettings,
   useForegroundLocationStatus,
+  type LocationStatus,
 } from '@/location/useForegroundLocationStatus';
 import { parseFocusParams } from '@/navigation/focus-params';
 import { useGuardedPush } from '@/navigation/useGuardedPush';
@@ -33,7 +36,7 @@ import { errorMessageKey } from '@/points/errors';
 import { usePointsInBbox } from '@/points/hooks';
 import { toMapMarkers } from '@/points/to-map-markers';
 import { useProfile } from '@/profile/ProfileProvider';
-import { colors, space, stroke } from '@/theme/tokens';
+import { colors, space } from '@/theme/tokens';
 
 const OVERLAY_MAX_HEIGHT_RATIO = 0.4;
 // Büyük yazıda (fontScale > 1,5) üst alan 0,6'ya kadar büyür; harita yine görünür kalır.
@@ -74,6 +77,21 @@ function HomeContent() {
   const locationStatus = useForegroundLocationStatus();
   const push = useGuardedPush();
   const { user, isLoading: authLoading } = useAuth();
+
+  // İzin hiç sorulmadıysa ve F3 ön ekranı henüz gösterilmediyse sistem penceresinden önce F3 açılır.
+  const prePromptTriggered = useRef(false);
+  useEffect(() => {
+    if (locationStatus !== 'undetermined' || prePromptTriggered.current) return;
+    let active = true;
+    void hasSeenLocationPrompt().then((seen) => {
+      if (!active || seen || prePromptTriggered.current) return;
+      prePromptTriggered.current = true;
+      push('/location-permission');
+    });
+    return () => {
+      active = false;
+    };
+  }, [locationStatus, push]);
 
   // Haritanın son görünen bölgesi; değişince (debounce ile) nokta sorgusu yenilenir.
   const [region, setRegion] = useState<MapRegion>(DEFAULT_REGION);
@@ -142,6 +160,40 @@ function HomeContent() {
         : null);
   const message = messageKey ? t(messageKey) : null;
   const scrollRef = useRef<ScrollViewInstance>(null);
+
+  const handleOpenSettings = useCallback(() => {
+    void openAppSettings();
+  }, []);
+  const handleOpenLocationPrePrompt = useCallback(() => {
+    push('/location-permission');
+  }, [push]);
+
+  const bannerAction = useMemo(() => {
+    if (locationStatus === 'denied' || locationStatus === 'servicesDisabled') {
+      return {
+        label: t('map.location.openSettings'),
+        hint: t('map.location.openSettingsHint'),
+        onPress: handleOpenSettings,
+        testID: 'location-open-settings',
+      };
+    }
+    if (locationStatus === 'undetermined') {
+      return {
+        label: t('map.location.grantPermission'),
+        hint: t('map.location.grantPermissionHint'),
+        onPress: handleOpenLocationPrePrompt,
+        testID: 'location-grant-permission',
+      };
+    }
+    return null;
+  }, [handleOpenLocationPrePrompt, handleOpenSettings, locationStatus, t]);
+
+  const bannerVariant: StatusBannerVariant =
+    locationStatus === 'error' || locateFailed
+      ? 'error'
+      : locationStatus === 'pending'
+        ? 'info'
+        : 'warning';
 
   // Üst kartların kapladığı yükseklik kadar harita dolgusu: Google'ın konum düğmesi durum
   // çubuğunun ve kartların altına, görünür ve erişilebilir alana iner.
@@ -245,16 +297,17 @@ function HomeContent() {
           {/* Android'de canlı bölge kapsayıcısı hep bağlı kalır (mesaj yokken yüksekliği 0). */}
           <View accessibilityLiveRegion={Platform.OS === 'android' ? 'polite' : undefined}>
             {message ? (
-              <View
+              <StatusBanner
                 key={noticeTick}
-                style={[styles.card, highlight ? styles.cardHighlight : null]}
-                accessible
+                variant={bannerVariant}
+                message={message}
+                actionLabel={bannerAction?.label}
+                actionHint={bannerAction?.hint}
+                onAction={bannerAction?.onPress}
+                actionTestID={bannerAction?.testID}
+                highlight={highlight}
                 testID="location-notice"
-              >
-                <Text maxFontSizeMultiplier={BODY_MAX_FONT_SCALE} style={styles.info}>
-                  {message}
-                </Text>
-              </View>
+              />
             ) : null}
           </View>
           {points.isPending ? (
@@ -352,7 +405,7 @@ const styles = StyleSheet.create({
   loading: { flex: 1, backgroundColor: colors.bg.surface },
   container: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.bg.surface,
   },
   overlay: {
     position: 'absolute',
@@ -367,7 +420,7 @@ const styles = StyleSheet.create({
     marginTop: 8,
     padding: 12,
     borderRadius: 8,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.bg.surface,
   },
   notice: {
     marginTop: 8,
@@ -378,22 +431,18 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: space[2],
   },
-  cardHighlight: {
-    borderWidth: stroke.strong,
-    borderColor: colors.border.strong,
-  },
   title: {
     fontSize: 24,
     fontWeight: '700',
-    color: '#111111',
+    color: colors.text.primary,
   },
   subtitle: {
     marginTop: 4,
     fontSize: 16,
-    color: '#333333',
+    color: colors.text.secondary,
   },
   info: {
     fontSize: 16,
-    color: '#111111',
+    color: colors.text.primary,
   },
 });

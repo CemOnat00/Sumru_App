@@ -19,6 +19,8 @@ export default function RootLayout() {
           <Stack screenOptions={{ headerShown: false }}>
             {/* İlk açılış sorusu geri hareketiyle kapanmaz; Android geri tuşu "Daha sonra" sayılır. */}
             <Stack.Screen name="onboarding/profile" options={{ gestureEnabled: false }} />
+            {/* Konum izni ön ekranı (F3) geri hareketiyle kapanmaz; Android geri tuşu "Şimdi değil" sayılır. */}
+            <Stack.Screen name="location-permission" options={{ gestureEnabled: false }} />
           </Stack>
         </ProfileProvider>
       </AuthProvider>
