@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, within, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { useEffect as mockUseEffect } from 'react';
-import { BackHandler, Text } from 'react-native';
+import { BackHandler, Dimensions, Text } from 'react-native';
 
 import HomeScreen from '@/app/index';
 import OnboardingProfileScreen from '@/app/onboarding/profile';
@@ -177,5 +177,28 @@ describe('F2 taslak senkronu', () => {
     jest.mocked(AsyncStorage.getItem).mockImplementation(() => new Promise(() => {}));
     await render(<HomeScreen />, { wrapper: createWrapper() });
     expect(screen.getByTestId('app-loading').props.accessibilityLabel).toBe(tr.common.loading);
+  });
+});
+
+describe('F2 büyük yazı', () => {
+  const original = Dimensions.get('window');
+  const setFontScale = (fontScale: number) =>
+    Dimensions.set({ window: { ...original, fontScale }, screen: Dimensions.get('screen') });
+  afterEach(() => setFontScale(original.fontScale));
+
+  it('fontScale 1,5 üstünde düğmeler kaydırılan içeriğin içinde', async () => {
+    setFontScale(2);
+    await renderOnboarding();
+    const scroll = screen.getByTestId('onboarding-scroll');
+    expect(within(scroll).queryByTestId('onboarding-continue')).not.toBeNull();
+    expect(within(scroll).queryByTestId('onboarding-skip')).not.toBeNull();
+  });
+
+  it('fontScale 1 iken düğmeler sabit altta', async () => {
+    setFontScale(1);
+    await renderOnboarding();
+    const scroll = screen.getByTestId('onboarding-scroll');
+    expect(within(scroll).queryByTestId('onboarding-continue')).toBeNull();
+    expect(screen.getByTestId('onboarding-continue')).toBeTruthy();
   });
 });

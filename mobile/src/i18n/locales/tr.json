@@ -199,9 +199,9 @@
     "routeProfile": "Rota profili",
     "radioGroupLabel": "Rota profili seçimi",
     "optionHint": "Rota profili olarak seçer",
-    "soon": "Yakında (Dönem 2)",
-    "soonA11y": "Yakında, Dönem 2",
-    "inactiveNotice": "Bu profil Dönem 2'de gelecek. Şimdilik rotalar hareket kısıtlı profiline göre hesaplanır.",
+    "soon": "Yakında",
+    "soonA11y": "Yakında, henüz kullanılamıyor",
+    "inactiveNotice": "Bu profil henüz kullanılamıyor. Şimdilik rotalar hareket kısıtlı profiline göre hesaplanır.",
     "storedNote": "Seçiminiz bu cihazda saklanır.",
     "options": {
       "hareket_kisitli": {
@@ -224,7 +224,7 @@
     "account": "Hesap",
     "login": "Giriş yap",
     "loginDescription": "Nokta eklemek için gerekir",
-    "loginHint": "Giriş bilgisini gösterir",
+    "loginHint": "Giriş özelliğinin durumunu bildirir",
     "onboarding": {
       "title": "Sumru'ya hoş geldiniz",
       "intro": "Rotaları size göre hazırlayalım. Size en uygun profil hangisi?",

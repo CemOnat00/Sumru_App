@@ -41,21 +41,23 @@ export function ProfileOptionList({ value, onChange }: ProfileOptionListProps) {
     }
   };
 
+  const notice = !isActiveProfile(value) ? t('profile.inactiveNotice') : '';
   return (
-    <View
-      accessibilityRole="radiogroup"
-      accessibilityLabel={t('profile.radioGroupLabel')}
-      testID="profile-radiogroup"
-    >
-      {PROFILE_CODES.map((code) => {
-        const active = isActiveProfile(code);
-        const checked = code === value;
-        const name = t(`profile.options.${code}.name`);
-        const description = active ? t(`profile.options.${code}.description`) : t('profile.soon');
-        const label = active ? `${name}, ${description}` : `${name}, ${t('profile.soonA11y')}`;
-        return (
-          <View key={code}>
+    <View>
+      <View
+        accessibilityRole="radiogroup"
+        accessibilityLabel={t('profile.radioGroupLabel')}
+        testID="profile-radiogroup"
+      >
+        {PROFILE_CODES.map((code) => {
+          const active = isActiveProfile(code);
+          const checked = code === value;
+          const name = t(`profile.options.${code}.name`);
+          const description = active ? t(`profile.options.${code}.description`) : t('profile.soon');
+          const label = active ? `${name}, ${description}` : `${name}, ${t('profile.soonA11y')}`;
+          return (
             <FocusPressable
+              key={code}
               accessibilityRole="radio"
               accessibilityState={{ checked }}
               accessibilityLabel={label}
@@ -77,18 +79,18 @@ export function ProfileOptionList({ value, onChange }: ProfileOptionListProps) {
                 {checked ? <View style={styles.radioDot} /> : null}
               </View>
             </FocusPressable>
-            <View accessibilityLiveRegion={Platform.OS === 'android' ? 'polite' : undefined}>
-              {checked && !active ? (
-                <View accessible style={styles.notice} testID="profile-inactive-notice">
-                  <Text maxFontSizeMultiplier={2} style={styles.noticeText}>
-                    {t('profile.inactiveNotice')}
-                  </Text>
-                </View>
-              ) : null}
-            </View>
-          </View>
-        );
-      })}
+          );
+        })}
+      </View>
+      {/* Canlı bölge: Text hep bağlı, yalnızca içerik değişir; radiogroup dışında. */}
+      <Text
+        accessibilityLiveRegion={Platform.OS === 'android' ? 'polite' : undefined}
+        maxFontSizeMultiplier={2}
+        style={notice ? styles.noticeText : styles.noticeEmpty}
+        testID={notice ? 'profile-inactive-notice' : undefined}
+      >
+        {notice}
+      </Text>
     </View>
   );
 }
@@ -133,13 +135,15 @@ const styles = StyleSheet.create({
     borderRadius: RADIO / 4,
     backgroundColor: colors.border.strong,
   },
-  notice: {
-    marginTop: space[2],
+  noticeText: {
+    ...typography.body,
+    marginTop: space[3],
     padding: space[3],
     borderRadius: radius.md,
     borderWidth: stroke.strong,
     borderColor: colors.border.strong,
     backgroundColor: colors.bg.surface,
+    color: colors.text.primary,
   },
-  noticeText: { ...typography.body, color: colors.text.primary },
+  noticeEmpty: { height: 0 },
 });
