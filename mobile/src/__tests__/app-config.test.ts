@@ -43,7 +43,7 @@ describe('app.config', () => {
     expect(JSON.stringify(config.extra)).not.toContain('test');
   });
 
-  it('anahtarlar react-native-maps eklentisi props\'unda bulunur (pakete gömülür, extra\'da yok)', () => {
+  it("anahtarlar react-native-maps eklentisi props'unda bulunur (pakete gömülür, extra'da yok)", () => {
     const config = loadConfig({
       GOOGLE_MAPS_API_KEY_IOS: 'ios-test',
       GOOGLE_MAPS_API_KEY_ANDROID: 'android-test',
@@ -53,6 +53,11 @@ describe('app.config', () => {
     expect(JSON.stringify(config.plugins)).toContain('android-test');
     expect(JSON.stringify(config.extra)).not.toContain('ios-test');
     expect(JSON.stringify(config.extra)).not.toContain('android-test');
+  });
+
+  it('expo-secure-store eklentisi kayıtlıdır', () => {
+    const config = loadConfig({});
+    expect(config.plugins).toContain('expo-secure-store');
   });
 
   it('konum eklentisinde arka plan ve her zaman izinleri kapalıdır', () => {

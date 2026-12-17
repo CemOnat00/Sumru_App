@@ -23,8 +23,9 @@ Mobil uygulama (Expo/React Native) -> Supabase (Auth, PostgREST/RPC, Storage; Po
 
 ## 4. Klasör yapısı ve katmanlar
 Mevcut düzen (T-22 sonrası, katmanlar gerektikçe eklenir; Cem'in onayı bekleniyor, katmanları şimdi tanımlama seçeneği açık):
-- `src/app/` Expo Router rotaları (`_layout.tsx` QueryClientProvider, `index.tsx` harita, `points.tsx` liste, `point/[id].tsx` nokta detayı)
-- `src/lib/` Supabase istemcisi (`supabase.ts`, yalnızca girişsiz okuma, oturum saklamaz) ve TanStack Query istemcisi
+- `src/app/` Expo Router rotaları (`_layout.tsx` QueryClientProvider + AuthProvider, `index.tsx` harita, `points.tsx` liste, `point/[id].tsx` nokta detayı, `auth/sign-in.tsx`, `auth/sign-up.tsx`, `auth/forgot-password.tsx` D1–D4 hesap ekranları)
+- `src/lib/` Supabase istemcisi (`supabase.ts`, `expo-secure-store` parçalı depolama bağdaştırıcısı `secure-storage.ts` ile kalıcı oturum) ve TanStack Query istemcisi
+- `src/auth/` oturum sağlayıcısı (`AuthContext.tsx`), istemci doğrulama (`validation.ts`) ve Supabase Auth hata eşlemesi (`errors.ts`)
 - `src/components/map/` tek harita sarmalayıcı (`SumruMap`, kendi tipleri); `react-native-maps`'e yalnızca burası dokunur (ESLint `no-restricted-imports`)
 - `src/config/` ayar dosyaları (`default-region.ts` KTÜ başlangıç bölgesi, ileride bölge verisinden; `campus.ts` kampüs sınır kutusu `CAMPUS_BBOX`, kaynağı seed/geojson poligonu + pay, liste ekranı sorgusu; `maps.ts`)
 - `src/a11y/` ekran okuyucu yardımcıları (`focus.ts` odak verme, `announce.ts` gecikmeli iOS duyurusu); `src/navigation/useGuardedPush.ts` çift basma kilidi; `src/components/FocusPressable.tsx` basılı/odaklı stil
@@ -43,7 +44,7 @@ Ali'nin ER diyagramı ve Supabase şeması (T-49) esastır; mobil taraf yalnızc
 Kaynak: `supabase/docs/api_contract.md` (Ali). Mobilde kullanılanlar: `points_in_bbox` (§1), `get_point_detail` (§2); hata kodu eşlemesi §5 (`src/points/errors.ts`). Burak'ın rota API ve adım metinleri sözleşmesi: KARAR BEKLİYOR. Sözleşmede olmayan uç nokta kullanılmaz.
 
 ## 7. Kimlik doğrulama ve yetkilendirme
-E-posta + şifre (Supabase Auth); harita girişsiz açılır. Oturum belirteci expo-secure-store'da. KARAR BEKLİYOR: supabase-js için depolama bağdaştırıcısı ayrıntısı (SecureStore boyut sınırı) T-22'de netleşecek.
+E-posta + şifre (Supabase Auth); harita ve nokta okuma girişsiz açılır. Oturum belirteci `expo-secure-store` üzerinde parçalı bağdaştırıcı (`src/lib/secure-storage.ts`, parça sınırı 1800 UTF-8 bayt) ile saklanır; `persistSession: true`, `autoRefreshToken: true`, `detectSessionInUrl: false` (T-54, TD-13 kapandı). Yeni kullanıcı kaydında `profiles` kaydı veritabanı tetikleyicisi (`on_auth_user_created`) ile otomatik açılır. Belirteç, şifre ve e-posta asla loglanmaz.
 
 ## 8. Güvenlik ilkeleri
 - Girdi doğrulama sunucuda (RLS/DB) yapılır; istemci doğrulaması yalnızca kullanım kolaylığıdır.
@@ -74,6 +75,7 @@ E-posta + şifre (Supabase Auth); harita girişsiz açılır. Oturum belirteci e
 | 2026-12-09 | T-57: `@supabase/supabase-js` eklendi; istemci yalnızca girişsiz okuma için, `persistSession/autoRefreshToken/detectSessionInUrl: false`; secure-store bağdaştırıcısı giriş kartında (TD-13) | api_contract.md RPC'leri supabase-js ile çağrılır; oturum saklama gerekmeyen okumada belirteç yok | Ham `fetch` ile PostgREST | Cem |
 | 2026-12-09 | T-57: `react-native-url-polyfill` eklendi (istemci dosyasında `import 'react-native-url-polyfill/auto'`) | supabase-js, RN'de eksik `URL` API'sini ister (Supabase RN belgesi) | Elle polyfill | Cem |
 | 2026-12-09 | T-57: `@tanstack/react-query` eklendi | Bölgeye göre nokta sorgusu: önbellek, `keepPreviousData` ile bölge değişirken önceki noktalar kalır, yükleniyor/hata durumları, yeniden deneme | `useEffect` + elle durum | Cem |
+| 2026-12-17 | T-54: `expo-secure-store` eklendi ve 1800 bayt UTF-8 parçalı depolama bağdaştırıcısı (`src/lib/secure-storage.ts`) ile `supabase-js` kalıcı oturumu açıldı | SecureStore 2048 bayt sınırını aşan JWT oturum JSON'unu güvenli saklamak ve TD-13'ü kapatmak | AsyncStorage (şifresiz); tek anahtar SecureStore (2048B taşma riski) | Ali (Cem PR onayı bekler) |
 
 ## 11. Açık sorular
 Kapandı (2026-11-04, Cem): test çatısı jest-expo + @testing-library/react-native; paket yöneticisi npm; GitHub'a kod, mobile/, .github/ ve CLAUDE.md girer, Dokumanlar/ ve PO not defteri girmez; T-20 ve T-22 henüz yapılmadı.

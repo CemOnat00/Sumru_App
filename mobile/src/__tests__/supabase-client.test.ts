@@ -36,7 +36,7 @@ describe('getSupabase', () => {
     expect(load().getSupabase()).toBeNull();
   });
 
-  it('oturum saklamadan istemci kurar ve aynı örneği döndürür', () => {
+  it('expo-secure-store bağdaştırıcısıyla oturumlu istemci kurar ve aynı örneği döndürür', () => {
     process.env.EXPO_PUBLIC_SUPABASE_URL = 'https://example.test';
     process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY = 'anon-test-key';
     const { getSupabase } = load();
@@ -46,7 +46,16 @@ describe('getSupabase', () => {
     expect(getSupabase()).toBe(first);
     expect(mockCreateClient).toHaveBeenCalledTimes(1);
     expect(mockCreateClient).toHaveBeenCalledWith('https://example.test', 'anon-test-key', {
-      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+      auth: {
+        storage: expect.objectContaining({
+          getItem: expect.any(Function),
+          setItem: expect.any(Function),
+          removeItem: expect.any(Function),
+        }),
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: false,
+      },
     });
   });
 });
