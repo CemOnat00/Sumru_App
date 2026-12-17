@@ -1,119 +1,121 @@
 {
   "campus_slug": "ktu-kanuni",
-  "description": "T-68 Rota Test Senaryoları — KTÜ Kanuni Kampüsü 14 başlangıç-hedef çifti (merdivenli kısa yol vs erişilebilir rota kıyaslaması ve hesaplama süresi ölçümü).",
+  "focus_building_code": "KTU-EEMBM",
+  "focus_building_name": "Elektrik-Elektronik ve Bilgisayar Mühendisliği",
+  "description": "T-68 Rota Test Senaryoları — 1. Dönem tek odak bina (Bilgisayar Mühendisliği / KTU-EEMBM) hedefine kampüsün 14 farklı noktasından erişilebilir vs standart rota kıyaslaması ve performans ölçümü.",
   "benchmark_repeats": 3,
   "scenarios": [
     {
       "id": "S01",
-      "name": "Rektörlük → EEM/BM (Ana H1 Ölçütü)",
+      "name": "Rektörlük → Bilgisayar Mühendisliği (Ana H1 Ölçütü)",
       "mode": "building_pair",
       "start_code": "KTU-REK",
       "end_code": "KTU-EEMBM",
-      "notes": "Merdivenli kısa yaya yolu ile Milli Egemenlik Caddesi erişilebilir aksı arasındaki ana kıyaslama rotası."
+      "notes": "Merdivenli kısa yaya yolu ile Milli Egemenlik Caddesi erişilebilir aksı arasındaki ana H1 kıyaslama rotası."
     },
     {
       "id": "S02",
-      "name": "EEM/BM → Rektörlük (Ters Yön)",
+      "name": "Bilgisayar Mühendisliği → Rektörlük (Ters Yön)",
       "mode": "building_pair",
       "start_code": "KTU-EEMBM",
       "end_code": "KTU-REK",
-      "notes": "S01'in ters yönü; yönlü eğim ve giriş seçimi tutarlılığı kontrolü."
+      "notes": "S01'in ters yönü; yönlü eğim ve bina giriş seçimi tutarlılığı kontrolü."
     },
     {
       "id": "S03",
-      "name": "Öğrenci İşleri → Merkez Kütüphane",
-      "mode": "building_pair",
-      "start_code": "KTU-OGR",
-      "end_code": "KTU-KUT",
-      "notes": "Meydan aksındaki merdivenli kestirme ile erişilebilir yan giriş rotası kıyaslaması."
-    },
-    {
-      "id": "S04",
-      "name": "Merkez Kütüphane → Farabi Hastanesi",
-      "mode": "building_pair",
-      "start_code": "KTU-KUT",
-      "end_code": "KTU-FRB",
-      "notes": "Kuzey kampüsten sağlık kampüsüne merdivensiz erişim senaryosu."
-    },
-    {
-      "id": "S05",
-      "name": "Öğrenci İşleri → EEM/BM",
+      "name": "Öğrenci İşleri → Bilgisayar Mühendisliği",
       "mode": "building_pair",
       "start_code": "KTU-OGR",
       "end_code": "KTU-EEMBM",
       "notes": "Kampüs içi çok merdivenli kısa koridora karşı engelsiz uzun rota ölçümü."
     },
     {
-      "id": "S06",
-      "name": "Rektörlük → Merkez Kütüphane",
+      "id": "S04",
+      "name": "Merkez Kütüphane → Bilgisayar Mühendisliği",
       "mode": "building_pair",
-      "start_code": "KTU-REK",
-      "end_code": "KTU-KUT",
-      "notes": "Kısa mesafede ön merdiven yerine erişilebilir giriş yönlendirmesi."
+      "start_code": "KTU-KUT",
+      "end_code": "KTU-EEMBM",
+      "notes": "Kütüphane aksından Bilgisayar Mühendisliği binasına merdivensiz erişim."
+    },
+    {
+      "id": "S05",
+      "name": "Farabi Hastanesi → Bilgisayar Mühendisliği",
+      "mode": "building_pair",
+      "start_code": "KTU-FRB",
+      "end_code": "KTU-EEMBM",
+      "notes": "Hastane bölgesinden doğu kampüsteki Bilgisayar Mühendisliği binasına erişim."
+    },
+    {
+      "id": "S06",
+      "name": "Fen Fakültesi → Bilgisayar Mühendisliği (Erişilebilir Giriş)",
+      "mode": "coordinate_pair",
+      "start": { "name": "Fen Fakültesi", "latitude": 40.996528, "longitude": 39.772249 },
+      "end": { "name": "Bilgisayar Mühendisliği Erişilebilir Giriş", "latitude": 40.993042, "longitude": 39.775542 },
+      "notes": "Fen Fakültesi'nden aynı hedef girişe merdivenli kısa yol vs erişilebilir rota."
     },
     {
       "id": "S07",
-      "name": "Rektörlük → Farabi Hastanesi",
-      "mode": "building_pair",
-      "start_code": "KTU-REK",
-      "end_code": "KTU-FRB",
-      "notes": "İdari merkezden hastaneye kampüs çapında erişilebilir rota."
+      "name": "Mimarlık Fakültesi → Bilgisayar Mühendisliği (Erişilebilir Giriş)",
+      "mode": "coordinate_pair",
+      "start": { "name": "Mimarlık Fakültesi", "latitude": 40.994876, "longitude": 39.774017 },
+      "end": { "name": "Bilgisayar Mühendisliği Erişilebilir Giriş", "latitude": 40.993042, "longitude": 39.775542 },
+      "notes": "Mimarlık koridorundan Bilgisayar Mühendisliği zemin kat girişine kısa mesafe merdiven baypası."
     },
     {
       "id": "S08",
-      "name": "EEM/BM → Merkez Kütüphane",
-      "mode": "building_pair",
-      "start_code": "KTU-EEMBM",
-      "end_code": "KTU-KUT",
-      "notes": "Mühendislik bölgesinden kütüphaneye merdivensiz erişim."
+      "name": "Makina Fakültesi → Bilgisayar Mühendisliği (Erişilebilir Giriş)",
+      "mode": "coordinate_pair",
+      "start": { "name": "Makina Fakültesi", "latitude": 40.993755, "longitude": 39.774362 },
+      "end": { "name": "Bilgisayar Mühendisliği Erişilebilir Giriş", "latitude": 40.993042, "longitude": 39.775542 },
+      "notes": "Komşu mühendislik bloğundan kısa mesafe erişilebilir geçiş kontrolü."
     },
     {
       "id": "S09",
-      "name": "EEM/BM → Farabi Hastanesi",
-      "mode": "building_pair",
-      "start_code": "KTU-EEMBM",
-      "end_code": "KTU-FRB",
-      "notes": "Doğu-batı kampüs koridorunda hastane erişimi."
+      "name": "İnşaat Mühendisliği → Bilgisayar Mühendisliği (Erişilebilir Giriş)",
+      "mode": "coordinate_pair",
+      "start": { "name": "İnşaat Mühendisliği", "latitude": 40.995283, "longitude": 39.772795 },
+      "end": { "name": "Bilgisayar Mühendisliği Erişilebilir Giriş", "latitude": 40.993042, "longitude": 39.775542 },
+      "notes": "İnşaat-Mimarlık aksından Bilgisayar Mühendisliği'ne merdivensiz rota."
     },
     {
       "id": "S10",
-      "name": "Öğrenci İşleri → Farabi Hastanesi",
-      "mode": "building_pair",
-      "start_code": "KTU-OGR",
-      "end_code": "KTU-FRB",
-      "notes": "Kampüs batı-güney uzun mesafe erişilebilirlik senaryosu."
+      "name": "İktisadi ve İdari Bilimler Fakültesi → Bilgisayar Mühendisliği (Erişilebilir Giriş)",
+      "mode": "coordinate_pair",
+      "start": { "name": "İİBF", "latitude": 40.991763, "longitude": 39.774470 },
+      "end": { "name": "Bilgisayar Mühendisliği Erişilebilir Giriş", "latitude": 40.993042, "longitude": 39.775542 },
+      "notes": "Güney yamaçtaki İİBF'den Bilgisayar Mühendisliği zemin kat girişine erişim."
     },
     {
       "id": "S11",
-      "name": "Öğrenci İşleri → Rektörlük",
-      "mode": "building_pair",
-      "start_code": "KTU-OGR",
-      "end_code": "KTU-REK",
-      "notes": "Kuzey idari eksende kısa mesafe merdivensiz rota."
+      "name": "Orman Fakültesi → Bilgisayar Mühendisliği (Erişilebilir Giriş)",
+      "mode": "coordinate_pair",
+      "start": { "name": "Orman Fakültesi", "latitude": 40.992948, "longitude": 39.776877 },
+      "end": { "name": "Bilgisayar Mühendisliği Erişilebilir Giriş", "latitude": 40.993042, "longitude": 39.775542 },
+      "notes": "Doğu aksından (Orman Fakültesi) kısa mesafe erişim testi."
     },
     {
       "id": "S12",
-      "name": "Fen Fakültesi → Mimarlık (Koordinat RPC)",
+      "name": "KTÜ Camii → Bilgisayar Mühendisliği (Erişilebilir Giriş)",
       "mode": "coordinate_pair",
-      "start": { "name": "Fen Fakültesi", "latitude": 40.996528, "longitude": 39.772249 },
-      "end": { "name": "Mimarlık", "latitude": 40.994876, "longitude": 39.774017 },
-      "notes": "Merdivenli akademik koridorda doğrudan koordinat bazlı calculate_route testi."
+      "start": { "name": "KTÜ Camii", "latitude": 40.995209, "longitude": 39.770299 },
+      "end": { "name": "Bilgisayar Mühendisliği Erişilebilir Giriş", "latitude": 40.993042, "longitude": 39.775542 },
+      "notes": "Merkez kampüsten Bilgisayar Mühendisliği'ne orta mesafe rota."
     },
     {
       "id": "S13",
-      "name": "KTÜ Camii → Makina Fakültesi (Koordinat RPC)",
+      "name": "Atatürk Kültür Merkezi → Bilgisayar Mühendisliği (Erişilebilir Giriş)",
       "mode": "coordinate_pair",
-      "start": { "name": "KTÜ Camii", "latitude": 40.995209, "longitude": 39.770299 },
-      "end": { "name": "Makina Fakültesi", "latitude": 40.993755, "longitude": 39.774362 },
-      "notes": "Merkez kampüsten mühendislik yamacına koordinat bazlı rota testi."
+      "start": { "name": "Atatürk Kültür Merkezi", "latitude": 40.998352, "longitude": 39.771080 },
+      "end": { "name": "Bilgisayar Mühendisliği Erişilebilir Giriş", "latitude": 40.993042, "longitude": 39.775542 },
+      "notes": "Kuzey kampüs giriş aksından Bilgisayar Mühendisliği'ne uzun erişilebilir rota."
     },
     {
       "id": "S14",
-      "name": "Atatürk Kültür Merkezi → İİBF (Koordinat RPC)",
+      "name": "Tıp Fakültesi Dekanlığı → Bilgisayar Mühendisliği (Erişilebilir Giriş)",
       "mode": "coordinate_pair",
-      "start": { "name": "Atatürk Kültür Merkezi", "latitude": 40.998352, "longitude": 39.771080 },
-      "end": { "name": "İktisadi ve İdari Bilimler Fakültesi", "latitude": 40.991763, "longitude": 39.774470 },
-      "notes": "Kuzey-güney uçtan uca en uzun akademik koridor koordinat testi."
+      "start": { "name": "Tıp Fakültesi Dekanlığı", "latitude": 40.993151, "longitude": 39.770274 },
+      "end": { "name": "Bilgisayar Mühendisliği Erişilebilir Giriş", "latitude": 40.993042, "longitude": 39.775542 },
+      "notes": "Batı sağlık aksından doğu mühendislik aksına yatay kampüs geçişi."
     }
   ],
   "edge_case_checks": [
@@ -133,10 +135,10 @@
     },
     {
       "id": "E03",
-      "name": "Aynı başlangıç ve hedef (0 m varış)",
+      "name": "Aynı başlangıç ve hedef (0 m varış — KTU-EEMBM)",
       "kind": "same_location",
-      "start_code": "KTU-REK",
-      "end_code": "KTU-REK"
+      "start_code": "KTU-EEMBM",
+      "end_code": "KTU-EEMBM"
     }
   ]
 }

@@ -124,6 +124,7 @@ class RoutingConfigAndClassificationTests(unittest.TestCase):
         ring, _ = imp.load_polygon_geojson(ROUTING_ROOT / "config" / "ktu_kanuni_polygon.geojson")
 
         valid_codes = {b["code"] for b in bldg_cfg["focus_buildings"]}
+        focus_code = sc_cfg.get("focus_building_code", "KTU-EEMBM")
         scenarios = sc_cfg["scenarios"]
         self.assertGreaterEqual(len(scenarios), 10, "T-68 requires at least 10 routing scenarios")
 
@@ -140,11 +141,13 @@ class RoutingConfigAndClassificationTests(unittest.TestCase):
                 self.assertIn(sc["start_code"], valid_codes)
                 self.assertIn(sc["end_code"], valid_codes)
                 self.assertNotEqual(sc["start_code"], sc["end_code"])
+                self.assertIn(focus_code, (sc["start_code"], sc["end_code"]))
             elif sc["mode"] == "coordinate_pair":
                 for end_key in ("start", "end"):
                     pt = sc[end_key]
                     self.assertTrue(min_lat <= pt["latitude"] <= max_lat)
                     self.assertTrue(min_lon <= pt["longitude"] <= max_lon)
+                self.assertIn("Bilgisayar Mühendisliği", sc["end"]["name"])
             else:
                 self.fail(f"Unknown scenario mode: {sc['mode']}")
 

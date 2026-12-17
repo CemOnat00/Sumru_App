@@ -465,13 +465,15 @@ BEGIN
   v_same_coord := public.calculate_route('test-routing-fixture', 40.9055, 39.7015, 40.9055, 39.7015, 'hareket_kisitli');
   IF (v_same_coord->>'already_at_destination')::boolean IS DISTINCT FROM TRUE
      OR (v_same_coord->'summary'->>'total_distance_m')::numeric <> 0
-     OR (v_same_coord->'written_steps'->0->>'instruction_key') <> 'route.step.already_at_destination' THEN
+     OR (v_same_coord->'written_steps'->0->>'instruction_key') <> 'route.step.already_at_destination'
+     OR (v_same_coord->'written_steps'->0->'instruction_params'->>'destination') IS NOT NULL THEN
     RAISE EXCEPTION 'FAIL [6a]: same coord arrival response mismatch: %', v_same_coord;
   END IF;
 
   v_same_bldg := public.calculate_route_between_buildings('test-routing-fixture', 'TST-A', 'TST-A', 'hareket_kisitli');
   IF (v_same_bldg->>'already_at_destination')::boolean IS DISTINCT FROM TRUE
-     OR (v_same_bldg->'summary'->>'total_distance_m')::numeric <> 0 THEN
+     OR (v_same_bldg->'summary'->>'total_distance_m')::numeric <> 0
+     OR (v_same_bldg->'written_steps'->0->'instruction_params'->>'destination') <> 'Test Bina A' THEN
     RAISE EXCEPTION 'FAIL [6b]: same building arrival response mismatch: %', v_same_bldg;
   END IF;
 END $$;

@@ -262,9 +262,10 @@ def run_benchmark(conn, cfg: dict, thresholds_cfg: dict, repeats: int) -> dict:
 def render_markdown_report(report: dict) -> str:
     sm = report["summary"]
     lines = [
-        "# Sumru Rota Test Raporu (`T-68` — 14 Senaryo Kıyaslama ve Performans Ölçümü)",
+        "# Sumru Rota Test Raporu (`T-68` — Bilgisayar Mühendisliği Odaklı 14 Senaryo Kıyaslaması)",
         "",
-        f"- **Kampüs:** `{report['campus_slug']}` (KTÜ Kanuni Kampüsü, 13 noktalı poligon + 5 odak bina + OSM yaya ağı)",
+        f"- **Kampüs:** `{report['campus_slug']}` (KTÜ Kanuni Kampüsü, 13 noktalı poligon + OSM yaya ağı)",
+        "- **1. Dönem Odak Binası:** Elektrik-Elektronik ve Bilgisayar Mühendisliği (`KTU-EEMBM`) — tüm senaryolar bu binaya giden (veya ters yönünü doğrulayan) rotalardan oluşur",
         f"- **Test rolü:** `anon` (`SECURITY DEFINER` RPC — mobil istemcinin gerçek çağrı yolu)",
         f"- **Ölçüm tekrarı:** Her senaryo ve profil için `{report['repeats_per_scenario']}` çalıştırmanın ortanca (median) süresi",
         f"- **TS 9111 eğim üst sınırı:** `>= %{report['max_incline_impassable_pct']}` geçilemez, merdivenler tamamen kapalı",

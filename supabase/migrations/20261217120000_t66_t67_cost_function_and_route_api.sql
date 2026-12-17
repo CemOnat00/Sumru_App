@@ -766,7 +766,7 @@ BEGIN
       'turn', 'arrive',
       'instruction_key', 'route.step.already_at_destination',
       'instruction_params', jsonb_build_object(
-        'destination', v_end_label,
+        'destination', p_end_meta->>'name',
         'entrance_label', v_end_entrance_label,
         'entrance_is_accessible', v_end_entrance_acc
       ),
@@ -1188,7 +1188,7 @@ BEGIN
         'turn', 'arrive',
         'instruction_key', 'route.step.already_at_destination',
         'instruction_params', jsonb_build_object(
-          'destination', v_end_label,
+          'destination', p_end_meta->>'name',
           'entrance_label', v_end_entrance_label,
           'entrance_is_accessible', v_end_entrance_acc
         ),
