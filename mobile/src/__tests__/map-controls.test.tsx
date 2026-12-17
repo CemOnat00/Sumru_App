@@ -12,7 +12,10 @@ import { mapMock } from '@/test/map-mock';
 // Not: harita ve expo-location taklittir; düğmelerin cihazda konumu ve ekran okuyucu
 // davranışı doğrulanmadı.
 
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
+jest.mock('expo-router', () => ({
+  useRouter: () => ({ push: jest.fn() }),
+  useLocalSearchParams: () => ({}),
+}));
 jest.mock('@/points/api', () => ({ fetchPointsInBbox: jest.fn(async () => []) }));
 
 const getPermission = jest.mocked(Location.getForegroundPermissionsAsync);

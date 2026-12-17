@@ -20,6 +20,7 @@ jest.mock('expo-router', () => {
   const { createElement } = jest.requireActual<typeof import('react')>('react');
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
+    useLocalSearchParams: () => ({}),
     useRouter: () => ({
       push: mockPush,
       replace: mockReplace,

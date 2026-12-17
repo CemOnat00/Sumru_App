@@ -9,7 +9,11 @@ import { SAMPLE_POINT_ROWS } from '@/points/sample-points';
 import { createWrapper } from '@/test/query-wrapper';
 
 const mockPush = jest.fn();
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
+let mockSearchParams: Record<string, string> = {};
+jest.mock('expo-router', () => ({
+  useRouter: () => ({ push: mockPush }),
+  useLocalSearchParams: () => mockSearchParams,
+}));
 jest.mock('@/points/api', () => ({ fetchPointsInBbox: jest.fn() }));
 const fetchPoints = jest.mocked(fetchPointsInBbox);
 
@@ -46,6 +50,7 @@ function findNode(root: unknown, pred: (n: Json) => boolean): Json | null {
 }
 
 beforeEach(() => {
+  mockSearchParams = {};
   getPermission.mockReset();
   requestPermission.mockReset();
   servicesEnabled.mockReset();

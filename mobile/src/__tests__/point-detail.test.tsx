@@ -1,6 +1,6 @@
 import { useEffect as mockUseEffect } from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { AccessibilityInfo, Platform } from 'react-native';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { AccessibilityInfo, Alert, Platform } from 'react-native';
 
 import PointDetailScreen from '@/app/point/[id]';
 import tr from '@/i18n/locales/tr.json';
@@ -12,10 +12,12 @@ import { createWrapper } from '@/test/query-wrapper';
 // Not: router ve veri katmanı taklittir; ekran okuyucu davranışı cihazda doğrulanmadı.
 
 const ID = '3f2b8c1e-5a4d-4e7b-9c10-2d6f8a9b0c11';
+const mockNavigate = jest.fn();
 let mockParams: { id?: string | string[] } = { id: ID };
 jest.mock('expo-router', () => ({
   useRouter: () => ({
     push: jest.fn(),
+    navigate: mockNavigate,
     back: jest.fn(),
     canGoBack: () => true,
     replace: jest.fn(),
@@ -26,20 +28,21 @@ jest.mock('expo-router', () => ({
 jest.mock('@/points/api', () => ({ fetchPointDetail: jest.fn() }));
 
 const fetchDetail = jest.mocked(fetchPointDetail);
+const FIXED_DATE = '2026-11-12T12:00:00Z';
 
 const DETAIL: PointDetailRow = {
   id: ID,
   campus_id: 'c1',
   type: 'ramp',
-  lat: 1,
-  lng: 2,
+  lat: 40.5,
+  lng: 39.5,
   description: 'Giriş rampası',
   status: 'pending',
   slope_pct: 6.5,
   width_cm: 120,
   created_by: null,
-  created_at: '2026-12-01T00:00:00Z',
-  updated_at: '2026-12-01T00:00:00Z',
+  created_at: FIXED_DATE,
+  updated_at: FIXED_DATE,
   photos: [
     { id: 'a', storage_path: 'x/1.jpg', created_at: '2026-12-01T00:00:00Z' },
     { id: 'b', storage_path: 'x/2.jpg', created_at: '2026-12-02T00:00:00Z' },
@@ -53,6 +56,8 @@ const rowLabel = (label: string, value: string) => screen.getByLabelText(`${labe
 
 beforeEach(() => {
   mockParams = { id: ID };
+  process.env.EXPO_PUBLIC_DATA_SOURCE = 'live';
+  mockNavigate.mockClear();
   fetchDetail.mockReset();
   jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
 });
@@ -81,11 +86,10 @@ describe('PointDetailScreen', () => {
 
     await screen.findByTestId('point-detail');
     expect(screen.getByRole('header')).toHaveTextContent('Rampa');
-    expect(rowLabel(tr.points.detail.status, 'Onay bekliyor')).toBeTruthy();
+    expect(screen.getByTestId('status-badge-pending')).toBeTruthy();
     expect(rowLabel(tr.points.detail.description, 'Giriş rampası')).toBeTruthy();
     expect(rowLabel(tr.points.detail.slope, 'yüzde 6.5')).toBeTruthy();
     expect(rowLabel(tr.points.detail.width, '120 santimetre')).toBeTruthy();
-    expect(rowLabel(tr.points.detail.photos, '2')).toBeTruthy();
     expect(rowLabel(tr.points.detail.approvals, '3')).toBeTruthy();
     expect(rowLabel(tr.points.detail.rejections, '1')).toBeTruthy();
   });
@@ -100,7 +104,8 @@ describe('PointDetailScreen', () => {
     await renderScreen();
 
     await screen.findByTestId('point-detail');
-    expect(rowLabel(tr.points.detail.status, 'Onaylı')).toBeTruthy();
+    expect(screen.getByTestId('status-badge-approved')).toBeTruthy();
+    expect(screen.getByText('Onaylı')).toBeTruthy();
     expect(rowLabel(tr.points.detail.slope, tr.points.detail.notSpecified)).toBeTruthy();
     expect(rowLabel(tr.points.detail.width, tr.points.detail.notSpecified)).toBeTruthy();
   });
@@ -168,13 +173,114 @@ describe('PointDetailScreen', () => {
     expect(screen.getByText('%8')).toBeTruthy();
   });
 
-  it('fotoğraf galerisi, oy ve rota düğmesi yok (T-58)', async () => {
+  it('eylemler: Haritada göster, Giriş yap ve Geri; oy ve "Buraya rota" yok (T-65 bekliyor)', async () => {
     fetchDetail.mockResolvedValue(DETAIL);
     await renderScreen();
 
     await screen.findByTestId('point-detail');
     expect(screen.queryAllByRole('button').map((b) => b.props.accessibilityLabel)).toEqual([
       tr.common.back,
+      tr.points.detail.showOnMap,
+      tr.points.detail.login,
     ]);
+  });
+
+  it('eylemler içerikten ayrı, sabit çubukta durur (kaydırılan ScrollView dışında)', async () => {
+    fetchDetail.mockResolvedValue(DETAIL);
+    await renderScreen();
+
+    const content = await screen.findByTestId('point-detail');
+    expect(screen.getByTestId('point-actions')).toBeTruthy();
+    expect(within(content).queryByTestId('point-actions')).toBeNull();
+    expect(within(content).queryByTestId('show-on-map')).toBeNull();
+  });
+
+  it('"Haritada göster" ana haritaya konum parametreleriyle döner', async () => {
+    fetchDetail.mockResolvedValue(DETAIL);
+    await renderScreen();
+
+    await fireEvent.press(await screen.findByRole('button', { name: tr.points.detail.showOnMap }));
+    expect(mockNavigate).toHaveBeenCalledTimes(1);
+    const arg = mockNavigate.mock.calls[0][0];
+    expect(arg.pathname).toBe('/');
+    expect(arg.params).toMatchObject({ focusLat: '40.5', focusLng: '39.5', focusId: ID });
+  });
+
+  it('"Giriş yap" "Giriş yakında" uyarısını açar; gezinme yok', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    fetchDetail.mockResolvedValue(DETAIL);
+    await renderScreen();
+
+    expect(await screen.findByText(tr.points.detail.loginPrompt)).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: tr.points.detail.login }));
+    expect(alert).toHaveBeenCalledWith(tr.auth.loginSoon.title, tr.auth.loginSoon.message, [
+      { text: tr.auth.loginSoon.ok },
+    ]);
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  it('beklemede: rozet ve "rota hesaplamada kullanılmaz" şeridi; onaylıda şerit yok', async () => {
+    fetchDetail.mockResolvedValue(DETAIL);
+    const { unmount } = await renderScreen();
+    expect(await screen.findByText(tr.points.detail.statusBadge.pending)).toBeTruthy();
+    expect(screen.getByTestId('pending-notice')).toHaveTextContent(tr.points.detail.pendingNotice);
+    expect(
+      screen.getByTestId('status-shape-pending', { includeHiddenElements: true }),
+    ).toBeTruthy();
+    await unmount();
+
+    fetchDetail.mockResolvedValue({ ...DETAIL, status: 'approved' });
+    await renderScreen();
+    expect(await screen.findByText(tr.points.detail.statusBadge.approved)).toBeTruthy();
+    expect(
+      screen.getByTestId('status-shape-approved', { includeHiddenElements: true }),
+    ).toBeTruthy();
+    expect(screen.queryByTestId('pending-notice')).toBeNull();
+  });
+
+  it('eklenme tarihi uzun biçimde gösterilir; geçersiz tarihte satır yok', async () => {
+    fetchDetail.mockResolvedValue(DETAIL);
+    const { unmount } = await renderScreen();
+    expect(await screen.findByText('12 Kasım 2026')).toBeTruthy();
+    expect(rowLabel(tr.points.detail.createdAt, '12 Kasım 2026')).toBeTruthy();
+    await unmount();
+
+    fetchDetail.mockResolvedValue({ ...DETAIL, created_at: 'bozuk' });
+    await renderScreen();
+    await screen.findByTestId('point-detail');
+    expect(screen.queryByText(tr.points.detail.createdAt)).toBeNull();
+  });
+
+  it('galeri: fotoğraf sayısı kadar etiketli görsel ve görünür sayaç', async () => {
+    process.env.EXPO_PUBLIC_DATA_SOURCE = 'fixture';
+    fetchDetail.mockResolvedValue({
+      ...DETAIL,
+      photos: DETAIL.photos.map((p) => ({ ...p, storage_path: 'fixture/photo-1.png' })),
+    });
+    await renderScreen();
+
+    await screen.findByTestId('photo-gallery');
+    expect(screen.getAllByRole('image')).toHaveLength(2);
+    expect(screen.getByLabelText('Fotoğraf 1 / 2')).toBeTruthy();
+    expect(screen.getByLabelText('Fotoğraf 2 / 2')).toBeTruthy();
+    expect(screen.getByText(/Fotoğraf 1 \/ 2/, { includeHiddenElements: true })).toBeTruthy();
+  });
+
+  it('fotoğraf yoksa "Henüz fotoğraf yok" kutusu', async () => {
+    fetchDetail.mockResolvedValue({ ...DETAIL, photos: [] });
+    await renderScreen();
+
+    await screen.findByTestId('point-detail');
+    expect(screen.getByTestId('photos-empty')).toHaveTextContent(tr.points.detail.noPhotos);
+    expect(screen.queryByTestId('photo-gallery')).toBeNull();
+  });
+
+  it('tekrar dene: hata şeridi, geri düğmesi her zaman var', async () => {
+    fetchDetail.mockRejectedValueOnce(new PointsApiError('errors.network'));
+    await renderScreen();
+
+    expect(await screen.findByTestId('detail-error')).toBeTruthy();
+    expect(screen.getByRole('button', { name: tr.common.back })).toBeTruthy();
+    expect(screen.queryByTestId('point-actions')).toBeNull();
   });
 });

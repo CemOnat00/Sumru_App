@@ -67,13 +67,29 @@
       "width": "Genişlik",
       "widthValue": "{{value}} cm",
       "notSpecified": "Belirtilmemiş",
-      "photos": "Fotoğraf sayısı",
       "approvals": "Onay oyu",
       "rejections": "Ret oyu",
       "row": "{{label}}: {{value}}",
       "slopeValueA11y": "yüzde {{value}}",
-      "widthValueA11y": "{{value}} santimetre"
-    }
+      "widthValueA11y": "{{value}} santimetre",
+      "createdAt": "Eklenme tarihi",
+      "statusBadge": {
+        "approved": "Onaylı",
+        "pending": "Henüz doğrulanmadı"
+      },
+      "pendingNotice": "Bu nokta henüz doğrulanmadı. Rota hesaplamada kullanılmaz.",
+      "photoLabel": "Fotoğraf {{index}} / {{total}}",
+      "photoCounterSwipe": "Fotoğraf {{index}} / {{total}} · kaydırarak diğerlerine geçin",
+      "photoError": "Fotoğraf yüklenemedi",
+      "photoErrorLabel": "Fotoğraf {{index}} / {{total}}, yüklenemedi",
+      "noPhotos": "Henüz fotoğraf yok",
+      "showOnMap": "Haritada göster",
+      "showOnMapHint": "Ana haritaya döner ve haritayı bu noktaya ortalar",
+      "loginPrompt": "Bu noktaya fotoğraf veya bilgi eklemek için giriş yapın.",
+      "login": "Giriş yap",
+      "loginHint": "Giriş henüz eklenmedi; açıklama gösterir"
+    },
+    "sampleData": "Örnek veri: gösterilen noktalar gerçek değildir."
   },
   "auth": {
     "homeButton": {
