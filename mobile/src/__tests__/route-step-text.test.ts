@@ -1,11 +1,6 @@
 import i18n from '@/i18n';
 import tr from '@/i18n/locales/tr.json';
-import {
-  buildStepA11yText,
-  buildStepText,
-  formatRouteDuration,
-  SERVER_DESTINATION_FALLBACK,
-} from '@/route/step-text';
+import { buildStepA11yText, buildStepText, formatRouteDuration } from '@/route/step-text';
 import type { RouteStep } from '@/route/types';
 
 const t = i18n.t.bind(i18n);
@@ -157,7 +152,7 @@ describe('null / boş etiket yedekleri', () => {
   });
 
   it('already_at_destination: SQL yedeği "Hedef noktası" i18n yedeğine düşer', () => {
-    expect(SERVER_DESTINATION_FALLBACK).toBe('Hedef noktası');
+    expect(tr.route.label.destination).toBe('Hedef noktası');
     const text = buildStepText(already('Hedef noktası'), t);
     expect(text).toBe(`Zaten hedef noktasındasınız: ${tr.route.label.destination}.`);
     expect(buildStepText(already(null), t)).toBe(text);

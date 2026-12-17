@@ -112,6 +112,20 @@ describe('live: calculateRouteBetweenBuildings', () => {
 });
 
 describe('hata eşleme', () => {
+  it('details yokken SQLSTATE yedeği', () => {
+    expect(routeErrorKey({ code: 'P0002', message: 'x' })).toBe('route.error.no_route');
+    expect(routeErrorKey({ code: 'P0002', details: '', message: 'x' })).toBe(
+      'route.error.no_route',
+    );
+    expect(routeErrorKey({ code: '22023', message: 'x' })).toBe('route.error.generic');
+  });
+
+  it('P0002 + details: details önceliklidir', () => {
+    expect(routeErrorKey({ code: 'P0002', details: 'route.error.building_not_found' })).toBe(
+      'route.error.building_not_found',
+    );
+  });
+
   it.each(ROUTE_ERROR_KEYS)('%s -> aynı anahtar, tr.json metni var', async (key) => {
     mockRpc.mockResolvedValue({
       data: null,
@@ -188,7 +202,9 @@ describe('fixture kaynağı', () => {
   });
 
   it('standart + adsız uçlar kısa adsız rota', async () => {
-    const r = await run(calculateRoute({ start: START, end: END, profile: 'standart' }));
+    const r = await run(
+      calculateRoute({ start: { lat: 40.9944, lng: 39.7743 }, end: END, profile: 'standart' }),
+    );
     expect(r.written_steps.some((s) => s.is_steps)).toBe(false);
     expect(r.written_steps[0].instruction_params.start_label).toBeNull();
   });
@@ -209,6 +225,35 @@ describe('fixture kaynağı', () => {
     });
     await jest.advanceTimersByTimeAsync(600);
     await assertion;
+  });
+
+  it('en yakın başlangıçlı fixture seçilir; start istenen nokta olur, uzaksa polyline başa eklenir', async () => {
+    const rek = { lat: 40.99776, lng: 39.77068 };
+    const near = await run(calculateRoute({ start: rek, end: END, profile: 'hareket_kisitli' }));
+    expect(near.start.latitude).toBe(rek.lat);
+    expect(near.polyline[0]).toEqual({ latitude: 40.99776, longitude: 39.77068 });
+    expect(near.polyline).toHaveLength(near.summary.polyline_points_count);
+    const far = { lat: rek.lat + 0.0005, lng: rek.lng };
+    const r = await run(calculateRoute({ start: far, end: END, profile: 'hareket_kisitli' }));
+    expect(r.polyline[0]).toEqual({ latitude: far.lat, longitude: far.lng });
+    expect(r.polyline).toHaveLength(near.polyline.length + 1);
+    expect(r.polyline).toHaveLength(r.summary.polyline_points_count);
+  });
+
+  it('bina rotası: başka binadan odak binaya anlamlı rota', async () => {
+    const other = places.buildings.find((b) => !places.destinationBuildingIds.includes(b.id));
+    const focus = places.buildings.find((b) => places.destinationBuildingIds.includes(b.id));
+    const r = await run(
+      calculateRouteBetweenBuildings({
+        startCode: other?.code as string,
+        endCode: focus?.code as string,
+        profile: 'hareket_kisitli',
+      }),
+    );
+    expect(r.already_at_destination).toBe(false);
+    expect(r.summary.total_distance_m).toBeGreaterThan(100);
+    expect(r.written_steps.some((s) => s.is_steps)).toBe(false);
+    expect(r.written_steps[0].instruction_params.start_label).toBe(other?.name);
   });
 
   it('bina rotası: bina adları işlenir', async () => {

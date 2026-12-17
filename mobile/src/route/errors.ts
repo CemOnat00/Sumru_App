@@ -20,9 +20,16 @@ export function notConfiguredRouteError(): RouteApiError {
 }
 
 interface ErrorLike {
+  code?: unknown;
   details?: unknown;
   message?: unknown;
 }
+
+// DETAIL gelmezse SQLSTATE yedeği: P0002 (kayıt yok) -> no_route; 22023 -> genel hata.
+const CODE_FALLBACK: Record<string, string> = {
+  P0002: 'route.error.no_route',
+  '22023': ROUTE_ERROR_GENERIC,
+};
 
 const ROUTE_ERROR_PATTERN = /route\.error\.[a-z_]+/;
 
@@ -35,7 +42,8 @@ export function routeErrorKey(error: unknown): string {
   const found = ROUTE_ERROR_PATTERN.exec(details)?.[0];
   if (found && (ROUTE_ERROR_KEYS as readonly string[]).includes(found)) return found;
   if (pointsErrorKey(error) === ERROR_KEY_NETWORK) return ERROR_KEY_NETWORK;
-  return ROUTE_ERROR_GENERIC;
+  const code = typeof e.code === 'string' ? e.code : '';
+  return CODE_FALLBACK[code] ?? ROUTE_ERROR_GENERIC;
 }
 
 export function toRouteApiError(error: unknown): RouteApiError {

@@ -42,6 +42,9 @@ export interface PlacesData {
   buildings: BuildingRow[];
   entrances: EntranceRow[];
   pois: PoiRow[];
+  // Yalnızca fixture: hedef olabilecek bina kimlikleri (diğer binalar yalnızca başlangıç adayı).
+  // Canlıda yoktur; tüm binalar hedef sayılır.
+  destinationBuildingIds?: string[];
 }
 
 export type PlaceKind = 'building' | 'entrance' | 'poi';
@@ -84,9 +87,10 @@ const codeMap = (data: PlacesData) => new Map(data.buildings.map((b) => [b.id, b
 // Hedef listesi: binalar + POI'ler.
 export function toDestinations(data: PlacesData): Place[] {
   const codeOf = codeMap(data);
-  return [...data.buildings.map(buildingPlace), ...data.pois.map((p) => poiPlace(p, codeOf))].sort(
-    byName,
-  );
+  const allowed = data.destinationBuildingIds ? new Set(data.destinationBuildingIds) : null;
+  const buildings = data.buildings.filter((b) => !allowed || allowed.has(b.id));
+  const pois = data.pois.filter((p) => !allowed || (p.building_id && allowed.has(p.building_id)));
+  return [...buildings.map(buildingPlace), ...pois.map((p) => poiPlace(p, codeOf))].sort(byName);
 }
 
 // Başlangıç listesi: bina girişleri + binalar. Giriş adı etikettir; erişilebilir giriş işaretlidir.

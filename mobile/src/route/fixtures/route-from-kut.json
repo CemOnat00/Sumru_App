@@ -1,0 +1,266 @@
+{
+  "campus_slug": "ktu-kanuni",
+  "profile": "hareket_kisitli",
+  "voice_guidance": false,
+  "already_at_destination": false,
+  "start": {
+    "latitude": 40.99805,
+    "longitude": 39.77191,
+    "edge_id": 12,
+    "edge_fraction": 0.5,
+    "snap_distance_m": 2.4,
+    "snapped_point": {
+      "latitude": 40.99805,
+      "longitude": 39.77191
+    }
+  },
+  "end": {
+    "latitude": 40.993042,
+    "longitude": 39.775542,
+    "edge_id": 4012,
+    "edge_fraction": 0.5,
+    "snap_distance_m": 2.4,
+    "snapped_point": {
+      "latitude": 40.993042,
+      "longitude": 39.775542
+    }
+  },
+  "summary": {
+    "total_distance_m": 644.9,
+    "estimated_duration_min": 12.9,
+    "segment_count": 4,
+    "written_step_count": 5,
+    "steps_segments_count": 0,
+    "polyline_points_count": 8
+  },
+  "written_steps": [
+    {
+      "step_no": 1,
+      "turn": "start",
+      "instruction_key": "route.step.start",
+      "instruction_params": {
+        "start_label": null,
+        "turn": "start",
+        "highway_key": "footway",
+        "road_name": null,
+        "distance_m": 153,
+        "is_steps": false
+      },
+      "instruction": "(ekranda kullanılmaz; Türkçe yedek metin)",
+      "distance_m": 153,
+      "highway": "footway",
+      "highway_key": "footway",
+      "road_name": null,
+      "is_steps": false,
+      "location": {
+        "latitude": 40.99805,
+        "longitude": 39.77191
+      }
+    },
+    {
+      "step_no": 2,
+      "turn": "straight",
+      "instruction_key": "route.step.straight",
+      "instruction_params": {
+        "start_label": null,
+        "turn": "straight",
+        "highway_key": "path",
+        "road_name": null,
+        "distance_m": 197.9,
+        "is_steps": false
+      },
+      "instruction": "(ekranda kullanılmaz; Türkçe yedek metin)",
+      "distance_m": 197.9,
+      "highway": "path",
+      "highway_key": "path",
+      "road_name": null,
+      "is_steps": false,
+      "location": {
+        "latitude": 40.9969,
+        "longitude": 39.7729
+      }
+    },
+    {
+      "step_no": 3,
+      "turn": "straight",
+      "instruction_key": "route.step.straight",
+      "instruction_params": {
+        "start_label": null,
+        "turn": "straight",
+        "highway_key": "footway",
+        "road_name": null,
+        "distance_m": 202,
+        "is_steps": false
+      },
+      "instruction": "(ekranda kullanılmaz; Türkçe yedek metin)",
+      "distance_m": 202,
+      "highway": "footway",
+      "highway_key": "footway",
+      "road_name": null,
+      "is_steps": false,
+      "location": {
+        "latitude": 40.9954,
+        "longitude": 39.7741
+      }
+    },
+    {
+      "step_no": 4,
+      "turn": "straight",
+      "instruction_key": "route.step.straight",
+      "instruction_params": {
+        "start_label": null,
+        "turn": "straight",
+        "highway_key": "footway",
+        "road_name": null,
+        "distance_m": 92.1,
+        "is_steps": false
+      },
+      "instruction": "(ekranda kullanılmaz; Türkçe yedek metin)",
+      "distance_m": 92.1,
+      "highway": "footway",
+      "highway_key": "footway",
+      "road_name": null,
+      "is_steps": false,
+      "location": {
+        "latitude": 40.9938,
+        "longitude": 39.7751
+      }
+    },
+    {
+      "step_no": 5,
+      "turn": "arrive",
+      "instruction_key": "route.step.arrive",
+      "instruction_params": {
+        "destination": null
+      },
+      "instruction": "(ekranda kullanılmaz; Türkçe yedek metin)",
+      "distance_m": 0,
+      "highway": null,
+      "highway_key": null,
+      "road_name": null,
+      "is_steps": false,
+      "location": {
+        "latitude": 40.993042,
+        "longitude": 39.775542
+      }
+    }
+  ],
+  "polyline": [
+    {
+      "latitude": 40.99805,
+      "longitude": 39.77191
+    },
+    {
+      "latitude": 40.9975,
+      "longitude": 39.7723
+    },
+    {
+      "latitude": 40.9969,
+      "longitude": 39.7729
+    },
+    {
+      "latitude": 40.9962,
+      "longitude": 39.7737
+    },
+    {
+      "latitude": 40.9954,
+      "longitude": 39.7741
+    },
+    {
+      "latitude": 40.9946,
+      "longitude": 39.7749
+    },
+    {
+      "latitude": 40.9938,
+      "longitude": 39.7751
+    },
+    {
+      "latitude": 40.993042,
+      "longitude": 39.775542
+    }
+  ],
+  "geojson": {
+    "type": "FeatureCollection",
+    "features": [
+      {
+        "type": "Feature",
+        "properties": {
+          "seq": 1,
+          "edge_id": 1000,
+          "name": null,
+          "highway": "footway",
+          "is_steps": false,
+          "length_m": 153,
+          "profile": "hareket_kisitli"
+        },
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [39.77191, 40.99805],
+            [39.7723, 40.9975],
+            [39.7729, 40.9969]
+          ]
+        }
+      },
+      {
+        "type": "Feature",
+        "properties": {
+          "seq": 2,
+          "edge_id": 1001,
+          "name": null,
+          "highway": "path",
+          "is_steps": false,
+          "length_m": 197.9,
+          "profile": "hareket_kisitli"
+        },
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [39.7729, 40.9969],
+            [39.7737, 40.9962],
+            [39.7741, 40.9954]
+          ]
+        }
+      },
+      {
+        "type": "Feature",
+        "properties": {
+          "seq": 3,
+          "edge_id": 1002,
+          "name": null,
+          "highway": "footway",
+          "is_steps": false,
+          "length_m": 202,
+          "profile": "hareket_kisitli"
+        },
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [39.7741, 40.9954],
+            [39.7749, 40.9946],
+            [39.7751, 40.9938]
+          ]
+        }
+      },
+      {
+        "type": "Feature",
+        "properties": {
+          "seq": 4,
+          "edge_id": 1003,
+          "name": null,
+          "highway": "footway",
+          "is_steps": false,
+          "length_m": 92.1,
+          "profile": "hareket_kisitli"
+        },
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [39.7751, 40.9938],
+            [39.775542, 40.993042]
+          ]
+        }
+      }
+    ]
+  }
+}

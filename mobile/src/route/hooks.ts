@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { skipToken, useQuery } from '@tanstack/react-query';
 
 import { getDataSource } from '@/config/data-source';
 
@@ -24,25 +24,24 @@ export function useRoute({ start, end, profile }: UseRouteInput) {
       getDataSource(),
       profile,
       betweenBuildings ? 'buildings' : 'coordinates',
-      start ? [start.buildingCode, start.lat, start.lng] : null,
-      end ? [end.buildingCode, end.lat, end.lng] : null,
+      start ? [start.buildingCode, start.lat, start.lng, start.name] : null,
+      end ? [end.buildingCode, end.lat, end.lng, end.name] : null,
     ],
-    queryFn: () => {
-      const s = start as Place;
-      const e = end as Place;
-      return betweenBuildings
-        ? calculateRouteBetweenBuildings({
-            startCode: s.buildingCode as string,
-            endCode: e.buildingCode as string,
-            profile,
-          })
-        : calculateRoute({
-            start: { lat: s.lat, lng: s.lng, name: s.name },
-            end: { lat: e.lat, lng: e.lng, name: e.name },
-            profile,
-          });
-    },
-    enabled: Boolean(start && end),
+    queryFn:
+      start && end
+        ? () =>
+            betweenBuildings
+              ? calculateRouteBetweenBuildings({
+                  startCode: start.buildingCode as string,
+                  endCode: end.buildingCode as string,
+                  profile,
+                })
+              : calculateRoute({
+                  start: { lat: start.lat, lng: start.lng, name: start.name },
+                  end: { lat: end.lat, lng: end.lng, name: end.name },
+                  profile,
+                })
+        : skipToken,
   });
 }
 

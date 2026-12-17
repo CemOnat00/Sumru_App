@@ -134,7 +134,36 @@ describe('useRoute', () => {
   });
 });
 
+describe('useRoute anahtarı', () => {
+  it('ad değişince yeniden istenir', async () => {
+    mockCalc.mockResolvedValue({ ok: 1 });
+    const client = createQueryClient({ retry: false, gcTime: Infinity });
+    const { result, rerender } = await renderHook(
+      ({ name }: { name: string }) =>
+        useRoute({ start: place({ name }), end: place({ lat: 4 }), profile: 'standart' }),
+      { wrapper: wrapperFor(client), initialProps: { name: 'A' } },
+    );
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    await rerender({ name: 'B' });
+    await waitFor(() => expect(mockCalc).toHaveBeenCalledTimes(2));
+  });
+});
+
 describe('yer listeleri', () => {
+  it('toDestinations: destinationBuildingIds dışındaki binalar hedef olmaz, başlangıçta kalır', () => {
+    const data = {
+      buildings: [
+        { id: 'b1', code: 'A', name: 'Alfa', lat: 1, lng: 1 },
+        { id: 'b2', code: 'B', name: 'Beta', lat: 1, lng: 1 },
+      ],
+      entrances: [],
+      pois: [],
+      destinationBuildingIds: ['b1'],
+    };
+    expect(toDestinations(data).map((p) => p.name)).toEqual(['Alfa']);
+    expect(toStartPlaces(data).map((p) => p.name)).toEqual(['Alfa', 'Beta']);
+  });
+
   it('toDestinations: binalar + POI, ada göre sıralı', () => {
     const data = {
       buildings: [
@@ -165,7 +194,7 @@ describe('yer listeleri', () => {
     expect(entrances).toHaveLength(places.entrances.length);
     expect(entrances.some((e) => e.isAccessible === true)).toBe(true);
     expect(entrances.some((e) => e.isAccessible === false)).toBe(true);
-    expect(entrances[0].buildingCode).toBe(places.buildings[0].code);
+    entrances.forEach((e) => expect(e.buildingCode).toBeTruthy());
   });
 
   it('useDestinations ve useStartPlaces fixture ile yüklenir', async () => {
@@ -174,7 +203,7 @@ describe('yer listeleri', () => {
       wrapper: wrapperFor(client),
     });
     await waitFor(() => expect(result.current.d.isSuccess).toBe(true));
-    expect(result.current.d.data?.length).toBe(places.buildings.length + places.pois.length);
+    expect(result.current.d.data).toHaveLength(places.destinationBuildingIds.length);
     expect(result.current.s.data?.length).toBe(places.buildings.length + places.entrances.length);
   });
 });

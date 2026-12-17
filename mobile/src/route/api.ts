@@ -7,7 +7,13 @@ import { notConfiguredRouteError, RouteApiError, toRouteApiError } from './error
 import { pickFixtureRoute } from './fixture-routes';
 import placesFixture from './fixtures/places.json';
 import { withClientNames } from './names';
-import type { BuildingRouteRequest, RouteRequest, RouteResponse } from './types';
+import type {
+  BuildingRouteRequest,
+  RoutePoint,
+  RouteProfile,
+  RouteRequest,
+  RouteResponse,
+} from './types';
 
 // Yalnızca Burak'ın RPC'leri: calculate_route ve calculate_route_between_buildings
 // (supabase/migrations/20261207135144_routing_rpc_calculate_route.sql). Girişsiz çağrılır.
@@ -16,6 +22,19 @@ function client() {
   const c = getSupabase();
   if (!c) throw notConfiguredRouteError();
   return c;
+}
+
+// Fixture: bina rotası, RPC gibi profile uygun girişi kullanır (hareket_kisitli: erişilebilir,
+// standart: ana giriş); giriş yoksa bina konumu.
+function fixtureBuildingPoint(code: string, profile: RouteProfile): RoutePoint | null {
+  const b = placesFixture.buildings.find((x) => x.code === code);
+  if (!b) return null;
+  const entrances = placesFixture.entrances.filter((e) => e.building_id === b.id);
+  const e =
+    entrances.find((x) => (profile === 'hareket_kisitli' ? x.is_accessible : x.is_main)) ??
+    entrances.find((x) => x.is_main) ??
+    entrances[0];
+  return { lat: e?.lat ?? b.lat, lng: e?.lng ?? b.lng, name: b.name };
 }
 
 function assertRoute(data: unknown): RouteResponse {
@@ -59,8 +78,8 @@ export async function calculateRouteBetweenBuildings({
   try {
     if (isFixtureSource()) {
       await fixtureDelay();
-      const start = placesFixture.buildings.find((b) => b.code === startCode);
-      const end = placesFixture.buildings.find((b) => b.code === endCode);
+      const start = fixtureBuildingPoint(startCode, profile);
+      const end = fixtureBuildingPoint(endCode, profile);
       if (!start || !end) throw new RouteApiError('route.error.building_not_found');
       // Gerçek RPC bina adlarını kendisi döner; fixture'da adlar bina listesinden işlenir.
       return withClientNames(pickFixtureRoute(profile, start, end), start.name, end.name);

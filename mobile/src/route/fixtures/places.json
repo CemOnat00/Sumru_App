@@ -1,14 +1,62 @@
 {
   "buildings": [
     {
+      "id": "fixture-building-KTU-REK",
+      "code": "KTU-REK",
+      "name": "Karadeniz Teknik Üniversitesi Rektörlük",
+      "lat": 40.9978019,
+      "lng": 39.7707182
+    },
+    {
       "id": "fixture-building-KTU-EEMBM",
       "code": "KTU-EEMBM",
       "name": "Elektrik-Elektronik ve Bilgisayar Mühendisliği",
       "lat": 40.992723,
       "lng": 39.7750767
+    },
+    {
+      "id": "fixture-building-KTU-KUT",
+      "code": "KTU-KUT",
+      "name": "Faik Ahmet Barutçu Kütüphanesi",
+      "lat": 40.998124,
+      "lng": 39.7719712
+    },
+    {
+      "id": "fixture-building-KTU-FRB",
+      "code": "KTU-FRB",
+      "name": "KTÜ Farabi Hastanesi",
+      "lat": 40.9923936,
+      "lng": 39.7694093
+    },
+    {
+      "id": "fixture-building-KTU-OGR",
+      "code": "KTU-OGR",
+      "name": "Öğrenci İşleri Daire Başkanlığı",
+      "lat": 40.9983504,
+      "lng": 39.7679967
     }
   ],
   "entrances": [
+    {
+      "id": "fixture-entrance-KTU-REK-1",
+      "building_id": "fixture-building-KTU-REK",
+      "label": "Rektörlük Ana Giriş (Ön Merdiven)",
+      "is_main": true,
+      "is_accessible": false,
+      "description": null,
+      "lat": 40.9978019,
+      "lng": 39.7707182
+    },
+    {
+      "id": "fixture-entrance-KTU-REK-2",
+      "building_id": "fixture-building-KTU-REK",
+      "label": "Rektörlük Erişilebilir Giriş (Rampa Aksı)",
+      "is_main": false,
+      "is_accessible": true,
+      "description": null,
+      "lat": 40.99776,
+      "lng": 39.77068
+    },
     {
       "id": "fixture-entrance-KTU-EEMBM-1",
       "building_id": "fixture-building-KTU-EEMBM",
@@ -28,7 +76,68 @@
       "description": null,
       "lat": 40.992519,
       "lng": 39.774801
+    },
+    {
+      "id": "fixture-entrance-KTU-KUT-1",
+      "building_id": "fixture-building-KTU-KUT",
+      "label": "Kütüphane Ana Giriş (Ön Merdivenler)",
+      "is_main": true,
+      "is_accessible": false,
+      "description": null,
+      "lat": 40.998124,
+      "lng": 39.7719712
+    },
+    {
+      "id": "fixture-entrance-KTU-KUT-2",
+      "building_id": "fixture-building-KTU-KUT",
+      "label": "Kütüphane Erişilebilir Giriş (Merdivensiz Aks)",
+      "is_main": false,
+      "is_accessible": true,
+      "description": null,
+      "lat": 40.99805,
+      "lng": 39.77191
+    },
+    {
+      "id": "fixture-entrance-KTU-FRB-1",
+      "building_id": "fixture-building-KTU-FRB",
+      "label": "Farabi Hastanesi Acil Giriş",
+      "is_main": true,
+      "is_accessible": true,
+      "description": null,
+      "lat": 40.993284,
+      "lng": 39.768323
+    },
+    {
+      "id": "fixture-entrance-KTU-FRB-2",
+      "building_id": "fixture-building-KTU-FRB",
+      "label": "Farabi Hastanesi Poliklinik Erişilebilir Giriş",
+      "is_main": false,
+      "is_accessible": true,
+      "description": null,
+      "lat": 40.9923936,
+      "lng": 39.7694093
+    },
+    {
+      "id": "fixture-entrance-KTU-OGR-1",
+      "building_id": "fixture-building-KTU-OGR",
+      "label": "Öğrenci İşleri Ana Giriş",
+      "is_main": true,
+      "is_accessible": false,
+      "description": null,
+      "lat": 40.9983504,
+      "lng": 39.7679967
+    },
+    {
+      "id": "fixture-entrance-KTU-OGR-2",
+      "building_id": "fixture-building-KTU-OGR",
+      "label": "Öğrenci İşleri Erişilebilir Giriş (Rampa)",
+      "is_main": false,
+      "is_accessible": true,
+      "description": null,
+      "lat": 40.99832,
+      "lng": 39.76794
     }
   ],
-  "pois": []
+  "pois": [],
+  "destinationBuildingIds": ["fixture-building-KTU-EEMBM"]
 }

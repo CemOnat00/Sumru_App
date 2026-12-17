@@ -4,10 +4,6 @@ import { formatDistance } from '@/points/distance';
 
 import type { RouteStep } from './types';
 
-// SQL, adı olmayan hedef için Türkçe yedek metin gönderir (already_at_destination). Bu değer ad
-// sayılmaz; i18n yedeği kullanılır (Burak'a bildirilen tutarsızlık; bkz. architecture.md §6).
-export const SERVER_DESTINATION_FALLBACK = 'Hedef noktası';
-
 const KNOWN_HIGHWAYS = [
   'footway',
   'pedestrian',
@@ -68,8 +64,10 @@ function sentence(step: RouteStep, t: TFunction, a11y: boolean): string {
     case 'route.step.already_at_destination': {
       const name = filled(params.destination);
       return t('route.step.already_at_destination', {
+        // Sunucu adı olmayan hedef için Türkçe yedek "Hedef noktası" gönderir; bu ad sayılmaz.
+        // Burak'ın SQL tutarsızlığı düzelince kaldırılacak.
         destination:
-          !name || name === SERVER_DESTINATION_FALLBACK ? t('route.label.destination') : name,
+          !name || name === t('route.label.destination') ? t('route.label.destination') : name,
       });
     }
     default:
