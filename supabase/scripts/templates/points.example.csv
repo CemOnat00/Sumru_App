@@ -1,0 +1,5 @@
+type,lat,lng,description,slope_pct,width_cm,photo_storage_path
+ramp,40.99776,39.77068,Rektörlük yan rampa girişi (korkuluklu),6.2,135,
+elevator,40.99805,39.77191,Kütüphane zemin kat asansörü,,110,
+accessible_wc,40.99304,39.77554,EEM/BM zemin kat engelli tuvaleti,,95,
+accessible_parking,40.99242,39.76938,Farabi Hastanesi poliklinik önü engelli otoparkı,,350,

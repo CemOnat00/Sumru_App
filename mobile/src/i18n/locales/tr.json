@@ -73,9 +73,82 @@
       "widthValueA11y": "{{value}} santimetre"
     }
   },
+  "auth": {
+    "homeButton": {
+      "signIn": "Giriş yap",
+      "signInHint": "Giriş yapma veya hesap oluşturma ekranını açar",
+      "account": "Hesabım",
+      "accountHint": "Hesap bilgilerini ve çıkış seçeneğini açar"
+    },
+    "fields": {
+      "emailLabel": "E-posta",
+      "emailPlaceholder": "ad@ornek.com",
+      "emailHelper": "Herhangi bir e-posta adresi olabilir.",
+      "passwordLabel": "Şifre",
+      "passwordPlaceholder": "Şifreniz",
+      "confirmPasswordLabel": "Şifre (tekrar)",
+      "confirmPasswordPlaceholder": "Şifrenizi tekrar yazın"
+    },
+    "signIn": {
+      "title": "Giriş yap",
+      "intro": "Nokta eklemek için giriş yapın. Haritayı ve rotaları giriş yapmadan kullanabilirsiniz.",
+      "forgotLink": "Şifremi unuttum",
+      "forgotHint": "Şifre sıfırlama ekranını açar",
+      "submit": "Giriş yap",
+      "submitting": "Giriş yapılıyor…",
+      "createAccount": "Hesap oluştur",
+      "createAccountHint": "Yeni hesap oluşturma ekranını açar"
+    },
+    "signUp": {
+      "title": "Hesap oluştur",
+      "intro": "Herhangi bir e-posta adresiyle hesap açabilirsiniz; kurum e-postası gerekmez.",
+      "submit": "Hesap oluştur",
+      "submitting": "Hesap oluşturuluyor…",
+      "alreadyHaveAccount": "Zaten hesabım var",
+      "alreadyHaveAccountHint": "Giriş ekranına döner",
+      "confirmationSent": "Hesabınız oluşturuldu. Giriş yapabilmek için {{email}} adresine gönderilen doğrulama bağlantısına tıklayın."
+    },
+    "forgot": {
+      "title": "Şifremi unuttum",
+      "intro": "Kayıtlı e-posta adresinizi yazın; şifre sıfırlama bağlantısı gönderelim.",
+      "submit": "Sıfırlama bağlantısı gönder",
+      "submitting": "Gönderiliyor…",
+      "sentBanner": "Şifre sıfırlama bağlantısı {{email}} adresine gönderildi. E-postanızı kontrol edin.",
+      "spamNote": "E-posta gelmediyse birkaç dakika bekleyin ve gereksiz (spam) klasörüne bakın.",
+      "backToSignIn": "Girişe dön",
+      "resend": "Tekrar gönder",
+      "resending": "Tekrar gönderiliyor…"
+    },
+    "account": {
+      "title": "Hesabım",
+      "signedInAs": "Giriş yapılan e-posta",
+      "info": "Haritaya yeni erişilebilirlik noktası ekleyebilirsiniz.",
+      "signOut": "Çıkış yap",
+      "signingOut": "Çıkış yapılıyor…",
+      "backToMap": "Haritaya dön"
+    },
+    "validation": {
+      "emailInvalid": "Geçerli bir e-posta adresi girin.",
+      "passwordRequired": "Şifrenizi girin.",
+      "passwordTooShort": "Şifre çok kısa. Daha uzun bir şifre girin.",
+      "passwordMismatch": "Şifreler uyuşmuyor. Aynı şifreyi tekrar yazın."
+    },
+    "errors": {
+      "invalidCredentials": "E-posta veya şifre hatalı. Tekrar deneyin ya da şifrenizi sıfırlayın.",
+      "emailNotConfirmed": "E-posta adresiniz henüz doğrulanmamış. Gelen kutunuzu ve gereksiz (spam) klasörünü kontrol edin.",
+      "userAlreadyRegistered": "Bu e-posta adresiyle kayıtlı bir hesap zaten var. Giriş yapmayı ya da şifrenizi sıfırlamayı deneyin.",
+      "weakPassword": "Şifre çok kısa. Daha uzun bir şifre girin.",
+      "rateLimit": "Çok fazla deneme yapıldı. Lütfen biraz bekleyip tekrar deneyin.",
+      "network": "Bağlantı kurulamadı. İnternetinizi kontrol edip tekrar deneyin.",
+      "notConfigured": "Giriş servisi şu an yapılandırılmamış. Daha sonra tekrar deneyin.",
+      "unknown": "İşlem tamamlanamadı. Lütfen tekrar deneyin."
+    }
+  },
   "common": {
     "back": "Geri",
     "backHint": "Önceki ekrana döner",
+    "close": "Kapat",
+    "closeHint": "Ekranı kapatır",
     "retry": "Tekrar dene",
     "retryHint": "Yüklemeyi yeniden dener"
   },

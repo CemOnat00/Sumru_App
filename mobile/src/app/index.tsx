@@ -14,6 +14,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useDelayedAnnounce } from '@/a11y/announce';
+import { useAuth } from '@/auth/AuthContext';
 import { ActionButton } from '@/components/ActionButton';
 import { MapControls, SumruMap, type MapRegion, type SumruMapHandle } from '@/components/map';
 import { StateMessage } from '@/components/StateMessage';
@@ -24,7 +25,7 @@ import { useGuardedPush } from '@/navigation/useGuardedPush';
 import { errorMessageKey } from '@/points/errors';
 import { usePointsInBbox } from '@/points/hooks';
 import { toMapMarkers } from '@/points/to-map-markers';
-import { colors, stroke } from '@/theme/tokens';
+import { colors, space, stroke } from '@/theme/tokens';
 
 const OVERLAY_MAX_HEIGHT_RATIO = 0.4;
 // WCAG 1.4.4: gövde metni %200'e kadar büyüyebilmeli; taşmayı ScrollView + maxHeight karşılar.
@@ -46,6 +47,7 @@ export default function HomeScreen() {
   const { height } = useWindowDimensions();
   const locationStatus = useForegroundLocationStatus();
   const push = useGuardedPush();
+  const { user } = useAuth();
 
   // Haritanın son görünen bölgesi; değişince (debounce ile) nokta sorgusu yenilenir.
   const [region, setRegion] = useState<MapRegion>(DEFAULT_REGION);
@@ -53,6 +55,7 @@ export default function HomeScreen() {
   const markers = useMemo(() => toMapMarkers(points.data ?? []), [points.data]);
   const handleMarkerPress = useCallback((id: string) => push(`/point/${id}`), [push]);
   const handleOpenList = useCallback(() => push('/points'), [push]);
+  const handleOpenAuth = useCallback(() => push('/auth/sign-in'), [push]);
 
   // "Tekrar dene" sonrası durum kutusu yeniden bağlanır; odak kaybolmasın diye ona verilir.
   const [retried, setRetried] = useState(false);
@@ -175,15 +178,22 @@ export default function HomeScreen() {
               {t('home.subtitle')}
             </Text>
           </View>
-          {/* Okuma sırası (Android TalkBack geometrik sıralar): başlık, "Listede gör", durum
-              kartları. Düğme haritanın alt çocuklarında değil, üstteki kartlarda durur. */}
-          <View style={styles.listButton}>
+          {/* Okuma sırası (Android TalkBack geometrik sıralar): başlık, "Listede gör", giriş/hesap,
+              durum kartları. Düğmeler haritanın alt çocuklarında değil, üstteki kartlarda durur. */}
+          <View style={styles.actionRow} pointerEvents="box-none">
             <ActionButton
               icon="list"
               label={t('points.list.open')}
               hint={t('points.list.openHint')}
               onPress={handleOpenList}
               testID="open-points-list"
+            />
+            <ActionButton
+              icon="person"
+              label={user ? t('auth.homeButton.account') : t('auth.homeButton.signIn')}
+              hint={user ? t('auth.homeButton.accountHint') : t('auth.homeButton.signInHint')}
+              onPress={handleOpenAuth}
+              testID="open-auth"
             />
           </View>
           {/* Android'de canlı bölge kapsayıcısı hep bağlı kalır (mesaj yokken yüksekliği 0). */}
@@ -270,9 +280,11 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     backgroundColor: '#FFFFFF',
   },
-  listButton: {
+  actionRow: {
     marginTop: 8,
-    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: space[2],
   },
   cardHighlight: {
     borderWidth: stroke.strong,

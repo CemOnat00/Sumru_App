@@ -12,9 +12,24 @@ export const colors = {
     primary: '#121a2b',
     secondary: '#4a5468',
     link: '#0b4fa0',
+    onAction: '#ffffff',
+  },
+  action: {
+    primary: '#0b4fa0',
+    primaryPressed: '#083b7a',
+    disabled: '#5c667a',
+  },
+  status: {
+    errorBg: '#fdf2f2',
+    errorBorder: '#b91c1c',
+    errorText: '#991b1b',
+    successBg: '#eef8f2',
+    successBorder: '#1b6e42',
+    successText: '#14532d',
   },
   icon: {
     primary: '#121a2b',
+    secondary: '#4a5468',
     onAction: '#ffffff',
   },
   border: {
@@ -25,6 +40,7 @@ export const colors = {
   },
   bg: {
     surface: '#ffffff',
+    subtle: '#f5f7fa',
     inverse: '#121a2b',
   },
 } as const;
