@@ -3,7 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import * as Location from 'expo-location';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { AccessibilityInfo, Dimensions, Platform, StyleSheet } from 'react-native';
+import { AccessibilityInfo, Dimensions, Linking, Platform, StyleSheet } from 'react-native';
 
 import RouteDestinationScreen from '@/app/route/destination';
 import RouteResultScreen from '@/app/route/result';
@@ -283,6 +283,59 @@ describe('başlangıç seçimi (C2, C3)', () => {
     await fireEvent.press(await screen.findByTestId(`start-option-${rekEntrance.id}`));
     await fireEvent.press(screen.getByTestId('start-submit'));
     expect(mockPush).toHaveBeenCalledTimes(1);
+  });
+
+  it('konum izni yokken uyarı şeridi ve "Ayarları aç" gösterilir; düğme uygulama ayarlarını açar', async () => {
+    getPermission.mockResolvedValue({
+      granted: false,
+      status: 'denied',
+      canAskAgain: false,
+    } as never);
+    const openSettings = jest.spyOn(Linking, 'openSettings').mockResolvedValue();
+    await render(<RouteStartScreen />, { wrapper: createWrapper() });
+
+    const banner = await screen.findByTestId('start-location-banner');
+    expect(within(banner).getByText(tr.route.start.bannerDenied)).toBeTruthy();
+    expect(
+      screen.getByLabelText(`${tr.common.status.warning} ${tr.route.start.bannerDenied}`),
+    ).toBeTruthy();
+    const action = screen.getByTestId('start-open-settings');
+    expect(action.props.accessibilityRole).toBe('button');
+    expect(action.props.accessibilityLabel).toBe(tr.map.location.openSettings);
+    expect(action.props.accessibilityHint).toBe(tr.map.location.openSettingsHint);
+    await fireEvent.press(action);
+    expect(openSettings).toHaveBeenCalledTimes(1);
+  });
+
+  it('izin henüz sorulmamışken şerit ve neden yazılıdır; "Bulunduğum yer" devre dışı', async () => {
+    getPermission.mockResolvedValue({
+      granted: false,
+      status: 'undetermined',
+      canAskAgain: true,
+    } as never);
+    await render(<RouteStartScreen />, { wrapper: createWrapper() });
+
+    expect(await screen.findByText(tr.route.start.bannerUndetermined)).toBeTruthy();
+    expect(screen.getByTestId('start-open-settings')).toBeTruthy();
+    expect(screen.getByText(tr.route.start.hereUndeterminedReason)).toBeTruthy();
+    expect(screen.getByTestId('start-option-here').props.accessibilityState.disabled).toBe(true);
+  });
+
+  it('konum servisi kapalıyken servis metni gösterilir', async () => {
+    jest.mocked(Location.hasServicesEnabledAsync).mockResolvedValueOnce(false);
+    await render(<RouteStartScreen />, { wrapper: createWrapper() });
+
+    expect(await screen.findByText(tr.route.start.bannerServicesDisabled)).toBeTruthy();
+    expect(screen.getByText(tr.route.start.hereServicesReason)).toBeTruthy();
+    expect(screen.getByTestId('start-option-here').props.accessibilityState.disabled).toBe(true);
+  });
+
+  it('konum izni varken şerit yok', async () => {
+    await render(<RouteStartScreen />, { wrapper: createWrapper() });
+
+    await screen.findByTestId('start-option-here');
+    expect(screen.queryByTestId('start-location-banner')).toBeNull();
+    expect(screen.getByTestId('start-option-here').props.accessibilityState.disabled).toBeFalsy();
   });
 
   it('hedefle aynı konumdaki yer başlangıç listesinde yok', async () => {
