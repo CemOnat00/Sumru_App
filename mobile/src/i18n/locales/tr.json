@@ -261,7 +261,11 @@
       "turn": "{{turn}} ve {{road}} boyunca {{distance}} ilerleyin.",
       "arrive": "Hedefe ulaştınız: {{destination}}.",
       "already_at_destination": "Zaten hedef noktasındasınız: {{destination}}.",
-      "unknown": "{{road}} boyunca {{distance}} ilerleyin."
+      "unknown": "{{road}} boyunca {{distance}} ilerleyin.",
+      "ramp": "Erişilebilir rampadan {{distance}} ilerleyin.",
+      "rampNamed": "Erişilebilir rampadan ({{name}}) {{distance}} ilerleyin.",
+      "elevator": "Asansörü kullanın.",
+      "elevatorNamed": "Asansörü kullanın ({{name}})."
     },
     "stairsWarning": "Uyarı: bu bölüm merdiven içerir.",
     "roadWithName": "{{name}} ({{type}})",
@@ -288,7 +292,9 @@
       "tertiary": "ana bağlantı yolu",
       "track": "toprak veya servis yolu",
       "cycleway": "bisiklet ve yaya yolu",
-      "yol": "yol"
+      "yol": "yol",
+      "ramp": "rampa",
+      "elevator": "asansör"
     },
     "label": {
       "start": "Başlangıç noktası",
@@ -310,7 +316,9 @@
       "no_route": "Bu iki nokta arasında erişilebilir rota bulunamadı.",
       "building_not_found": "Seçilen bina bulunamadı.",
       "notConfigured": "Şu an rota hesaplanamıyor.",
-      "generic": "Rota hesaplanamadı. Tekrar deneyin."
-    }
+      "generic": "Rota hesaplanamadı. Tekrar deneyin.",
+      "poi_not_found": "Seçilen yer bulunamadı."
+    },
+    "slope": "Eğim yüzde {{value}}."
   }
 }

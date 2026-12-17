@@ -5,6 +5,8 @@ import { formatDistance } from '@/points/distance';
 import type { RouteStep } from './types';
 
 const KNOWN_HIGHWAYS = [
+  'ramp',
+  'elevator',
   'footway',
   'pedestrian',
   'path',
@@ -45,6 +47,12 @@ function roadDescription(step: RouteStep, t: TFunction, a11y: boolean): string {
   return t(a11y ? 'route.roadWithNameA11y' : 'route.roadWithName', { name, type });
 }
 
+function hasKnownTurn(step: RouteStep): boolean {
+  return [step.turn, step.instruction_params?.turn].some((c) =>
+    (TURN_CODES as readonly string[]).includes(c as string),
+  );
+}
+
 function turnLabel(step: RouteStep, t: TFunction): string {
   const code = [step.turn, step.instruction_params?.turn].find((c) =>
     (TURN_CODES as readonly string[]).includes(c as string),
@@ -74,6 +82,8 @@ function sentence(step: RouteStep, t: TFunction, a11y: boolean): string {
   }
   const road = roadDescription(step, t, a11y);
   const distance = formatDistance(step.distance_m ?? params.distance_m ?? 0, t, a11y);
+  const place = filled(step.road_name ?? params.road_name);
+  const slope = step.slope_pct ?? params.slope_pct;
   switch (step.instruction_key) {
     case 'route.step.start':
       return t('route.step.start', {
@@ -85,8 +95,19 @@ function sentence(step: RouteStep, t: TFunction, a11y: boolean): string {
       return t('route.step.straight', { road: capitalize(road), distance });
     case 'route.step.turn':
       return t('route.step.turn', { turn: turnLabel(step, t), road, distance });
+    case 'route.step.ramp': {
+      const text = place
+        ? t('route.step.rampNamed', { distance, name: place })
+        : t('route.step.ramp', { distance });
+      return typeof slope === 'number' ? `${text} ${t('route.slope', { value: slope })}` : text;
+    }
+    case 'route.step.elevator':
+      return place ? t('route.step.elevatorNamed', { name: place }) : t('route.step.elevator');
     default:
-      return t('route.step.unknown', { road: capitalize(road), distance });
+      // Bilinmeyen anahtar (sunucu yeni adım türü eklemiş olabilir): dönüş + mesafeden genel cümle.
+      return hasKnownTurn(step)
+        ? t('route.step.turn', { turn: turnLabel(step, t), road, distance })
+        : t('route.step.unknown', { road: capitalize(road), distance });
   }
 }
 

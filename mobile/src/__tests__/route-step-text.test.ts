@@ -79,9 +79,9 @@ describe('buildStepText', () => {
     expect(text.startsWith('Sola dönün')).toBe(true);
   });
 
-  it('11 yol türü + bilinmeyen ve null "yol"', () => {
+  it('13 yol türü + bilinmeyen ve null "yol"', () => {
     const keys = Object.keys(tr.route.highway).filter((k) => k !== 'yol');
-    expect(keys).toHaveLength(11);
+    expect(keys).toHaveLength(13); // SQL'deki 11 eşleme + ramp + elevator
     for (const k of keys) {
       const text = buildStepText(step({ highway: k, highway_key: k }), t);
       expect(text.toLowerCase()).toContain((tr.route.highway as Record<string, string>)[k]);
@@ -117,9 +117,56 @@ describe('buildStepText', () => {
     expect(buildStepA11yText(s, t)).not.toMatch(/\bkm\b|\d m\b/);
   });
 
-  it('bilinmeyen instruction_key yedek cümle üretir', () => {
-    const text = buildStepText(step({ instruction_key: 'route.step.x' as never }), t);
+  it('bilinmeyen instruction_key: dönüş + mesafeden genel cümle, çökmez', () => {
+    const text = buildStepText(step({ instruction_key: 'route.step.x' as never, turn: 'left' }), t);
+    expect(text).toBe('Sola dönün ve yaya yolu boyunca 120 m ilerleyin.');
+    expect(buildStepA11yText(step({ instruction_key: 'route.step.x' as never }), t)).toBe(
+      'Düz ilerleyin ve yaya yolu boyunca 120 metre ilerleyin.',
+    );
+  });
+
+  it('bilinmeyen anahtar ve bilinmeyen dönüş: yalnızca yol + mesafe', () => {
+    const text = buildStepText(
+      step({ instruction_key: 'route.step.x' as never, turn: 'zigzag' as never }),
+      t,
+    );
     expect(text).toBe('Yaya yolu boyunca 120 m ilerleyin.');
+  });
+
+  it('eksik alanlarla (params/highway yok) çökmez', () => {
+    const bare = { step_no: 1, turn: 'arrive', instruction_key: 'route.step.start' } as never;
+    expect(() => buildStepText(bare, t)).not.toThrow();
+    expect(() =>
+      buildStepA11yText({ ...(bare as object), instruction_key: 'x' } as never, t),
+    ).not.toThrow();
+  });
+
+  it('ramp: eğim varsa "Eğim yüzde 6", ad varsa parantezde', () => {
+    const base = {
+      instruction_key: 'route.step.ramp' as const,
+      highway: 'ramp',
+      highway_key: 'ramp',
+    };
+    expect(buildStepText(step({ ...base, distance_m: 18 }), t)).toBe(
+      'Erişilebilir rampadan 18 m ilerleyin.',
+    );
+    expect(buildStepA11yText(step({ ...base, distance_m: 18, slope_pct: 6 }), t)).toBe(
+      'Erişilebilir rampadan 18 metre ilerleyin. Eğim yüzde 6.',
+    );
+    expect(
+      buildStepText(
+        step({ ...base, distance_m: 18, road_name: 'Yan rampa', params: { slope_pct: 5 } }),
+        t,
+      ),
+    ).toBe('Erişilebilir rampadan (Yan rampa) 18 m ilerleyin. Eğim yüzde 5.');
+  });
+
+  it('elevator: ad varsa parantezde', () => {
+    const base = { instruction_key: 'route.step.elevator' as const };
+    expect(buildStepText(step(base), t)).toBe('Asansörü kullanın.');
+    expect(buildStepText(step({ ...base, road_name: 'Dış asansör' }), t)).toBe(
+      'Asansörü kullanın (Dış asansör).',
+    );
   });
 });
 
