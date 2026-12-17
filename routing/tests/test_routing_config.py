@@ -11,6 +11,7 @@ REPO_ROOT = ROUTING_ROOT.parent
 sys.path.insert(0, str(ROUTING_ROOT / "scripts"))
 
 import import_to_pgrouting as imp  # noqa: E402
+import sensitivity_analysis as sa  # noqa: E402
 
 
 class RoutingConfigAndClassificationTests(unittest.TestCase):
@@ -74,6 +75,47 @@ class RoutingConfigAndClassificationTests(unittest.TestCase):
         res_raised = imp.classify_edge({"highway": "footway", "kerb": "raised"}, self.cfg)
         self.assertEqual(res_raised["curb_height_cm"], 15.0)
         self.assertEqual(res_raised["status"], "impassable")
+
+    def test_profile_parameterized_config_and_standart_profile(self):
+        profiles = self.cfg["profiles"]
+        self.assertTrue(profiles["hareket_kisitli"]["enabled"])
+        self.assertTrue(profiles["standart"]["enabled"])
+        self.assertFalse(profiles["gorme_engelli"]["enabled"])
+        self.assertEqual(
+            profiles["hareket_kisitli"]["incline_percent"],
+            self.cfg["routing_thresholds"]["incline_percent"],
+        )
+        # Same stairs edge is impassable for hareket_kisitli but passable for standart
+        res_hk = imp.classify_edge({"highway": "steps"}, self.cfg, profile="hareket_kisitli")
+        res_std = imp.classify_edge({"highway": "steps"}, self.cfg, profile="standart")
+        self.assertEqual(res_hk["status"], "impassable")
+        self.assertEqual(res_std["status"], "passable")
+        self.assertEqual(res_std["fwd_mult"], 1.0)
+
+    def test_sensitivity_analysis_plus_minus_20_percent_without_code_change(self):
+        # -20% stricter: incline impassable_min drops from 8.1% -> 6.48%, blocking a 6.5% slope
+        strict_cfg = sa.scale_profile_thresholds(self.cfg, -0.20)
+        self.assertAlmostEqual(
+            strict_cfg["profiles"]["hareket_kisitli"]["incline_percent"]["impassable_min"],
+            6.48,
+            places=2,
+        )
+        res_base_65 = imp.classify_edge({"highway": "footway", "incline": "+6.5%"}, self.cfg)
+        res_strict_65 = imp.classify_edge({"highway": "footway", "incline": "+6.5%"}, strict_cfg)
+        self.assertEqual(res_base_65["status"], "difficult")
+        self.assertEqual(res_strict_65["status"], "impassable")
+
+        # +20% looser: incline impassable_min rises from 8.1% -> 9.72%, allowing a 9.0% slope as difficult
+        loose_cfg = sa.scale_profile_thresholds(self.cfg, 0.20)
+        self.assertAlmostEqual(
+            loose_cfg["profiles"]["hareket_kisitli"]["incline_percent"]["impassable_min"],
+            9.72,
+            places=2,
+        )
+        res_base_90 = imp.classify_edge({"highway": "footway", "incline": "+9.0%"}, self.cfg)
+        res_loose_90 = imp.classify_edge({"highway": "footway", "incline": "+9.0%"}, loose_cfg)
+        self.assertEqual(res_base_90["status"], "impassable")
+        self.assertEqual(res_loose_90["status"], "difficult")
 
 
 if __name__ == "__main__":

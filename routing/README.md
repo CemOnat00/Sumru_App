@@ -36,7 +36,7 @@ python scripts/build_preview_map.py --campus-slug ktu-kanuni
 ## 2. Supabase'e Taşıma
 
 Şema, RPC fonksiyonları ve 5 odak bina + 10 giriş verisi artık doğrudan standart Supabase dosyalarındadır:
-* Migration'lar: `supabase/migrations/20261207135052_routing_schema_init.sql` ve `supabase/migrations/20261207135144_routing_rpc_calculate_route.sql`
+* Migration'lar: `supabase/migrations/20261207135052_routing_schema_init.sql`, `20261207135144_routing_rpc_calculate_route.sql` ve `20261217120000_t66_t67_cost_function_and_route_api.sql`
 * Kampüs + 5 odak bina + 10 giriş seed verisi: `supabase/seed.sql`
 
 Migration ve seed uygulandıktan sonra yalnızca `routing.*` yaya grafını yüklemek için `.env.example` dosyasını `routing/.env` olarak kopyalayıp Supabase `DATABASE_URL` değerini girin (`.env` git'e girmez):
@@ -49,13 +49,16 @@ python routing/scripts/import_to_pgrouting.py \
 ## 3. Supabase RPC Sözleşmesi (`T-16` / `T-67`)
 
 * **`public.calculate_route(p_campus_slug, p_start_lat, p_start_lng, p_end_lat, p_end_lng, p_profile DEFAULT 'hareket_kisitli')`**
+* **`public.calculate_route_to_poi(p_campus_slug, p_start_lat, p_start_lng, p_poi_id, p_profile DEFAULT 'hareket_kisitli')`**
 * **`public.calculate_route_between_buildings(p_campus_slug, p_start_building_code, p_end_building_code, p_profile DEFAULT 'hareket_kisitli')`**
 * **Yetki:** `SECURITY DEFINER`, `GRANT EXECUTE ... TO anon, authenticated`.
-* **Profiller:** `'hareket_kisitli'` (varsayılan, `is_stairs = TRUE` ve geçilemez kenarları dışlar) ve `'standart'` (H1 kıyaslama). Diğer profiller (ör. `'gorme_engelli'`) için açık `SQLSTATE 22023` hatası döner.
-* **Hata anahtarları (`error.details`):** `route.error.invalid_profile`, `route.error.invalid_coordinates`, `route.error.campus_not_found`, `route.error.out_of_campus`, `route.error.too_far_from_path`, `route.error.no_route`, `route.error.building_not_found`. Başlangıç ve bitiş aynı noktadaysa hata yerine 0 m varış (`already_at_destination: true`) yanıtı döner.
-* **i18n uyumu:** Her adım yapılandırılmış alanlar (`turn`, `highway_key`, `road_name`, `distance_m`, `is_steps`, `instruction_key`, `instruction_params`) içerir; mobil uygulama metni kendi i18n dosyasından kurar, `instruction` alanı Türkçe yedek metindir.
+* **Profiller:** `'hareket_kisitli'` (varsayılan, `is_stairs = TRUE` ve geçilemez kenarları dışlar, onaylı rampa/asansörleri geçiş olarak kullanır) ve `'standart'` (H1 kıyaslama). Diğer profiller (ör. `'gorme_engelli'`) için açık `SQLSTATE 22023` hatası döner.
+* **Hata anahtarları (`error.details`):** `route.error.invalid_profile`, `route.error.invalid_coordinates`, `route.error.campus_not_found`, `route.error.out_of_campus`, `route.error.too_far_from_path`, `route.error.no_route`, `route.error.building_not_found`, `route.error.poi_not_found`. Başlangıç ve bitiş aynı noktadaysa hata yerine 0 m varış (`already_at_destination: true`) yanıtı döner.
+* **Duyarlılık analizi (`T-66`):** `python routing/scripts/sensitivity_analysis.py --campus-slug ktu-kanuni` komutu eşikleri kod değiştirmeden `-20% / 0% / +20%` ölçekleyerek rota değişimini raporlar.
+* **i18n uyumu:** Her adım yapılandırılmış alanlar (`turn`, `highway_key`, `road_name`, `distance_m`, `is_steps`, `accessibility_feature`, `instruction_key`, `instruction_params`) içerir; mobil uygulama metni kendi i18n dosyasından kurar, `instruction` alanı sesle okunabilir Türkçe yedek metindir.
 * **H1 Kıyaslama Ölçütü (`KTU-REK` → `KTU-EEMBM`):** `standart` = **723,4 m** (2 merdiven, 17 adım) vs. `hareket_kisitli` = **844,6 m** (0 merdiven, 8 adım).
 
 ## 4. Belgeler
+* Rotalama API Sözleşmesi (`T-67`, TypeScript tipleri, i18n anahtarları ve hata kodları): [docs/ROTA_API_SOZLESMESI.md](docs/ROTA_API_SOZLESMESI.md)
 * Motor seçimi (Trabzon ölçeği + yeni kampüs kolaylığı): [docs/MOTOR_KARARI.md](docs/MOTOR_KARARI.md)
 * 5 odak bina, ana/erişilebilir girişler ve 18 noktalı saha planı: [docs/HEDEF_BINALAR_VE_SAHA_PLANI.md](docs/HEDEF_BINALAR_VE_SAHA_PLANI.md)

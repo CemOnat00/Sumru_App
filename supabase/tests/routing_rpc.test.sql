@@ -12,6 +12,9 @@
 --   5) Makine okunur PG_EXCEPTION_DETAIL hata anahtarları (route.error.*)
 --   6) Aynı konum / aynı bina -> 0 m varış yanıtı (already_at_destination = true)
 --   7) İsteğe bağlı canlı KTÜ yapısal duman testi
+--   9) [T-66] Onaylı rampa/asansör grafa geçiş ekleme (pending/rejected dışlama + dik rampa engeli)
+--  10) [T-66] %20 eşik duyarlılık analizi (recompute_edge_costs ile kod değiştirmeden rota değişimi)
+--  11) [T-67] calculate_route_to_poi (profile göre erişilebilir giriş seçimi, poi_not_found, yetki)
 --
 -- Çalıştırma: psql -v ON_ERROR_STOP=1 -f supabase/tests/routing_rpc.test.sql
 
@@ -217,10 +220,23 @@ BEGIN
   -- Ayar tabanlı eşikler: max_snap = 40 m, hareket_kisitli = 40 m/dk, standart = 80 m/dk
   INSERT INTO routing.campus_graph_meta (
     campus_id, thresholds_standard, main_raw_component_id, main_wheelchair_component_id,
-    max_snap_distance_m, same_location_tolerance_m, profile_speeds_m_per_min
+    max_snap_distance_m, same_location_tolerance_m, profile_speeds_m_per_min, thresholds_config
   ) VALUES (
     v_cid, 'TS 9111 Test', 1, 1,
-    40.0, 1.0, '{"hareket_kisitli": 40.0, "standart": 80.0}'::jsonb
+    40.0, 1.0, '{"hareket_kisitli": 40.0, "standart": 80.0}'::jsonb,
+    '{
+      "profiles": {
+        "hareket_kisitli": {
+          "enabled": true,
+          "approved_point_attach_radius_m": 25.0,
+          "width_cm": {"passable_min": 100.0, "difficult_min": 76.0, "impassable_max": 75.9},
+          "incline_percent": {"passable_max": 5.0, "difficult_max": 8.0, "impassable_min": 8.1},
+          "step_height_cm": {"no_ramp_passable_max": 1.3, "with_ramp_passable_max": 3.0, "impassable_min": 3.1},
+          "cost_multipliers": {"passable": 1.0, "unknown": 1.2, "difficult": 2.5, "impassable": -1.0, "min_edge_cost_m": 0.1},
+          "slope_direction_multipliers": {"uphill_passable": 1.15, "downhill_passable": 1.0, "uphill_difficult": 3.0, "downhill_difficult": 2.0}
+        }
+      }
+    }'::jsonb
   );
 END $$;
 
@@ -501,6 +517,263 @@ BEGIN
         -- CI'da OSM grafı yüklenmediğinde ktu-kanuni için campus_graph_meta boş olur; normaldir.
         NULL;
     END;
+  END IF;
+END $$;
+
+-- =============================================================================
+-- Test 9 [T-66]: Onaylı rampa grafa geçiş olarak eklenir; pending/rejected/dik rampa dışlanır
+-- =============================================================================
+RESET ROLE;
+
+DO $$
+DECLARE
+  v_cid UUID;
+  v_ramp_id UUID;
+  v_res_pending JSONB;
+  v_res_approved JSONB;
+  v_res_steep JSONB;
+  v_res_rejected JSONB;
+  v_has_ramp_step BOOLEAN;
+BEGIN
+  SELECT id INTO v_cid FROM public.campuses WHERE slug = 'test-routing-fixture';
+
+  -- 9a: 'pending' rampa merdiven kestirmesini açmamalı (rota hâlâ 200 m kuzey yolu)
+  INSERT INTO public.accessibility_points (campus_id, type, location, description, status, slope_pct, width_cm)
+  VALUES (
+    v_cid, 'ramp',
+    extensions.ST_SetSRID(extensions.ST_MakePoint(39.7020, 40.9050), 4326),
+    'Merdiven yanı test rampası', 'pending', 4.0, 130.0
+  )
+  RETURNING id INTO v_ramp_id;
+
+  v_res_pending := public.calculate_route_between_buildings('test-routing-fixture', 'TST-A', 'TST-B', 'hareket_kisitli');
+  IF (v_res_pending->'summary'->>'total_distance_m')::numeric <> 200.0
+     OR (v_res_pending->'summary'->>'ramps_count')::int <> 0 THEN
+    RAISE EXCEPTION 'FAIL [9a]: pending ramp must NOT be used for routing (got dist=%, ramps=%)',
+      v_res_pending->'summary'->>'total_distance_m', v_res_pending->'summary'->>'ramps_count';
+  END IF;
+
+  -- 9b: Rampa 'approved' olduğunda tetikleyici grafa doğrulanmış rampa kenarını eklemeli
+  UPDATE public.accessibility_points SET status = 'approved' WHERE id = v_ramp_id;
+
+  v_res_approved := public.calculate_route_between_buildings('test-routing-fixture', 'TST-A', 'TST-B', 'hareket_kisitli');
+  IF (v_res_approved->'summary'->>'steps_segments_count')::int <> 0 THEN
+    RAISE EXCEPTION 'FAIL [9b]: approved ramp route must still have 0 stairs';
+  END IF;
+  IF (v_res_approved->'summary'->>'ramps_count')::int <> 1 THEN
+    RAISE EXCEPTION 'FAIL [9b]: approved ramp route must report ramps_count = 1 (got %)', v_res_approved->'summary'->>'ramps_count';
+  END IF;
+  IF (v_res_approved->'summary'->>'total_distance_m')::numeric >= 195.0 THEN
+    RAISE EXCEPTION 'FAIL [9b]: approved ramp should bypass stairs shortcut (<195m), got %', v_res_approved->'summary'->>'total_distance_m';
+  END IF;
+
+  SELECT EXISTS (
+    SELECT 1
+    FROM jsonb_array_elements(v_res_approved->'written_steps') s
+    WHERE s->>'instruction_key' = 'route.step.ramp'
+      AND s->>'accessibility_feature' = 'ramp'
+      AND s->>'accessibility_point_id' = v_ramp_id::text
+  ) INTO v_has_ramp_step;
+  IF NOT v_has_ramp_step THEN
+    RAISE EXCEPTION 'FAIL [9b]: written_steps must expose dedicated route.step.ramp step: %', v_res_approved->'written_steps';
+  END IF;
+
+  -- 9c: Onaylı bile olsa TS 9111 üstü dik rampa (%12.0 >= %8.1) geçilemez kalmalı
+  UPDATE public.accessibility_points SET slope_pct = 12.0 WHERE id = v_ramp_id;
+
+  v_res_steep := public.calculate_route_between_buildings('test-routing-fixture', 'TST-A', 'TST-B', 'hareket_kisitli');
+  IF (v_res_steep->'summary'->>'ramps_count')::int <> 0
+     OR (v_res_steep->'summary'->>'total_distance_m')::numeric <> 200.0 THEN
+    RAISE EXCEPTION 'FAIL [9c]: overly steep approved ramp (12%%) must be impassable per TS 9111 (got dist=%, ramps=%)',
+      v_res_steep->'summary'->>'total_distance_m', v_res_steep->'summary'->>'ramps_count';
+  END IF;
+
+  -- 9d: Rampa reddedildiğinde sentetik geçiş kenarı tamamen temizlenmeli
+  UPDATE public.accessibility_points SET status = 'rejected', slope_pct = 4.0 WHERE id = v_ramp_id;
+
+  v_res_rejected := public.calculate_route_between_buildings('test-routing-fixture', 'TST-A', 'TST-B', 'hareket_kisitli');
+  IF (v_res_rejected->'summary'->>'ramps_count')::int <> 0
+     OR EXISTS (SELECT 1 FROM routing.outdoor_edges WHERE accessibility_point_id = v_ramp_id) THEN
+    RAISE EXCEPTION 'FAIL [9d]: rejected ramp edge must be removed from routing.outdoor_edges';
+  END IF;
+END $$;
+
+-- =============================================================================
+-- Test 10 [T-66]: %20 eşik duyarlılık analizi (recompute_edge_costs ile kod değiştirmeden)
+-- =============================================================================
+DO $$
+DECLARE
+  v_cid UUID;
+  v_strict_cfg JSONB;
+  v_loose_cfg JSONB;
+  v_south_edge_count INT;
+  v_strict_res JSONB;
+  v_loose_res JSONB;
+  v_dn_strict JSONB;
+  v_dn_loose JSONB;
+BEGIN
+  SELECT id INTO v_cid FROM public.campuses WHERE slug = 'test-routing-fixture';
+
+  -- Güney yokuşu (%6.5 eğim, toplam 140m). Kıyas için güney kenarını 45m+45m=90m'ye çekip
+  -- 0% bazında iniş maliyetini 90*2.0=180 (< 200 kuzey), -20% sıkı eşikte (impassable_min=6.48%) geçilemez yap.
+  UPDATE routing.outdoor_edges
+  SET length_m = 45.0
+  WHERE campus_id = v_cid AND road_name = 'Güney Yokuşu';
+
+  -- Baz TS 9111 (0%): %6.5 <= 8.0% -> iniş (TST-B -> TST-A) güneyi seçer (90 m)
+  PERFORM routing.recompute_edge_costs(v_cid);
+  v_dn_loose := public.calculate_route_between_buildings('test-routing-fixture', 'TST-B', 'TST-A', 'hareket_kisitli');
+  IF (v_dn_loose->'summary'->>'total_distance_m')::numeric <> 90.0 THEN
+    RAISE EXCEPTION 'FAIL [10a]: baseline TS 9111 downhill should pick 90m south slope (got %)', v_dn_loose->'summary'->>'total_distance_m';
+  END IF;
+
+  -- -20% sıkı eşik: incline impassable_min = 6.48% -> %6.5 eğim geçilemez olur -> rota 200m kuzeye kayar!
+  v_strict_cfg := '{
+    "profiles": {
+      "hareket_kisitli": {
+        "width_cm": {"passable_min": 80.0, "difficult_min": 60.8, "impassable_max": 60.72},
+        "incline_percent": {"passable_max": 4.0, "difficult_max": 6.4, "impassable_min": 6.48},
+        "step_height_cm": {"no_ramp_passable_max": 1.04, "with_ramp_passable_max": 2.4, "impassable_min": 2.48},
+        "cost_multipliers": {"passable": 1.0, "unknown": 1.2, "difficult": 2.5, "impassable": -1.0, "min_edge_cost_m": 0.1},
+        "slope_direction_multipliers": {"uphill_passable": 1.15, "downhill_passable": 1.0, "uphill_difficult": 3.0, "downhill_difficult": 2.0}
+      }
+    }
+  }'::jsonb;
+
+  v_strict_res := routing.recompute_edge_costs(v_cid, v_strict_cfg, FALSE);
+  v_dn_strict := public.calculate_route_between_buildings('test-routing-fixture', 'TST-B', 'TST-A', 'hareket_kisitli');
+  IF (v_dn_strict->'summary'->>'total_distance_m')::numeric <> 200.0 THEN
+    RAISE EXCEPTION 'FAIL [10b]: -20%% stricter threshold must block 6.5%% slope and reroute to 200m north (got %)',
+      v_dn_strict->'summary'->>'total_distance_m';
+  END IF;
+
+  -- +20% gevşek eşik: incline passable_max = 6.0%, impassable_min = 9.72% -> 6.5% tekrar açılır (90 m)
+  v_loose_cfg := '{
+    "profiles": {
+      "hareket_kisitli": {
+        "width_cm": {"passable_min": 120.0, "difficult_min": 91.2, "impassable_max": 91.08},
+        "incline_percent": {"passable_max": 6.0, "difficult_max": 9.6, "impassable_min": 9.72},
+        "step_height_cm": {"no_ramp_passable_max": 1.56, "with_ramp_passable_max": 3.6, "impassable_min": 3.72},
+        "cost_multipliers": {"passable": 1.0, "unknown": 1.2, "difficult": 2.5, "impassable": -1.0, "min_edge_cost_m": 0.1},
+        "slope_direction_multipliers": {"uphill_passable": 1.15, "downhill_passable": 1.0, "uphill_difficult": 3.0, "downhill_difficult": 2.0}
+      }
+    }
+  }'::jsonb;
+
+  v_loose_res := routing.recompute_edge_costs(v_cid, v_loose_cfg, FALSE);
+  SELECT COUNT(*) INTO v_south_edge_count
+  FROM routing.outdoor_edges
+  WHERE campus_id = v_cid AND road_name = 'Güney Yokuşu' AND wheelchair_cost > 0;
+  IF v_south_edge_count <> 2 THEN
+    RAISE EXCEPTION 'FAIL [10c]: +20%% relaxed threshold must reopen both south edges';
+  END IF;
+
+  -- Baz eşiğe geri dön
+  PERFORM routing.recompute_edge_costs(v_cid);
+END $$;
+
+-- =============================================================================
+-- Test 11 [T-67]: calculate_route_to_poi + erişilebilir giriş seçimi + poi_not_found + yetkiler
+-- =============================================================================
+DO $$
+DECLARE
+  v_cid UUID;
+  v_b_b UUID;
+  v_main_ent UUID;
+  v_acc_ent UUID;
+  v_poi_id UUID;
+BEGIN
+  SELECT id INTO v_cid FROM public.campuses WHERE slug = 'test-routing-fixture';
+  SELECT id INTO v_b_b FROM public.buildings WHERE campus_id = v_cid AND code = 'TST-B';
+
+  DELETE FROM public.building_entrances WHERE building_id = v_b_b;
+
+  INSERT INTO public.building_entrances (building_id, label, location, is_main, is_accessible)
+  VALUES (
+    v_b_b, 'Ana Giriş (Merdivenli)',
+    extensions.ST_SetSRID(extensions.ST_MakePoint(39.7030, 40.9050), 4326),
+    TRUE, FALSE
+  ) RETURNING id INTO v_main_ent;
+
+  INSERT INTO public.building_entrances (building_id, label, location, is_main, is_accessible)
+  VALUES (
+    v_b_b, 'Erişilebilir Yan Giriş',
+    extensions.ST_SetSRID(extensions.ST_MakePoint(39.7029, 40.9051), 4326),
+    FALSE, TRUE
+  ) RETURNING id INTO v_acc_ent;
+
+  INSERT INTO public.pois (campus_id, building_id, default_entrance_id, name, category, location)
+  VALUES (
+    v_cid, v_b_b, v_main_ent, 'Test Kütüphanesi POI', 'library',
+    extensions.ST_SetSRID(extensions.ST_MakePoint(39.7030, 40.9050), 4326)
+  ) RETURNING id INTO v_poi_id;
+
+  PERFORM set_config('app.test_poi_id', v_poi_id::text, TRUE);
+END $$;
+
+SET LOCAL ROLE anon;
+
+DO $$
+DECLARE
+  v_poi_id UUID := current_setting('app.test_poi_id')::uuid;
+  v_hk JSONB;
+  v_std JSONB;
+  v_last_step JSONB;
+  v_detail TEXT;
+BEGIN
+  -- 11a: hareket_kisitli POI'nin varsayılan girişi erişilebilir olmasa bile binanın erişilebilir girişini seçmeli
+  v_hk := public.calculate_route_to_poi('test-routing-fixture', 40.9050, 39.7010, v_poi_id, 'hareket_kisitli');
+  IF (v_hk->'end'->>'poi_id') <> v_poi_id::text
+     OR (v_hk->'end'->>'entrance_label') <> 'Erişilebilir Yan Giriş'
+     OR (v_hk->'end'->>'entrance_is_accessible')::boolean IS DISTINCT FROM TRUE THEN
+    RAISE EXCEPTION 'FAIL [11a]: hareket_kisitli calculate_route_to_poi must select accessible entrance (got %)', v_hk->'end';
+  END IF;
+
+  v_last_step := v_hk->'written_steps'->(jsonb_array_length(v_hk->'written_steps') - 1);
+  IF v_last_step->>'instruction_key' <> 'route.step.arrive'
+     OR (v_last_step->'instruction_params'->>'entrance_label') <> 'Erişilebilir Yan Giriş'
+     OR POSITION('Erişilebilir Yan Giriş' IN v_last_step->>'instruction') = 0 THEN
+    RAISE EXCEPTION 'FAIL [11a]: arrive step must announce selected entrance: %', v_last_step;
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM jsonb_array_elements(v_hk->'important_points') p
+    WHERE p->>'type' = 'entrance' AND p->>'label' = 'Erişilebilir Yan Giriş'
+  ) THEN
+    RAISE EXCEPTION 'FAIL [11a]: important_points must include destination entrance: %', v_hk->'important_points';
+  END IF;
+
+  -- 11b: standart profil POI'nin varsayılan (ana) girişini seçmeli
+  v_std := public.calculate_route_to_poi('test-routing-fixture', 40.9050, 39.7010, v_poi_id, 'standart');
+  IF (v_std->'end'->>'entrance_label') <> 'Ana Giriş (Merdivenli)' THEN
+    RAISE EXCEPTION 'FAIL [11b]: standart calculate_route_to_poi should use default entrance (got %)', v_std->'end';
+  END IF;
+
+  -- 11c: Bilinmeyen POI UUID -> P0002 / route.error.poi_not_found
+  BEGIN
+    PERFORM public.calculate_route_to_poi(
+      'test-routing-fixture', 40.9050, 39.7010,
+      '00000000-0000-0000-0000-000000000099'::uuid, 'hareket_kisitli'
+    );
+    RAISE EXCEPTION 'FAIL [11c]: Expected poi_not_found to fail';
+  EXCEPTION WHEN SQLSTATE 'P0002' THEN
+    GET STACKED DIAGNOSTICS v_detail = PG_EXCEPTION_DETAIL;
+    IF v_detail IS DISTINCT FROM 'route.error.poi_not_found' THEN
+      RAISE EXCEPTION 'FAIL [11c]: Expected DETAIL route.error.poi_not_found, got "%"', v_detail;
+    END IF;
+  END;
+END $$;
+
+RESET ROLE;
+
+-- 11d: İç rotalama fonksiyonları anon/authenticated tarafından doğrudan çağrılamamalı
+DO $$
+BEGIN
+  IF has_function_privilege('anon', 'routing.recompute_edge_costs(uuid,jsonb,boolean)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'routing.recompute_edge_costs(uuid,jsonb,boolean)', 'EXECUTE')
+     OR has_function_privilege('anon', 'routing.sync_approved_accessibility_points(uuid,jsonb)', 'EXECUTE')
+     OR has_function_privilege('anon', 'routing._trg_sync_accessibility_point_to_graph()', 'EXECUTE') THEN
+    RAISE EXCEPTION 'FAIL [11d]: internal routing functions must NOT be executable by anon/authenticated';
   END IF;
 END $$;
 
