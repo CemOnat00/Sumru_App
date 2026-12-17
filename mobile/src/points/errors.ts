@@ -16,6 +16,9 @@ export const ERROR_KEY_DESCRIPTION_REQUIRED = 'points.add.errors.descriptionRequ
 export const ERROR_KEY_DESCRIPTION_TOO_LONG = 'points.add.errors.descriptionTooLong';
 export const ERROR_KEY_MAX_PHOTOS = 'points.add.errors.maxPhotosReached';
 export const ERROR_KEY_INVALID_PHOTO = 'points.add.errors.invalidPhoto';
+export const ERROR_KEY_SUBMIT_FAILED = 'points.add.errors.submitFailed';
+export const ERROR_KEY_PHOTO_TOO_LARGE = 'points.add.errors.photoTooLarge';
+export const ERROR_KEY_PHOTO_UNREADABLE = 'points.add.errors.photoUnreadable';
 
 const NETWORK_PATTERN = /Network request failed|Failed to fetch|timed out/i;
 
@@ -87,4 +90,27 @@ export function isNetworkError(error: unknown): boolean {
 
 export function isNearbyDuplicateError(error: unknown): boolean {
   return errorMessageKey(error) === ERROR_KEY_NEARBY_DUPLICATE;
+}
+
+// Nokta oluşturuldu ama fotoğraf yükleme/bağlama yarıda kaldı: ekran `pointId`'yi tutar ve
+// "Tekrar dene" yalnızca eksik fotoğrafları tamamlar (nokta ikinci kez oluşturulmaz).
+export class PartialSubmitError extends PointsApiError {
+  readonly pointId: string;
+  readonly uploadedPhotoIds: readonly string[];
+
+  constructor(cause: PointsApiError, pointId: string, uploadedPhotoIds: readonly string[]) {
+    super(cause.i18nKey);
+    this.name = 'PartialSubmitError';
+    this.pointId = pointId;
+    this.uploadedPhotoIds = uploadedPhotoIds;
+  }
+}
+
+export function isPartialSubmitError(error: unknown): error is PartialSubmitError {
+  return error instanceof PartialSubmitError;
+}
+
+// Yerel dosya okunamadı/küçültülemedi: ağ hatası değildir, taslak kaydedilmez.
+export function isLocalPhotoError(error: unknown): boolean {
+  return errorMessageKey(error) === ERROR_KEY_PHOTO_UNREADABLE;
 }

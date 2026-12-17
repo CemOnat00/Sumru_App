@@ -1,3 +1,4 @@
+import { PHOTO_ALLOWED_MIME_TYPES, PHOTO_MAX_BYTES } from '@/config/add-point';
 import { CAMPUS_SLUG, isWithinCampusBbox } from '@/config/campus';
 import { isFixtureSource } from '@/config/data-source';
 import { getSupabase } from '@/lib/supabase';
@@ -11,6 +12,9 @@ import {
   ERROR_KEY_NEARBY_DUPLICATE,
   ERROR_KEY_NOT_CONFIGURED,
   ERROR_KEY_OUTSIDE_CAMPUS,
+  ERROR_KEY_PHOTO_TOO_LARGE,
+  ERROR_KEY_PHOTO_UNREADABLE,
+  PartialSubmitError,
   PointsApiError,
   toPointsApiError,
 } from './errors';
@@ -36,6 +40,11 @@ const ALLOWED_MIME_EXTENSIONS: Record<string, string> = {
   'image/jpg': 'jpg',
   'image/png': 'png',
   'image/webp': 'webp',
+};
+const CONTENT_TYPE_BY_EXTENSION: Record<string, (typeof PHOTO_ALLOWED_MIME_TYPES)[number]> = {
+  jpg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
 };
 
 // Fixture modunda (EXPO_PUBLIC_DATA_SOURCE != live) yeni eklenen noktalar bellekte tutulur
@@ -69,9 +78,11 @@ export function toBboxRow(p: PointDetailRow): BboxPointRow {
   };
 }
 
+// MIME türü verilmişse yalnızca jpeg/png/webp kabul edilir; tür boşsa dosya uzantısına bakılır.
 export function resolvePhotoExtension(mimeType: string, uri?: string): string | null {
   const normalized = mimeType.trim().toLowerCase();
   if (ALLOWED_MIME_EXTENSIONS[normalized]) return ALLOWED_MIME_EXTENSIONS[normalized];
+  if (normalized) return null;
   if (uri) {
     const ext = uri.split('?')[0].split('.').pop()?.toLowerCase();
     if (ext === 'jpeg' || ext === 'jpg') return 'jpg';
@@ -226,18 +237,47 @@ export async function createAccessibilityPoint(
   }
 }
 
+export interface PreparedPhoto {
+  ext: string;
+  contentType: string;
+  bytes: ArrayBuffer | null;
+}
+
+// Yükleme öncesi doğrulama: MIME türü (jpeg/png/webp) ve boyut (en fazla 5 MB). Yerel dosya okunamazsa
+// bu bir ağ hatası değildir ("fotoğraf okunamadı"); taslak kaydedilmez.
+export async function preparePhotoForUpload(photo: DraftPhoto): Promise<PreparedPhoto> {
+  const ext = resolvePhotoExtension(photo.mimeType, photo.uri);
+  if (!ext) throw new PointsApiError(ERROR_KEY_INVALID_PHOTO);
+  const contentType = CONTENT_TYPE_BY_EXTENSION[ext];
+
+  if (isFixtureSource()) return { ext, contentType, bytes: null };
+
+  let bytes: ArrayBuffer;
+  try {
+    const response = await fetch(photo.uri);
+    bytes = await response.arrayBuffer();
+  } catch {
+    throw new PointsApiError(ERROR_KEY_PHOTO_UNREADABLE);
+  }
+  if (bytes.byteLength > PHOTO_MAX_BYTES) throw new PointsApiError(ERROR_KEY_PHOTO_TOO_LARGE);
+  return { ext, contentType, bytes };
+}
+
 // api_contract.md §3 + §3.3 — Storage yükleme (`point-photos`) + `attach_point_photo` (RPC)
 export async function uploadAndAttachPointPhoto(params: {
   userId: string;
   pointId: string;
   photo: DraftPhoto;
   index: number;
+  prepared?: PreparedPhoto;
 }): Promise<AttachedPhotoRow> {
-  const ext = resolvePhotoExtension(params.photo.mimeType, params.photo.uri);
-  if (!ext) throw new PointsApiError(ERROR_KEY_INVALID_PHOTO);
-
-  const contentType = ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : 'image/jpeg';
-  const storagePath = buildPhotoStoragePath(params.userId, params.pointId, params.index, ext);
+  const prepared = params.prepared ?? (await preparePhotoForUpload(params.photo));
+  const storagePath = buildPhotoStoragePath(
+    params.userId,
+    params.pointId,
+    params.index,
+    prepared.ext,
+  );
 
   if (isFixtureSource()) {
     const now = new Date().toISOString();
@@ -259,11 +299,12 @@ export async function uploadAndAttachPointPhoto(params: {
 
   const supabase = client();
   try {
-    const response = await fetch(params.photo.uri);
-    const buffer = await response.arrayBuffer();
     const { error: uploadError } = await supabase.storage
       .from(PHOTO_BUCKET)
-      .upload(storagePath, buffer, { contentType, upsert: false });
+      .upload(storagePath, prepared.bytes as ArrayBuffer, {
+        contentType: prepared.contentType,
+        upsert: false,
+      });
     if (uploadError) throw uploadError;
 
     const { data, error: attachError } = await supabase
@@ -279,35 +320,73 @@ export async function uploadAndAttachPointPhoto(params: {
   }
 }
 
+export interface SubmitPointResult {
+  pointId: string;
+  // Önceki denemede oluşturulmuş bir noktaya devam edildiyse null.
+  point: CreatedPointRow | null;
+  attachedPhotos: AttachedPhotoRow[];
+}
+
+// Sıra: (1) yerel fotoğrafları doğrula ve oku (nokta oluşmadan önce; yerel/boyut hataları noktayı
+// yarım bırakmaz), (2) noktayı oluştur (yalnızca `existingPointId` yoksa), (3) fotoğrafları yükle ve
+// bağla. Nokta oluştuktan sonra bir adım başarısız olursa `PartialSubmitError` (pointId + yüklenenler)
+// fırlatılır; "Tekrar dene" `existingPointId` ile yalnızca eksik fotoğrafları tamamlar.
 export async function submitPointWithPhotos(params: {
   userId: string;
   input: CreatePointInput;
   photos: readonly DraftPhoto[];
+  existingPointId?: string | null;
   onPhotoStatus?: (photoId: string, status: DraftPhotoStatus) => void;
-}): Promise<{ point: CreatedPointRow; attachedPhotos: AttachedPhotoRow[] }> {
+}): Promise<SubmitPointResult> {
   if (params.photos.length > MAX_POINT_PHOTOS) {
     throw new PointsApiError(ERROR_KEY_MAX_PHOTOS);
   }
-  const point = await createAccessibilityPoint(params.input, params.userId);
-  const attachedPhotos: AttachedPhotoRow[] = [];
+  const existingPointId = params.existingPointId ?? null;
+  const uploadedIds = params.photos.filter((p) => p.status === 'uploaded').map((p) => p.id);
+  const wrap = (e: unknown): PointsApiError => {
+    const err = toPointsApiError(e);
+    return existingPointId ? new PartialSubmitError(err, existingPointId, uploadedIds) : err;
+  };
 
-  for (let i = 0; i < params.photos.length; i += 1) {
-    const photo = params.photos[i];
+  const pending = params.photos
+    .map((photo, index) => ({ photo, index }))
+    .filter(({ photo }) => photo.status !== 'uploaded');
+  const prepared = new Map<string, PreparedPhoto>();
+  for (const { photo } of pending) {
+    try {
+      prepared.set(photo.id, await preparePhotoForUpload(photo));
+    } catch (e) {
+      params.onPhotoStatus?.(photo.id, 'error');
+      throw wrap(e);
+    }
+  }
+
+  let point: CreatedPointRow | null = null;
+  let pointId = existingPointId;
+  if (!pointId) {
+    point = await createAccessibilityPoint(params.input, params.userId);
+    pointId = point.id;
+  }
+
+  const attachedPhotos: AttachedPhotoRow[] = [];
+  for (const { photo, index } of pending) {
     params.onPhotoStatus?.(photo.id, 'uploading');
     try {
       const attached = await uploadAndAttachPointPhoto({
         userId: params.userId,
-        pointId: point.id,
+        pointId,
         photo,
-        index: i,
+        index,
+        prepared: prepared.get(photo.id),
       });
       attachedPhotos.push(attached);
+      uploadedIds.push(photo.id);
       params.onPhotoStatus?.(photo.id, 'uploaded');
     } catch (e) {
       params.onPhotoStatus?.(photo.id, 'error');
-      throw toPointsApiError(e);
+      throw new PartialSubmitError(toPointsApiError(e), pointId, uploadedIds);
     }
   }
 
-  return { point, attachedPhotos };
+  return { pointId, point, attachedPhotos };
 }

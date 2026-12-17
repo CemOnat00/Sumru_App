@@ -5,12 +5,39 @@ import '@/i18n';
 import { clearHerePosition } from '@/route/here-position';
 import { mapMock } from './map-mock';
 
-// Testler varsayılan olarak canlı veri yolunu (taklit Supabase) kullanır; fixture testleri kendisi ayarlar.
-process.env.EXPO_PUBLIC_DATA_SOURCE = 'live';
-
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
+
+jest.mock('expo-image-manipulator', () => {
+  const makeRef = (width: number, height: number) => ({
+    width,
+    height,
+    saveAsync: jest.fn(async () => ({ uri: 'file:///processed.jpg', width, height })),
+  });
+  const manipulate = jest.fn(() => {
+    let w = 3200;
+    let h = 2400;
+    const ctx: { resize: jest.Mock; renderAsync: jest.Mock } = {
+      resize: jest.fn((size: { width?: number; height?: number }) => {
+        if (size.width) {
+          h = Math.round((h * size.width) / w);
+          w = size.width;
+        } else if (size.height) {
+          w = Math.round((w * size.height) / h);
+          h = size.height;
+        }
+        return ctx;
+      }),
+      renderAsync: jest.fn(async () => makeRef(w, h)),
+    };
+    return ctx;
+  });
+  return {
+    ImageManipulator: { manipulate },
+    SaveFormat: { JPEG: 'jpeg', PNG: 'png', WEBP: 'webp' },
+  };
+});
 
 // Testler varsayılan olarak canlı veri yolunu (taklit Supabase) kullanır; fixture testleri kendisi ayarlar.
 process.env.EXPO_PUBLIC_DATA_SOURCE = 'live';

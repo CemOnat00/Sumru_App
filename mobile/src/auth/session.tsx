@@ -4,39 +4,55 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
 
-import { isFixtureSource } from '@/config/data-source';
-import { getSupabase } from '@/lib/supabase';
+import { clearAddPointDraft } from '@/points/draft-storage';
 
+// Oturum arayüzü Ali'nin T-54 `useAuth()` API'sine yakın tutulur: { session, user, isLoading }.
+// Giriş ekranı geldiğinde yalnızca bu dosya gerçek Supabase oturumuna bağlanır.
 export interface AuthUser {
   id: string;
   email: string;
-  isMock?: boolean;
 }
 
-// T-54 (Ali) gelene kadar prototip akışını (E0 -> E1..E5) denemek için kullanılan örnek oturum.
-// Canlı ortamda EXPO_PUBLIC_DATA_SOURCE=live ve EXPO_PUBLIC_MOCK_AUTH!=true iken kapalıdır.
+export interface AuthSession {
+  user: AuthUser;
+}
+
+export interface AuthState {
+  session: AuthSession | null;
+  user: AuthUser | null;
+  isLoading: boolean;
+}
+
+// T-54 gelene kadar prototip akışını (E0 -> E1..E5) denemek için örnek oturum.
 export const MOCK_AUTH_USER: AuthUser = {
   id: '00000000-0000-4000-8000-000000000001',
   email: 'ornek@sumru.local',
-  isMock: true,
 };
 
+// Yalnızca geliştirme sürümünde VE açıkça istenirse etkin; veri kaynağı (fixture) tek başına açmaz.
 export function isMockAuthEnabled(): boolean {
-  return isFixtureSource() || process.env.EXPO_PUBLIC_MOCK_AUTH === 'true';
+  return __DEV__ && process.env.EXPO_PUBLIC_MOCK_AUTH === 'true';
 }
 
-interface AuthSessionValue {
-  user: AuthUser | null;
-  mockAuthEnabled: boolean;
-  signInMock: () => void;
-  signOut: () => void;
+interface AuthContextValue extends AuthState {
+  signInMock: (() => void) | null;
+  signOutMock: (() => void) | null;
 }
 
-const AuthSessionContext = createContext<AuthSessionValue | null>(null);
+const SIGNED_OUT: AuthContextValue = {
+  session: null,
+  user: null,
+  isLoading: false,
+  signInMock: null,
+  signOutMock: null,
+};
+
+const AuthSessionContext = createContext<AuthContextValue>(SIGNED_OUT);
 
 export function AuthSessionProvider({
   children,
@@ -46,58 +62,43 @@ export function AuthSessionProvider({
   initialUser?: AuthUser | null;
 }) {
   const [user, setUser] = useState<AuthUser | null>(initialUser);
-  const mockAuthEnabled = isMockAuthEnabled();
+  const mockEnabled = isMockAuthEnabled();
 
-  // Canlı Supabase oturumu varsa (T-54 entegrasyonu geldiğinde) otomatik okunur.
+  // Çıkış yapılınca (kullanıcı kaybolunca) o kullanıcının nokta taslağı silinir.
+  const lastUserId = useRef<string | null>(initialUser?.id ?? null);
   useEffect(() => {
-    if (initialUser !== null || isFixtureSource()) return;
-    const supabase = getSupabase();
-    if (!supabase?.auth?.getUser) return;
-    let active = true;
-    void supabase.auth
-      .getUser()
-      .then(({ data }) => {
-        if (!active || !data?.user) return;
-        setUser({
-          id: data.user.id,
-          email: data.user.email ?? '',
-          isMock: false,
-        });
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, [initialUser]);
+    const previous = lastUserId.current;
+    lastUserId.current = user?.id ?? null;
+    if (previous && !user) void clearAddPointDraft(previous);
+  }, [user]);
 
-  const signInMock = useCallback(() => {
-    setUser(MOCK_AUTH_USER);
-  }, []);
+  const signInMock = useCallback(() => setUser(MOCK_AUTH_USER), []);
+  const signOutMock = useCallback(() => setUser(null), []);
 
-  const signOut = useCallback(() => {
-    setUser(null);
-  }, []);
-
-  const value = useMemo<AuthSessionValue>(
-    () => ({ user, mockAuthEnabled, signInMock, signOut }),
-    [mockAuthEnabled, signInMock, signOut, user],
+  const value = useMemo<AuthContextValue>(
+    () => ({
+      session: user ? { user } : null,
+      user,
+      isLoading: false,
+      signInMock: mockEnabled ? signInMock : null,
+      signOutMock: mockEnabled ? signOutMock : null,
+    }),
+    [mockEnabled, signInMock, signOutMock, user],
   );
 
   return <AuthSessionContext.Provider value={value}>{children}</AuthSessionContext.Provider>;
 }
 
-// Provider olmadan da güvenle çağrılabilir (ör. izole bileşen testleri).
-export function useAuthSession(): AuthSessionValue {
-  const ctx = useContext(AuthSessionContext);
-  const [localUser, setLocalUser] = useState<AuthUser | null>(null);
-  const fallback = useMemo<AuthSessionValue>(
-    () => ({
-      user: localUser,
-      mockAuthEnabled: isMockAuthEnabled(),
-      signInMock: () => setLocalUser(MOCK_AUTH_USER),
-      signOut: () => setLocalUser(null),
-    }),
-    [localUser],
-  );
-  return ctx ?? fallback;
+export function useAuth(): AuthState {
+  const { session, user, isLoading } = useContext(AuthSessionContext);
+  return { session, user, isLoading };
+}
+
+// Mock oturum etkinse "Giriş yap" için işlev, değilse null (o zaman `useLoginSoon` gösterilir).
+export function useMockSignIn(): (() => void) | null {
+  return useContext(AuthSessionContext).signInMock;
+}
+
+export function useMockSignOut(): (() => void) | null {
+  return useContext(AuthSessionContext).signOutMock;
 }
