@@ -2,7 +2,6 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
-import type { ReactNode } from 'react';
 import {
   AccessibilityInfo,
   Alert,
@@ -16,13 +15,7 @@ import {
 import { FOCUS_DELAY_MS } from '@/a11y/focus';
 import AddPointScreen from '@/app/add-point';
 import HomeScreen from '@/app/index';
-import {
-  AuthSessionProvider,
-  MOCK_AUTH_USER,
-  useMockSignIn,
-  useMockSignOut,
-  type AuthUser,
-} from '@/auth/session';
+import { useClearDraftOnSignOut } from '@/points/useClearDraftOnSignOut';
 import { LOCATION_NUDGE_STEP_M } from '@/config/add-point';
 import tr from '@/i18n/locales/tr.json';
 import { fetchPointsInBbox } from '@/points/api';
@@ -59,6 +52,9 @@ jest.mock('expo-router', () => ({
   Redirect: () => null,
 }));
 
+const mockUseAuth = jest.fn();
+jest.mock('@/auth/AuthContext', () => ({ useAuth: () => mockUseAuth() }));
+
 jest.mock('@/points/api', () => ({
   fetchPointsInBbox: jest.fn(async () => []),
 }));
@@ -83,19 +79,32 @@ const mockFetchPoints = jest.mocked(fetchPointsInBbox);
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const rn = require('react-native') as typeof import('react-native');
 
+interface AuthUser {
+  id: string;
+  email: string;
+}
+const TEST_USER: AuthUser = {
+  id: '00000000-0000-4000-8000-000000000001',
+  email: 'test@sumru.local',
+};
 const OTHER_USER: AuthUser = { id: 'other-user', email: 'baska@sumru.local' };
 
-function renderWithProviders(initialUser: AuthUser | null = MOCK_AUTH_USER) {
-  const QueryWrapper = createWrapper();
-  const Wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryWrapper>
-      <AuthSessionProvider initialUser={initialUser}>{children}</AuthSessionProvider>
-    </QueryWrapper>
-  );
-  return render(<AddPointScreen />, { wrapper: Wrapper });
+// Ali'nin AuthContext'i taklit edilir (useAuth); gerçek Supabase istemcisi çağrılmaz.
+function authValue(user: AuthUser | null, isLoading = false) {
+  return {
+    session: user ? { user } : null,
+    user,
+    isLoading,
+    isConfigured: true,
+  };
 }
 
-async function openAddPoint(user: AuthUser | null = MOCK_AUTH_USER) {
+function renderWithProviders(initialUser: AuthUser | null = TEST_USER) {
+  mockUseAuth.mockReturnValue(authValue(initialUser));
+  return render(<AddPointScreen />, { wrapper: createWrapper() });
+}
+
+async function openAddPoint(user: AuthUser | null = TEST_USER) {
   await renderWithProviders(user);
   if (user) await screen.findByTestId('add-point-step-1');
 }
@@ -135,8 +144,6 @@ const okResult = (pointId = 'new-1') => ({
   attachedPhotos: [],
 });
 
-const savedMockAuth = process.env.EXPO_PUBLIC_MOCK_AUTH;
-
 // RN jest ortamında pencere yazı ölçeği 2'dir; testler varsayılan olarak 1 ister.
 function mockFontScale(fontScale: number) {
   return jest
@@ -145,7 +152,8 @@ function mockFontScale(fontScale: number) {
 }
 
 beforeEach(async () => {
-  process.env.EXPO_PUBLIC_MOCK_AUTH = 'false';
+  mockUseAuth.mockReset();
+  mockUseAuth.mockReturnValue(authValue(TEST_USER));
   mockFontScale(1);
   // Jest'te findNodeHandle null döner; odak çağrıları sınanabilsin.
   jest.spyOn(rn, 'findNodeHandle').mockReturnValue(1);
@@ -181,12 +189,10 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
-  if (savedMockAuth === undefined) delete process.env.EXPO_PUBLIC_MOCK_AUTH;
-  else process.env.EXPO_PUBLIC_MOCK_AUTH = savedMockAuth;
   jest.restoreAllMocks();
 });
 
-describe('AddPointScreen — E0 giriş kapısı ve mock oturum', () => {
+describe('AddPointScreen — E0 giriş kapısı ve oturum', () => {
   it('oturum yokken E0 ekranını gösterir; Vazgeç haritaya döner', async () => {
     await openAddPoint(null);
 
@@ -196,60 +202,57 @@ describe('AddPointScreen — E0 giriş kapısı ve mock oturum', () => {
     expect(mockBack).toHaveBeenCalledTimes(1);
   });
 
-  it('mock kapalıyken "Giriş yap" useLoginSoon uyarısını açar', async () => {
-    const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  it('girişsiz: "Giriş yap" /auth/sign-in ekranını açar, E1 görünmez', async () => {
     await openAddPoint(null);
 
     await fireEvent.press(screen.getByTestId('add-point-login'));
 
-    expect(alertSpy).toHaveBeenCalledWith(
-      tr.auth.loginSoon.title,
-      tr.auth.loginSoon.message,
-      expect.any(Array),
-    );
+    expect(mockPush).toHaveBeenCalledWith('/auth/sign-in');
     expect(screen.queryByTestId('add-point-step-1')).toBeNull();
   });
 
-  it('fixture veri kaynağı mock oturumu tek başına açmaz', async () => {
-    const saved = process.env.EXPO_PUBLIC_DATA_SOURCE;
-    process.env.EXPO_PUBLIC_DATA_SOURCE = 'fixture';
-    const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-    try {
-      await openAddPoint(null);
-      await fireEvent.press(screen.getByTestId('add-point-login'));
-      expect(alertSpy).toHaveBeenCalled();
-      expect(screen.queryByTestId('add-point-step-1')).toBeNull();
-    } finally {
-      if (saved === undefined) delete process.env.EXPO_PUBLIC_DATA_SOURCE;
-      else process.env.EXPO_PUBLIC_DATA_SOURCE = saved;
-    }
-  });
+  it('giriş ekranından dönünce oturum gelmişse akış kendiliğinden E1 konum adımına geçer', async () => {
+    const view = await renderWithProviders(null);
+    expect(screen.getByTestId('add-point-auth-title')).toBeTruthy();
 
-  it('__DEV__ değilken EXPO_PUBLIC_MOCK_AUTH=true bile mock oturumu açmaz', async () => {
-    process.env.EXPO_PUBLIC_MOCK_AUTH = 'true';
-    const original = (globalThis as { __DEV__?: boolean }).__DEV__;
-    (globalThis as { __DEV__?: boolean }).__DEV__ = false;
-    const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-    try {
-      await openAddPoint(null);
-      await fireEvent.press(screen.getByTestId('add-point-login'));
-      expect(alertSpy).toHaveBeenCalled();
-    } finally {
-      (globalThis as { __DEV__?: boolean }).__DEV__ = original;
-    }
-  });
-
-  it('geliştirmede EXPO_PUBLIC_MOCK_AUTH=true iken "Giriş yap" E1 konum adımına geçirir', async () => {
-    process.env.EXPO_PUBLIC_MOCK_AUTH = 'true';
-    await openAddPoint(null);
-
-    await fireEvent.press(screen.getByTestId('add-point-login'));
+    mockUseAuth.mockReturnValue(authValue(TEST_USER));
+    await view.rerender(<AddPointScreen />);
 
     expect(await screen.findByTestId('add-point-step-1')).toBeTruthy();
+    expect(screen.queryByTestId('add-point-auth-title')).toBeNull();
+  });
+
+  it('oturum yükleniyorken yükleniyor görünümü vardır, E0 ve E1 görünmez', async () => {
+    mockUseAuth.mockReturnValue(authValue(null, true));
+    await render(<AddPointScreen />, { wrapper: createWrapper() });
+
+    expect(screen.getByTestId('add-point-auth-loading')).toBeTruthy();
+    expect(screen.queryByTestId('add-point-auth-title')).toBeNull();
+    expect(screen.queryByTestId('add-point-step-1')).toBeNull();
+  });
+
+  it('kullanıcı değişince önceki kullanıcının form durumu ve taslağı görünmez', async () => {
+    const draft = {
+      coordinate: { latitude: 40.995, longitude: 39.771 },
+      type: 'ramp' as const,
+      description: 'ilk kullanıcının taslağı',
+      photos: [],
+      pointId: null,
+    };
+    await saveAddPointDraft(TEST_USER.id, draft);
+    const view = await renderWithProviders(TEST_USER);
+    await screen.findByTestId('add-point-draft-resume');
+
+    mockUseAuth.mockReturnValue(authValue(OTHER_USER));
+    await view.rerender(<AddPointScreen />);
+
+    expect(await screen.findByTestId('add-point-step-1')).toBeTruthy();
+    expect(screen.queryByTestId('add-point-draft-resume')).toBeNull();
+    // Öncekinin taslağı silinmez; yalnızca yeni kullanıcıya gösterilmez.
+    expect(await loadAddPointDraft(TEST_USER.id)).not.toBeNull();
   });
 
   it('oturum kapanınca o kullanıcının taslağı silinir, başkasınınki kalır', async () => {
-    process.env.EXPO_PUBLIC_MOCK_AUTH = 'true';
     const draft = {
       coordinate: { latitude: 40.995, longitude: 39.771 },
       type: 'ramp' as const,
@@ -257,42 +260,42 @@ describe('AddPointScreen — E0 giriş kapısı ve mock oturum', () => {
       photos: [],
       pointId: null,
     };
-    await saveAddPointDraft(MOCK_AUTH_USER.id, draft);
+    await saveAddPointDraft(TEST_USER.id, draft);
     await saveAddPointDraft(OTHER_USER.id, draft);
-    let signOut: (() => void) | null = null;
     function Probe() {
-      signOut = useMockSignOut();
+      useClearDraftOnSignOut();
       return null;
     }
-    const QueryWrapper = createWrapper();
-    await render(
-      <QueryWrapper>
-        <AuthSessionProvider initialUser={MOCK_AUTH_USER}>
-          <Probe />
-        </AuthSessionProvider>
-      </QueryWrapper>,
-    );
+    mockUseAuth.mockReturnValue(authValue(TEST_USER));
+    const view = await render(<Probe />);
 
-    await act(async () => {
-      (signOut as unknown as () => void)();
-    });
+    mockUseAuth.mockReturnValue(authValue(null));
+    await view.rerender(<Probe />);
 
-    await waitFor(async () => expect(await loadAddPointDraft(MOCK_AUTH_USER.id)).toBeNull());
+    await waitFor(async () => expect(await loadAddPointDraft(TEST_USER.id)).toBeNull());
     expect(await loadAddPointDraft(OTHER_USER.id)).not.toBeNull();
   });
 
-  it('useMockSignIn mock kapalıyken null döner', async () => {
-    let fn: unknown = 'x';
+  it('oturum yüklenirken geçici null kullanıcı taslağı silmez', async () => {
+    const draft = {
+      coordinate: { latitude: 40.995, longitude: 39.771 },
+      type: 'ramp' as const,
+      description: 'd',
+      photos: [],
+      pointId: null,
+    };
+    await saveAddPointDraft(TEST_USER.id, draft);
     function Probe() {
-      fn = useMockSignIn();
+      useClearDraftOnSignOut();
       return null;
     }
-    await render(
-      <AuthSessionProvider>
-        <Probe />
-      </AuthSessionProvider>,
-    );
-    expect(fn).toBeNull();
+    mockUseAuth.mockReturnValue(authValue(TEST_USER));
+    const view = await render(<Probe />);
+
+    mockUseAuth.mockReturnValue(authValue(null, true));
+    await view.rerender(<Probe />);
+
+    expect(await loadAddPointDraft(TEST_USER.id)).not.toBeNull();
   });
 });
 
@@ -755,13 +758,13 @@ describe('AddPointScreen — E4 gönderim, E5 başarı, E6 çevrimdışı', () =
     );
     expect(mockSubmit).toHaveBeenCalledWith(
       expect.objectContaining({
-        userId: MOCK_AUTH_USER.id,
+        userId: TEST_USER.id,
         existingPointId: null,
         input: expect.objectContaining({ type: 'ramp', confirmDuplicate: false }),
       }),
     );
 
-    await saveAddPointDraft(MOCK_AUTH_USER.id, {
+    await saveAddPointDraft(TEST_USER.id, {
       coordinate: { latitude: 1, longitude: 1 },
       type: null,
       description: '',
@@ -770,7 +773,7 @@ describe('AddPointScreen — E4 gönderim, E5 başarı, E6 çevrimdışı', () =
     });
     await fireEvent.press(screen.getByTestId('add-point-add-another'));
     expect(screen.getByTestId('add-point-step-1')).toBeTruthy();
-    expect(await loadAddPointDraft(MOCK_AUTH_USER.id)).toBeNull();
+    expect(await loadAddPointDraft(TEST_USER.id)).toBeNull();
   });
 
   it('çift basma gönderimi bir kez çağırır; gönderim sırasında görünür metin gösterilir', async () => {
@@ -846,14 +849,14 @@ describe('AddPointScreen — E4 gönderim, E5 başarı, E6 çevrimdışı', () =
 
     expect(await screen.findByTestId('add-point-offline-banner')).toBeTruthy();
     expect(screen.getByTestId('add-point-description-input').props.value).toBe('Kütüphane rampası');
-    expect(await AsyncStorage.getItem(addPointDraftKey(MOCK_AUTH_USER.id))).not.toBeNull();
-    const saved = await loadAddPointDraft(MOCK_AUTH_USER.id);
+    expect(await AsyncStorage.getItem(addPointDraftKey(TEST_USER.id))).not.toBeNull();
+    const saved = await loadAddPointDraft(TEST_USER.id);
     expect(saved?.description).toBe('Kütüphane rampası');
     expect(saved?.pointId).toBeNull();
 
     await fireEvent.press(screen.getByTestId('add-point-offline-retry'));
     expect(await screen.findByTestId('add-point-success-title')).toBeTruthy();
-    expect(await loadAddPointDraft(MOCK_AUTH_USER.id)).toBeNull();
+    expect(await loadAddPointDraft(TEST_USER.id)).toBeNull();
   });
 
   it('kısmi hata: nokta kimliği tutulur, "Tekrar dene" existingPointId ile yalnızca eksikleri tamamlar', async () => {
@@ -873,7 +876,7 @@ describe('AddPointScreen — E4 gönderim, E5 başarı, E6 çevrimdışı', () =
     expect(screen.getByText(new RegExp(tr.points.add.errors.maxPhotosReached))).toBeTruthy();
     expect(screen.getByTestId('add-point-description-input').props.editable).toBe(false);
     // Taslak pointId ile saklandı.
-    expect((await loadAddPointDraft(MOCK_AUTH_USER.id))?.pointId).toBe('point-77');
+    expect((await loadAddPointDraft(TEST_USER.id))?.pointId).toBe('point-77');
 
     await fireEvent.press(screen.getByTestId('add-point-partial-retry'));
 
@@ -904,7 +907,7 @@ describe('AddPointScreen — E4 gönderim, E5 başarı, E6 çevrimdışı', () =
 
     expect(await screen.findByText(tr.points.add.errors.photoUnreadable)).toBeTruthy();
     expect(screen.queryByTestId('add-point-offline-banner')).toBeNull();
-    expect(await loadAddPointDraft(MOCK_AUTH_USER.id)).toBeNull();
+    expect(await loadAddPointDraft(TEST_USER.id)).toBeNull();
   });
 
   it('günlük sınır hatası kendi metnini gösterir', async () => {
@@ -970,7 +973,7 @@ describe('AddPointScreen — taslak sürdür / sil', () => {
   });
 
   it('taslak açılışta sorulur; "Sürdür" verileri yükler, olmayan fotoğrafı düşürür ve söyler', async () => {
-    await saveAddPointDraft(MOCK_AUTH_USER.id, draft());
+    await saveAddPointDraft(TEST_USER.id, draft());
     jest
       .spyOn(Image, 'getSize')
       .mockImplementation(((uri: string) =>
@@ -994,13 +997,13 @@ describe('AddPointScreen — taslak sürdür / sil', () => {
   });
 
   it('"Sil" taslağı siler ve E1e geçer', async () => {
-    await saveAddPointDraft(MOCK_AUTH_USER.id, draft());
+    await saveAddPointDraft(TEST_USER.id, draft());
     await renderWithProviders();
 
     await fireEvent.press(await screen.findByTestId('add-point-draft-discard'));
 
     expect(await screen.findByTestId('add-point-step-1')).toBeTruthy();
-    expect(await loadAddPointDraft(MOCK_AUTH_USER.id)).toBeNull();
+    expect(await loadAddPointDraft(TEST_USER.id)).toBeNull();
   });
 
   it('başka kullanıcının taslağı sorulmaz', async () => {
@@ -1012,7 +1015,7 @@ describe('AddPointScreen — taslak sürdür / sil', () => {
   });
 
   it('pointId taşıyan taslak sürdürülünce "Tekrar dene" existingPointId ile gider', async () => {
-    await saveAddPointDraft(MOCK_AUTH_USER.id, draft({ pointId: 'point-5' }));
+    await saveAddPointDraft(TEST_USER.id, draft({ pointId: 'point-5' }));
     mockSubmit.mockResolvedValueOnce(okResult('point-5'));
     await renderWithProviders();
     await fireEvent.press(await screen.findByTestId('add-point-draft-resume'));

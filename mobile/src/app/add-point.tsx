@@ -4,8 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { Alert, BackHandler, Image } from 'react-native';
 
 import { useAnnouncer } from '@/a11y/useAnnouncer';
-import { useLoginSoon } from '@/auth/login-soon';
-import { useAuth, useMockSignIn } from '@/auth/session';
+import { useAuth } from '@/auth/AuthContext';
+import { useOpenSignIn } from '@/auth/useOpenSignIn';
 import { AuthRequiredView } from '@/components/add-point/AuthRequiredView';
 import { DetailsStep } from '@/components/add-point/DetailsStep';
 import { DraftPrompt } from '@/components/add-point/DraftPrompt';
@@ -46,11 +46,30 @@ function photoFileExists(uri: string): Promise<boolean> {
 export default function AddPointScreen() {
   const { t } = useTranslation();
   const router = useRouter();
-  const { user } = useAuth();
-  const mockSignIn = useMockSignIn();
-  const loginSoon = useLoginSoon();
+  const { user, isLoading } = useAuth();
+  const openSignIn = useOpenSignIn();
+
+  const leaveScreen = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace('/');
+  };
+
+  // Oturum durumu okunurken E0 yanıp sönmesin.
+  if (isLoading) {
+    return <StateMessage text={t('common.loading')} busy testID="add-point-auth-loading" />;
+  }
+  // E0: giriş gerekli. Giriş ekranı başarılı girişte geri döner; oturum gelince akış E1'den sürer.
+  if (!user) {
+    return <AuthRequiredView onLogin={openSignIn} onCancel={leaveScreen} />;
+  }
+  // key: kullanıcı değişince önceki kullanıcının form durumu taşınmaz, taslak yeniden okunur.
+  return <AddPointFlow key={user.id} userId={user.id} />;
+}
+
+function AddPointFlow({ userId }: { userId: string }) {
+  const { t } = useTranslation();
+  const router = useRouter();
   const { announce, cancel: cancelAnnounce } = useAnnouncer();
-  const userId = user?.id ?? null;
 
   const [step, setStep] = useState<AddPointStep>('location');
   const [coordinate, setCoordinate] = useState<MapCoordinate>(INITIAL_COORDINATE);
@@ -64,7 +83,7 @@ export default function AddPointScreen() {
   const [pendingDraft, setPendingDraft] = useState<AddPointDraft | null>(null);
 
   const submission = useSubmitPoint({
-    userId: userId ?? '',
+    userId,
     coordinate,
     pointType,
     description,
@@ -77,7 +96,6 @@ export default function AddPointScreen() {
   const { adoptPointId, cancelPrecheck, startPrecheck, reset: resetSubmission } = submission;
 
   useEffect(() => {
-    if (!userId) return;
     let active = true;
     void loadAddPointDraft(userId).then((draft) => {
       if (!active) return;
@@ -107,7 +125,7 @@ export default function AddPointScreen() {
     setDroppedPhotos(0);
     setPendingDraft(null);
     setDraftState('none');
-    if (userId) void clearAddPointDraft(userId);
+    void clearAddPointDraft(userId);
   }, [resetSubmission, userId]);
 
   const handleResumeDraft = useCallback(async () => {
@@ -126,7 +144,7 @@ export default function AddPointScreen() {
   }, [adoptPointId, announce, pendingDraft, t]);
 
   const handleDiscardDraft = useCallback(() => {
-    if (userId) void clearAddPointDraft(userId);
+    void clearAddPointDraft(userId);
     setPendingDraft(null);
     setDraftState('none');
   }, [userId]);
@@ -161,7 +179,7 @@ export default function AddPointScreen() {
   // Android geri tuşu bir önceki adıma döner; ilk adımda ve başarı ekranında sistem davranışı.
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (!userId || draftState !== 'none') return false;
+      if (draftState !== 'none') return false;
       if (step === 'type') {
         handleTypeBack();
         return true;
@@ -174,11 +192,6 @@ export default function AddPointScreen() {
     });
     return () => sub.remove();
   }, [draftState, handleDetailsBack, handleTypeBack, step, userId]);
-
-  // E0: giriş gerekli. Mock oturum yalnızca geliştirme sürümünde ve açıkça istenirse vardır.
-  if (!user) {
-    return <AuthRequiredView onLogin={mockSignIn ?? loginSoon} onCancel={leaveScreen} />;
-  }
 
   if (draftState === 'loading') {
     return <StateMessage text={t('common.loading')} busy testID="add-point-draft-loading" />;
