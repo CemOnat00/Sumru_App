@@ -20,8 +20,11 @@ DECLARE
   v_blocked BOOLEAN;
   v_detail RECORD;
   v_bucket RECORD;
+  v_created RECORD;
+  v_photo_rec RECORD;
   v_storage_path_a TEXT;
   v_storage_path_b TEXT;
+  v_point_created UUID;
 BEGIN
   -- 0. Kampüs hazırlığı
   SELECT id INTO v_campus_id FROM public.campuses WHERE slug = 'ktu-kanuni' LIMIT 1;
@@ -199,6 +202,41 @@ BEGIN
     RAISE EXCEPTION 'FAIL [2e]: anon is_moderator() fonksiyonunu çağırabildi';
   END IF;
 
+  -- 2g. T-56: anon check_nearby_points çağırabilmeli (rejected dönmez), ama create/attach çağıramamalı
+  SELECT count(*) INTO v_count
+  FROM public.check_nearby_points('ramp', 40.99502, 39.77102, 20.0)
+  WHERE id = v_point_pending;
+  IF v_count <> 1 THEN
+    RAISE EXCEPTION 'FAIL [2g-nearby]: anon check_nearby_points yakın rampayı bulamadı';
+  END IF;
+
+  SELECT count(*) INTO v_count
+  FROM public.check_nearby_points('elevator', 40.99600, 39.77200, 20.0)
+  WHERE id = v_point_rejected;
+  IF v_count <> 0 THEN
+    RAISE EXCEPTION 'FAIL [2g-nearby-rej]: anon check_nearby_points rejected noktayı sızdırdı';
+  END IF;
+
+  v_blocked := FALSE;
+  BEGIN
+    PERFORM * FROM public.create_accessibility_point('ramp', 40.9955, 39.7715, 'Anon RPC denemesi');
+  EXCEPTION WHEN insufficient_privilege THEN
+    v_blocked := TRUE;
+  END;
+  IF NOT v_blocked THEN
+    RAISE EXCEPTION 'FAIL [2g-create]: anon create_accessibility_point çağırabildi';
+  END IF;
+
+  v_blocked := FALSE;
+  BEGIN
+    PERFORM * FROM public.attach_point_photo(v_point_pending, v_storage_path_a);
+  EXCEPTION WHEN insufficient_privilege THEN
+    v_blocked := TRUE;
+  END;
+  IF NOT v_blocked THEN
+    RAISE EXCEPTION 'FAIL [2g-attach]: anon attach_point_photo çağırabildi';
+  END IF;
+
   RESET ROLE;
 
   -- ==========================================================
@@ -358,6 +396,109 @@ BEGIN
   END;
   IF NOT v_blocked THEN
     RAISE EXCEPTION 'FAIL [3l-other-folder]: user_a başka kullanıcının Storage klasörüne dosya ekleyebildi';
+  END IF;
+
+  -- 3m. T-56: create_accessibility_point + yakın nokta uyarısı + confirm_duplicate + attach_point_photo
+  SELECT * INTO v_created
+  FROM public.create_accessibility_point(
+    'accessible_parking',
+    40.9942,
+    39.7725,
+    'Mühendislik otoparkı 2 engelli park yeri',
+    NULL,
+    350
+  );
+  IF v_created.id IS NULL
+     OR v_created.status IS DISTINCT FROM 'pending'
+     OR v_created.created_by IS DISTINCT FROM v_user_a THEN
+    RAISE EXCEPTION 'FAIL [3m-create]: create_accessibility_point pending nokta oluşturamadı';
+  END IF;
+  v_point_created := v_created.id;
+
+  -- Aynı konumda (~5 m) aynı türden ikinci kayıt p_confirm_duplicate=false ile 23505 dönmeli
+  v_blocked := FALSE;
+  BEGIN
+    PERFORM * FROM public.create_accessibility_point(
+      'accessible_parking',
+      40.99423,
+      39.77252,
+      'Aynı otopark yinelenen deneme'
+    );
+  EXCEPTION WHEN unique_violation THEN
+    v_blocked := TRUE;
+  END;
+  IF NOT v_blocked THEN
+    RAISE EXCEPTION 'FAIL [3m-dup]: yakın yinelenen nokta uyarısı (23505) fırlatılmadı';
+  END IF;
+
+  -- Kullanıcı onaylarsa (p_confirm_duplicate=true) eklenebilmeli
+  SELECT * INTO v_created
+  FROM public.create_accessibility_point(
+    'accessible_parking',
+    40.99423,
+    39.77252,
+    'Aynı otopark ikinci giriş noktası',
+    NULL,
+    350,
+    'ktu-kanuni',
+    TRUE
+  );
+  IF v_created.id IS NULL OR v_created.status IS DISTINCT FROM 'pending' THEN
+    RAISE EXCEPTION 'FAIL [3m-dup-ok]: p_confirm_duplicate=true ile nokta eklenemedi';
+  END IF;
+
+  -- Boş açıklama reddedilmeli
+  v_blocked := FALSE;
+  BEGIN
+    PERFORM * FROM public.create_accessibility_point('ramp', 40.9948, 39.7730, '   ');
+  EXCEPTION WHEN check_violation THEN
+    v_blocked := TRUE;
+  END;
+  IF NOT v_blocked THEN
+    RAISE EXCEPTION 'FAIL [3m-empty-desc]: boş açıklama ile create_accessibility_point geçebildi';
+  END IF;
+
+  -- attach_point_photo: geçerli yol kabul, kötü uzantı/klasör ve 6. fotoğraf reddedilmeli
+  SELECT * INTO v_photo_rec
+  FROM public.attach_point_photo(v_point_created, v_user_a::text || '/' || v_point_created::text || '/p1.jpg');
+  IF v_photo_rec.id IS NULL THEN
+    RAISE EXCEPTION 'FAIL [3m-photo-ok]: attach_point_photo geçerli fotoğrafı eklemedi';
+  END IF;
+
+  v_blocked := FALSE;
+  BEGIN
+    PERFORM * FROM public.attach_point_photo(v_point_created, v_user_a::text || '/' || v_point_created::text || '/evil.svg');
+  EXCEPTION WHEN check_violation THEN
+    v_blocked := TRUE;
+  END;
+  IF NOT v_blocked THEN
+    RAISE EXCEPTION 'FAIL [3m-photo-ext]: geçersiz uzantı (.svg) kabul edildi';
+  END IF;
+
+  v_blocked := FALSE;
+  BEGIN
+    PERFORM * FROM public.attach_point_photo(v_point_created, v_user_b::text || '/' || v_point_created::text || '/wrong.jpg');
+  EXCEPTION WHEN check_violation THEN
+    v_blocked := TRUE;
+  END;
+  IF NOT v_blocked THEN
+    RAISE EXCEPTION 'FAIL [3m-photo-folder]: yanlış kullanıcı klasör yolu kabul edildi';
+  END IF;
+
+  -- 4 fotoğraf daha ekleyip (toplam 5) 6. fotoğrafın reddedildiğini doğrula
+  PERFORM * FROM public.attach_point_photo(v_point_created, v_user_a::text || '/' || v_point_created::text || '/p2.jpg');
+  PERFORM * FROM public.attach_point_photo(v_point_created, v_user_a::text || '/' || v_point_created::text || '/p3.png');
+  PERFORM * FROM public.attach_point_photo(v_point_created, v_user_a::text || '/' || v_point_created::text || '/p4.webp');
+  PERFORM * FROM public.attach_point_photo(v_point_created, v_user_a::text || '/' || v_point_created::text || '/p5.jpeg');
+
+  v_blocked := FALSE;
+  BEGIN
+    PERFORM * FROM public.attach_point_photo(v_point_created, v_user_a::text || '/' || v_point_created::text || '/p6.jpg');
+  EXCEPTION WHEN check_violation THEN
+    v_blocked := TRUE;
+  END;
+  IF NOT v_blocked THEN
+    RAISE EXCEPTION 'FAIL [3m-photo-max]: 6. fotoğraf sınırı (5) aşılabildi';
   END IF;
 
   -- ==========================================================
