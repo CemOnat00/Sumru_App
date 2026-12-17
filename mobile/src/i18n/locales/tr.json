@@ -76,11 +76,6 @@
     }
   },
   "auth": {
-    "loginSoon": {
-      "title": "Giriş yakında",
-      "message": "Hesapla giriş kısa süre içinde eklenecek. Harita ve rota girişsiz kullanılabilir.",
-      "ok": "Tamam"
-    },
     "homeButton": {
       "signIn": "Giriş yap",
       "signInHint": "Giriş yapma veya hesap oluşturma ekranını açar",
@@ -224,7 +219,10 @@
     "account": "Hesap",
     "login": "Giriş yap",
     "loginDescription": "Nokta eklemek için gerekir",
-    "loginHint": "Giriş özelliğinin durumunu bildirir",
+    "loginHint": "Giriş yapma veya hesap oluşturma ekranını açar",
+    "accountRow": "Hesabım",
+    "accountHint": "Hesap bilgilerini ve çıkış seçeneğini açar",
+    "accountLoading": "Hesap bilgisi yükleniyor",
     "onboarding": {
       "title": "Sumru'ya hoş geldiniz",
       "intro": "Rotaları size göre hazırlayalım. Size en uygun profil hangisi?",

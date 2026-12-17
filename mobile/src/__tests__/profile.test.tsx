@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { useEffect as mockUseEffect } from 'react';
-import { AccessibilityInfo, Alert, Platform, Text } from 'react-native';
+import { AccessibilityInfo, Platform, Text } from 'react-native';
 
 import ProfileScreen from '@/app/profile';
 import tr from '@/i18n/locales/tr.json';
@@ -12,10 +12,18 @@ import { isActiveProfile, PROFILE_CODES, routeProfileFor } from '@/profile/types
 // Not: router, Alert ve AccessibilityInfo taklittir. Ekran okuyucunun gerçekte ne okuduğu ve
 // 2.0 yazı ölçeğindeki görünüm cihazda doğrulanmadı.
 const mockPush = jest.fn();
+const mockUseAuth = jest.fn();
+jest.mock('@/auth/AuthContext', () => ({ useAuth: () => mockUseAuth() }));
+const signedOut = { session: null, user: null, isLoading: false, isConfigured: true };
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush, back: jest.fn(), canGoBack: () => true, replace: jest.fn() }),
   useFocusEffect: (cb: () => void) => mockUseEffect(cb, [cb]),
 }));
+
+beforeEach(() => {
+  mockPush.mockClear();
+  mockUseAuth.mockReturnValue(signedOut);
+});
 
 function Probe() {
   const { profile, routeProfile, ready } = useProfile();
@@ -116,16 +124,45 @@ describe('Profil ekranı (F1)', () => {
     await waitFor(() => expect(probe()).toBe('true|hareket_kisitli|hareket_kisitli'));
   });
 
-  it('"Giriş yap" bildirimi (Alert) gösterir', async () => {
-    const alert = jest.spyOn(Alert, 'alert').mockImplementation();
+  it('giriş yokken "Giriş yap" satırı /auth/sign-in açar', async () => {
+    mockUseAuth.mockReturnValue(signedOut);
     await renderScreen();
     const login = screen.getByTestId('profile-login');
     expect(login.props.accessibilityRole).toBe('button');
+    expect(login.props.accessibilityLabel).toBe(
+      `${tr.profile.login}, ${tr.profile.loginDescription}`,
+    );
+    expect(login.props.accessibilityHint).toBe(tr.profile.loginHint);
     await fireEvent.press(login);
-    expect(alert).toHaveBeenCalledWith(tr.auth.loginSoon.title, tr.auth.loginSoon.message, [
-      { text: tr.auth.loginSoon.ok },
-    ]);
-    alert.mockRestore();
+    expect(mockPush).toHaveBeenCalledWith('/auth/sign-in');
+  });
+
+  it('giriş varken e-posta ve "Hesabım" gösterir, yine /auth/sign-in açar', async () => {
+    mockUseAuth.mockReturnValue({
+      ...signedOut,
+      session: {},
+      user: { email: 'ayse@example.com' },
+    });
+    await renderScreen();
+    const row = screen.getByTestId('profile-login');
+    expect(screen.getByText('ayse@example.com')).toBeTruthy();
+    expect(screen.getByText(tr.profile.accountRow)).toBeTruthy();
+    expect(screen.queryByText(tr.profile.login)).toBeNull();
+    expect(row.props.accessibilityLabel).toBe(`ayse@example.com, ${tr.profile.accountRow}`);
+    expect(row.props.accessibilityHint).toBe(tr.profile.accountHint);
+    await fireEvent.press(row);
+    expect(mockPush).toHaveBeenCalledWith('/auth/sign-in');
+  });
+
+  it('yüklenirken satır yükleniyor durumunda ve basılamaz', async () => {
+    mockUseAuth.mockReturnValue({ ...signedOut, isLoading: true });
+    await renderScreen();
+    const row = screen.getByTestId('profile-login');
+    expect(row.props.accessibilityLabel).toBe(tr.profile.accountLoading);
+    expect(row.props.accessibilityState).toEqual({ disabled: true, busy: true });
+    expect(screen.getByText(tr.profile.accountLoading)).toBeTruthy();
+    await fireEvent.press(row);
+    expect(mockPush).not.toHaveBeenCalled();
   });
 
   it('sürümlü anahtarlar', () => {
