@@ -56,6 +56,7 @@ export default function HomeScreen() {
   const handleMarkerPress = useCallback((id: string) => push(`/point/${id}`), [push]);
   const handleOpenList = useCallback(() => push('/points'), [push]);
   const handleOpenAuth = useCallback(() => push('/auth/sign-in'), [push]);
+  const handleOpenProfile = useCallback(() => push('/profile'), [push]);
 
   // "Tekrar dene" sonrası durum kutusu yeniden bağlanır; odak kaybolmasın diye ona verilir.
   const [retried, setRetried] = useState(false);
@@ -202,6 +203,13 @@ export default function HomeScreen() {
               // Oturum okunurken "Giriş yap" bir an görünüp "Hesabım"a dönmesin diye beklenir.
               busy={authLoading}
               testID="open-auth"
+            />
+            <ActionButton
+              icon="accessible"
+              label={t('home.profileOpen')}
+              hint={t('home.profileOpenHint')}
+              onPress={handleOpenProfile}
+              testID="open-profile"
             />
           </View>
           {/* Android'de canlı bölge kapsayıcısı hep bağlı kalır (mesaj yokken yüksekliği 0). */}

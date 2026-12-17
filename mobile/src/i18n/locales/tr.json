@@ -2,7 +2,9 @@
   "home": {
     "title": "Sumru",
     "subtitle": "Erişilebilir kampüs navigasyonu",
-    "mapLabel": "Harita. Erişilebilirlik noktaları gösteriliyor."
+    "mapLabel": "Harita. Erişilebilirlik noktaları gösteriliyor.",
+    "profileOpen": "Profil",
+    "profileOpenHint": "Rota profili ve ayarlar ekranını açar"
   },
   "map": {
     "attribution": "© OpenStreetMap katkıcıları",
@@ -74,6 +76,11 @@
     }
   },
   "auth": {
+    "loginSoon": {
+      "title": "Giriş yakında",
+      "message": "Hesapla giriş kısa süre içinde eklenecek. Harita ve rota girişsiz kullanılabilir.",
+      "ok": "Tamam"
+    },
     "homeButton": {
       "signIn": "Giriş yap",
       "signInHint": "Giriş yapma veya hesap oluşturma ekranını açar",
@@ -185,5 +192,46 @@
     "alreadyVoted": "Bu noktaya daha önce oy verdiniz.",
     "notConfigured": "Şu an noktalar gösterilemiyor.",
     "unknown": "Noktalar yüklenemedi. Tekrar deneyin."
+  },
+  "profile": {
+    "title": "Profil ve ayarlar",
+    "routeProfile": "Rota profili",
+    "radioGroupLabel": "Rota profili seçimi",
+    "optionHint": "Rota profili olarak seçer",
+    "soon": "Yakında (Dönem 2)",
+    "soonA11y": "Yakında, Dönem 2",
+    "inactiveNotice": "Bu profil Dönem 2'de gelecek. Şimdilik rotalar hareket kısıtlı profiline göre hesaplanır.",
+    "storedNote": "Seçiminiz bu cihazda saklanır.",
+    "options": {
+      "hareket_kisitli": {
+        "name": "Hareket kısıtlı",
+        "description": "Merdivensiz, dik eğimden kaçınan rota"
+      },
+      "gorme_engelli": {
+        "name": "Görme engelli"
+      },
+      "isitme_engelli": {
+        "name": "İşitme engelli"
+      },
+      "basit_mod": {
+        "name": "Basit mod"
+      },
+      "standart": {
+        "name": "Standart"
+      }
+    },
+    "account": "Hesap",
+    "login": "Giriş yap",
+    "loginDescription": "Nokta eklemek için gerekir",
+    "loginHint": "Giriş bilgisini gösterir",
+    "onboarding": {
+      "title": "Sumru'ya hoş geldiniz",
+      "intro": "Rotaları size göre hazırlayalım. Size en uygun profil hangisi?",
+      "later": "Profili daha sonra ayarlardan değiştirebilirsiniz.",
+      "continue": "Devam",
+      "continueHint": "Seçili profili kaydeder ve haritayı açar",
+      "skip": "Daha sonra",
+      "skipHint": "Soruyu atlar; hareket kısıtlı profili kullanılır"
+    }
   }
 }

@@ -5,6 +5,7 @@ import { useState } from 'react';
 
 import { AuthProvider } from '@/auth/AuthContext';
 import { createQueryClient } from '@/lib/query-client';
+import { ProfileProvider } from '@/profile/ProfileProvider';
 
 import '@/i18n';
 
@@ -13,8 +14,10 @@ export default function RootLayout() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <StatusBar style="dark" />
-        <Stack screenOptions={{ headerShown: false }} />
+        <ProfileProvider>
+          <StatusBar style="dark" />
+          <Stack screenOptions={{ headerShown: false }} />
+        </ProfileProvider>
       </AuthProvider>
     </QueryClientProvider>
   );

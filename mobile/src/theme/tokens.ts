@@ -50,6 +50,8 @@ export const colors = {
     surface: '#ffffff',
     subtle: '#f5f7fa',
     inverse: '#121a2b',
+    selected: '#e3ecf9',
+    muted: '#f3f4f8',
   },
 } as const;
 
@@ -62,10 +64,14 @@ export const size = {
   control: 52,
 } as const;
 
-export const space = { 1: 4, 2: 8, 3: 12, 4: 16 } as const;
+export const space = { 1: 4, 2: 8, 3: 12, 4: 16, 5: 24 } as const;
 
 export const typography = {
   // Etiket/Küçük 15/20 600
+  // Başlık 22/28 700
+  title: { fontSize: 22, lineHeight: 28, fontWeight: '700' },
+  // Gövde 16/22 400
+  body: { fontSize: 16, lineHeight: 22, fontWeight: '400' },
   label: { fontSize: 15, lineHeight: 20, fontWeight: '600' },
   // Not 14/18 400
   note: { fontSize: 14, lineHeight: 18, fontWeight: '400' },
