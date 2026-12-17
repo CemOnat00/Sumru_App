@@ -8,10 +8,15 @@ import { DEFAULT_REGION } from '@/config/default-region';
 import { isGoogleMapsConfigured } from '@/config/maps';
 
 import { MapPointMarker } from './MapPointMarker';
+import { RouteEndMarker } from './RouteEndMarker';
 import type { MapCoordinate, MapRegion, SumruMapProps } from './types';
 
 const ROUTE_COLOR = '#0B4FA0';
 const ROUTE_WIDTH = 6;
+// Beyaz kenarlık: çizgi altlıktan renge bağlı kalmadan ayrılır.
+const ROUTE_CASING_COLOR = '#FFFFFF';
+const ROUTE_CASING_WIDTH = 10;
+const ROUTE_FIT_PADDING = { top: 56, right: 56, bottom: 56, left: 56 };
 // WCAG 1.4.4: metin %200'e kadar büyüyebilmeli.
 const OVERLAY_MAX_FONT_SCALE = 2;
 const ZOOM_ANIMATION_MS = 250;
@@ -28,6 +33,7 @@ function SumruMapComponent({
   accessibilityHint,
   initialRegion = DEFAULT_REGION,
   polyline,
+  routeLine,
   markers,
   children,
   ref,
@@ -48,6 +54,7 @@ function SumruMapComponent({
   const mapReady = useRef(false);
   const applyPending = useRef<() => void>(() => {});
   const pendingTarget = useRef<{ c: MapCoordinate; maxDelta?: number } | null>(null);
+  const pendingFit = useRef<readonly MapCoordinate[] | null>(null);
 
   // Hareketi azalt açıksa animasyon süresi 0 (WCAG 2.3.3).
   const reduceMotion = useRef(false);
@@ -92,10 +99,22 @@ function SumruMapComponent({
         longitudeDelta: maxDelta ? Math.min(r.longitudeDelta, maxDelta) : r.longitudeDelta,
       });
     };
+    const applyFit = (coordinates: readonly MapCoordinate[]) => {
+      // Olay yok sayma penceresi: sığdırma animasyonu bölge durumunu ezmesin.
+      ignoreRegionEventsUntil.current =
+        Date.now() + (reduceMotion.current ? 0 : ZOOM_ANIMATION_MS) + REGION_EVENT_GRACE_MS;
+      mapRef.current?.fitToCoordinates(
+        coordinates.map((c) => ({ latitude: c.latitude, longitude: c.longitude })),
+        { edgePadding: ROUTE_FIT_PADDING, animated: !reduceMotion.current },
+      );
+    };
     applyPending.current = () => {
       const p = pendingTarget.current;
       pendingTarget.current = null;
       if (p) applyTarget(p.c, p.maxDelta);
+      const f = pendingFit.current;
+      pendingFit.current = null;
+      if (f) applyFit(f);
     };
     return {
       zoomIn: () => zoomBy(0.5),
@@ -106,6 +125,15 @@ function SumruMapComponent({
           return;
         }
         applyTarget(c, options?.maxDelta);
+      },
+      fitTo: (coordinates: readonly MapCoordinate[]) => {
+        if (coordinates.length < 2) return;
+        // Harita hazır olmadan çağrılırsa bekler, hazır olunca uygulanır (animateTo ile aynı).
+        if (!mapReady.current) {
+          pendingFit.current = coordinates;
+          return;
+        }
+        applyFit(coordinates);
       },
     };
   }, []);
@@ -129,6 +157,18 @@ function SumruMapComponent({
     [onRegionChange],
   );
 
+  // Rota değişince (ve harita hazır olunca) harita çizgiye sığdırılır.
+  const fitRoute = useCallback(() => {
+    if (!routeLine || routeLine.coordinates.length < 2) return;
+    mapRef.current?.fitToCoordinates(
+      routeLine.coordinates.map((c) => ({ latitude: c.latitude, longitude: c.longitude })),
+      { edgePadding: ROUTE_FIT_PADDING, animated: !reduceMotion.current },
+    );
+  }, [routeLine]);
+  useEffect(() => {
+    if (mapReady.current) fitRoute();
+  }, [fitRoute]);
+
   // Harita hazır olunca ilk görünür alan gerçek sınırlardan okunur (başlangıç bölgesi yalnızca
   // tahmindir; mapPadding ve ekran oranı görünür alanı değiştirir). Okunamazsa başlangıç bölgesi kalır.
   const mounted = useRef(true);
@@ -140,6 +180,7 @@ function SumruMapComponent({
   }, []);
   const handleMapReady = useCallback(() => {
     mapReady.current = true;
+    fitRoute();
     void mapRef.current
       ?.getMapBoundaries()
       .then(({ northEast, southWest }) => {
@@ -157,7 +198,15 @@ function SumruMapComponent({
       .then(() => {
         if (mounted.current) applyPending.current();
       });
-  }, [handleRegionChangeComplete]);
+  }, [handleRegionChangeComplete, fitRoute]);
+
+  const routeCoordinates = useMemo(
+    () =>
+      routeLine && routeLine.coordinates.length >= 2
+        ? routeLine.coordinates.map((c) => ({ latitude: c.latitude, longitude: c.longitude }))
+        : null,
+    [routeLine],
+  );
 
   const polylineCoordinates = useMemo(
     () =>
@@ -265,6 +314,32 @@ function SumruMapComponent({
         onMapReady={handleMapReady}
         onRegionChangeComplete={handleRegionChangeComplete}
       >
+        {routeCoordinates ? (
+          <>
+            <Polyline
+              coordinates={routeCoordinates}
+              strokeColor={ROUTE_CASING_COLOR}
+              strokeWidth={ROUTE_CASING_WIDTH}
+              testID="route-casing"
+            />
+            <Polyline
+              coordinates={routeCoordinates}
+              strokeColor={ROUTE_COLOR}
+              strokeWidth={ROUTE_WIDTH}
+              testID="route-line"
+            />
+            <RouteEndMarker
+              kind="start"
+              coordinate={routeCoordinates[0]}
+              accessibilityLabel={routeLine?.startLabel ?? ''}
+            />
+            <RouteEndMarker
+              kind="end"
+              coordinate={routeCoordinates[routeCoordinates.length - 1]}
+              accessibilityLabel={routeLine?.endLabel ?? ''}
+            />
+          </>
+        ) : null}
         {polylineCoordinates ? (
           <Polyline
             coordinates={polylineCoordinates}

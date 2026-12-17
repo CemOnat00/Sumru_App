@@ -150,6 +150,38 @@ describe('useRoute anahtarı', () => {
 });
 
 describe('yer listeleri', () => {
+  it('bina noktası bina merkezi değil profile uygun giriştir (erişilebilir / ana)', () => {
+    const data = {
+      buildings: [{ id: 'b1', code: 'A', name: 'Alfa', lat: 1, lng: 1 }],
+      entrances: [
+        {
+          id: 'e1',
+          building_id: 'b1',
+          label: 'Ana',
+          is_main: true,
+          is_accessible: false,
+          description: null,
+          lat: 2,
+          lng: 2,
+        },
+        {
+          id: 'e2',
+          building_id: 'b1',
+          label: 'Rampa',
+          is_main: false,
+          is_accessible: true,
+          description: null,
+          lat: 3,
+          lng: 3,
+        },
+      ],
+      pois: [],
+    };
+    expect(toDestinations(data, 'hareket_kisitli')[0]).toMatchObject({ lat: 3, lng: 3 });
+    expect(toDestinations(data, 'standart')[0]).toMatchObject({ lat: 2, lng: 2 });
+    expect(toDestinations({ ...data, entrances: [] })[0]).toMatchObject({ lat: 1, lng: 1 });
+  });
+
   it('toDestinations: destinationBuildingIds dışındaki binalar hedef olmaz, başlangıçta kalır', () => {
     const data = {
       buildings: [

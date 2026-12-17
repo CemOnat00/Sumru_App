@@ -319,6 +319,110 @@
       "generic": "Rota hesaplanamadı. Tekrar deneyin.",
       "poi_not_found": "Seçilen yer bulunamadı."
     },
-    "slope": "Eğim yüzde {{value}}."
+    "slope": "Eğim yüzde {{value}}.",
+    "entry": {
+      "where": "Nereye?",
+      "whereHint": "Rota için hedef listesini açar",
+      "toHere": "Buraya rota",
+      "toHereHint": "Bu noktaya rota için başlangıç seçimini açar"
+    },
+    "profileLine": {
+      "label": "Profil: {{name}}",
+      "change": "Değiştir",
+      "changeHint": "Profil ekranını açar; seçiminizi buradan değiştirebilirsiniz",
+      "a11y": "Rota profili: {{name}}"
+    },
+    "kind": {
+      "building": "Bina",
+      "entrance": "Giriş",
+      "entranceAccessible": "Erişilebilir giriş",
+      "poi": "Yer",
+      "point": "Erişilebilirlik noktası",
+      "location": "Konum"
+    },
+    "category": {
+      "academic": "Akademik",
+      "administrative": "İdari",
+      "library": "Kütüphane",
+      "dining": "Yemek",
+      "social": "Sosyal alanlar",
+      "health": "Sağlık",
+      "sports": "Spor",
+      "transit": "Ulaşım",
+      "parking": "Otopark",
+      "other": "Diğer"
+    },
+    "destination": {
+      "title": "Nereye gideceksiniz?",
+      "searchLabel": "Hedef ara",
+      "searchPlaceholder": "Bina veya yer adı yazın",
+      "searchHint": "Yazdıkça sonuçlar listelenir",
+      "clear": "Aramayı temizle",
+      "clearHint": "Arama kutusunu boşaltır ve tüm hedefleri gösterir",
+      "results": "{{count}} sonuç",
+      "noResults": "\"{{query}}\" için sonuç yok. Aramayı temizleyin ya da listeden bir hedef seçin.",
+      "empty": "Seçilebilecek hedef yok.",
+      "sectionBuildings": "Binalar",
+      "sectionPlaces": "Yerler",
+      "itemLabel": "{{name}}, {{kind}}",
+      "itemHint": "Hedef olarak seçer ve başlangıç seçimine geçer",
+      "loading": "Hedefler yükleniyor"
+    },
+    "start": {
+      "title": "Nereden başlayacaksınız?",
+      "destinationLine": "Hedef: {{name}}",
+      "radioGroup": "Başlangıç yeri",
+      "here": "Bulunduğum yer",
+      "hereDescription": "Konumunuz kullanılır",
+      "hereDeniedReason": "Konum izni verilmediği için kullanılamıyor. Listeden bir başlangıç seçin.",
+      "hereServicesReason": "Konum servisi kapalı olduğu için kullanılamıyor. Listeden bir başlangıç seçin.",
+      "herePendingReason": "Konum izni bekleniyor.",
+      "hereErrorReason": "Konum şu an alınamıyor. Listeden bir başlangıç seçin.",
+      "unavailableA11y": "Kullanılamıyor",
+      "sectionPlaces": "Binalar ve girişler",
+      "loading": "Başlangıç yerleri yükleniyor",
+      "submit": "Rotayı göster",
+      "submitHint": "Seçtiğiniz başlangıçtan hedefe rotayı hesaplar",
+      "submitNeedsSelection": "Önce bir başlangıç seçin",
+      "optionHint": "Başlangıç olarak seçer",
+      "sameAsDestination": "Hedefle aynı"
+    },
+    "result": {
+      "title": "Rota",
+      "loading": "Rota hesaplanıyor",
+      "locating": "Konumunuz alınıyor",
+      "locateFailed": "Konumunuz alınamadı. Başka bir başlangıç seçin.",
+      "mapLabel": "Rota haritası. Başlangıçtan hedefe çizgi gösteriliyor.",
+      "startMarker": "Başlangıç: {{name}}",
+      "endMarker": "Hedef: {{name}}",
+      "summary": "{{distance}} · {{duration}} · {{steps}}",
+      "summaryA11y": "Toplam {{distance}}, {{duration}}, {{steps}}",
+      "stepCount": "{{count}} adım",
+      "fromTo": "Başlangıç: {{from}}. Bitiş: {{to}}.",
+      "firstStep": "İlk adım",
+      "showSteps": "Adımları göster",
+      "showStepsHint": "Rotanın yazılı adım listesini açar",
+      "changeStart": "Başka başlangıç seç",
+      "changeStartHint": "Başlangıç seçimine döner",
+      "changeDestination": "Hedefi değiştir",
+      "changeDestinationHint": "Hedef listesine döner",
+      "noRouteTitle": "Erişilebilir rota bulunamadı",
+      "errorTitle": "Rota hesaplanamadı",
+      "alreadyThere": "Zaten hedefin yanındasınız.",
+      "stairsNotice": "Bu rota merdiven içerir.",
+      "missing": "Rota için hedef ve başlangıç gerekli. Hedef listesinden başlayın."
+    },
+    "steps": {
+      "title": "Rota adımları",
+      "stepOf": "Adım {{n}} / {{total}}: {{text}}",
+      "number": "Adım {{n}}",
+      "stairs": "Uyarı",
+      "stairsA11y": "Uyarı: merdiven",
+      "showOnMap": "Haritada göster",
+      "showOnMapHint": "Rota haritasına döner",
+      "listLabel": "Yazılı adımlar",
+      "summary": "{{distance}} · {{duration}} · {{steps}}",
+      "titleFor": "{{name}}: rota adımları"
+    }
   }
 }

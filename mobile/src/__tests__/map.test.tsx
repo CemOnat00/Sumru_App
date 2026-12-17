@@ -1,6 +1,8 @@
-import { render, screen } from '@testing-library/react-native';
+import { act, render, screen } from '@testing-library/react-native';
+import { createRef } from 'react';
 
-import { SumruMap } from '@/components/map';
+import { SumruMap, type SumruMapHandle } from '@/components/map';
+import { mapMock } from '@/test/map-mock';
 import { DEFAULT_REGION } from '@/config/default-region';
 import tr from '@/i18n/locales/tr.json';
 
@@ -151,5 +153,67 @@ describe('SumruMap', () => {
     screen.getByTestId('mock-map-view').props.onRegionChangeComplete({ ...region, ekstra: 1 });
 
     expect(onRegionChange).toHaveBeenCalledWith(region);
+  });
+
+  it('routeLine: beyaz kenarlıklı kalın çizgi + başlangıç/bitiş işaretçileri etiketli', async () => {
+    await render(
+      <SumruMap
+        accessibilityLabel="harita"
+        routeLine={{ coordinates: ROUTE, startLabel: 'Başlangıç: A', endLabel: 'Hedef: B' }}
+      />,
+    );
+
+    const line = screen.getByTestId('route-line');
+    const casing = screen.getByTestId('route-casing');
+    expect(line.props.coordinates).toEqual(ROUTE);
+    expect(casing.props.strokeWidth).toBeGreaterThan(line.props.strokeWidth);
+    expect(casing.props.strokeColor).not.toBe(line.props.strokeColor);
+    const markers = screen.getAllByTestId('mock-marker');
+    expect(markers.map((m) => m.props.accessibilityLabel)).toEqual(['Başlangıç: A', 'Hedef: B']);
+    expect(markers[0].props.coordinate).toEqual(ROUTE[0]);
+    expect(markers[1].props.coordinate).toEqual(ROUTE[2]);
+  });
+
+  it('routeLine tek noktaysa çizilmez; harita hazır olunca çizgiye sığdırılır', async () => {
+    await render(
+      <SumruMap
+        accessibilityLabel="harita"
+        routeLine={{ coordinates: [ROUTE[0]], startLabel: 'a', endLabel: 'b' }}
+      />,
+    );
+    expect(screen.queryByTestId('route-line')).toBeNull();
+    await screen.unmount();
+
+    await render(
+      <SumruMap
+        accessibilityLabel="harita"
+        routeLine={{ coordinates: ROUTE, startLabel: 'a', endLabel: 'b' }}
+      />,
+    );
+    expect(mapMock.fitToCoordinates).not.toHaveBeenCalled();
+    await act(async () => {
+      screen.getByTestId('mock-map-view').props.onMapReady();
+    });
+    expect(mapMock.fitToCoordinates).toHaveBeenCalledWith(ROUTE, {
+      edgePadding: expect.objectContaining({ top: expect.any(Number) }),
+      animated: true,
+    });
+  });
+
+  it('fitTo: tek noktada hiçbir şey yapmaz; harita hazır olmadan çağrılırsa bekler, hazır olunca uygular', async () => {
+    const ref = createRef<SumruMapHandle>();
+    await render(<SumruMap ref={ref} accessibilityLabel="harita" />);
+
+    ref.current?.fitTo([ROUTE[0]]);
+    ref.current?.fitTo(ROUTE);
+    expect(mapMock.fitToCoordinates).not.toHaveBeenCalled();
+    await act(async () => {
+      screen.getByTestId('mock-map-view').props.onMapReady();
+    });
+    expect(mapMock.fitToCoordinates).toHaveBeenCalledTimes(1);
+    expect(mapMock.fitToCoordinates.mock.calls[0][0]).toEqual(ROUTE);
+    // Hazırken doğrudan uygulanır.
+    ref.current?.fitTo(ROUTE);
+    expect(mapMock.fitToCoordinates).toHaveBeenCalledTimes(2);
   });
 });

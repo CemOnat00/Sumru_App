@@ -17,6 +17,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useDelayedAnnounce } from '@/a11y/announce';
 import { useAuth } from '@/auth/AuthContext';
 import { ActionButton } from '@/components/ActionButton';
+import { FormButton } from '@/components/FormButton';
 import { MapControls, SumruMap, type MapRegion, type SumruMapHandle } from '@/components/map';
 import { SampleDataNotice } from '@/components/SampleDataNotice';
 import { StateMessage } from '@/components/StateMessage';
@@ -81,6 +82,7 @@ function HomeContent() {
   const handleMarkerPress = useCallback((id: string) => push(`/point/${id}`), [push]);
   const handleOpenList = useCallback(() => push('/points'), [push]);
   const handleOpenAuth = useCallback(() => push('/auth/sign-in'), [push]);
+  const handleOpenRoute = useCallback(() => push('/route/destination'), [push]);
   const handleOpenProfile = useCallback(() => push('/profile'), [push]);
 
   // "Tekrar dene" sonrası durum kutusu yeniden bağlanır; odak kaybolmasın diye ona verilir.
@@ -227,9 +229,17 @@ function HomeContent() {
               {t('home.subtitle')}
             </Text>
           </View>
-          {/* Okuma sırası (Android TalkBack geometrik sıralar): başlık, "Listede gör", giriş/hesap,
-              durum kartları. Düğmeler haritanın alt çocuklarında değil, üstteki kartlarda durur. */}
+          {/* Okuma sırası (Android TalkBack geometrik sıralar): başlık, "Nereye?", "Listede gör",
+              giriş/hesap, profil, durum kartları. Düğmeler haritanın alt çocuklarında değil,
+              üstteki kartlarda durur. */}
           <View style={styles.actionRow} pointerEvents="box-none">
+            <FormButton
+              variant="primary"
+              label={t('route.entry.where')}
+              hint={t('route.entry.whereHint')}
+              onPress={handleOpenRoute}
+              testID="open-route"
+            />
             <ActionButton
               icon="list"
               label={t('points.list.open')}

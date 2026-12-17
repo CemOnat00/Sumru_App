@@ -13,6 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useFocusOnMount } from '@/a11y/focus';
 import { ActionButton } from '@/components/ActionButton';
+import { FormButton } from '@/components/FormButton';
 import { InfoStrip } from '@/components/InfoStrip';
 import { LoginPrompt } from '@/components/LoginPrompt';
 import { PointPhotoGallery } from '@/components/PointPhotoGallery';
@@ -60,8 +61,8 @@ function DetailRow({
 
 const ACTIONS_MAX_HEIGHT_RATIO = 0.5;
 
-// İçerik kayar; eylemler altta sabit kalır (Figma B3). "Buraya rota" (birincil) rota ekranı
-// (T-65) gelince bu çubuğun en üstüne eklenecek; yer bu düzende hazırdır.
+// İçerik kayar; eylemler altta sabit kalır (Figma B3). Birincil eylem "Buraya rota": hedef
+// seçimi atlanır, doğrudan başlangıç seçimine gidilir (hedef adı tür etiketidir).
 function PointActions({ point }: { point: PointDetailRow }) {
   const { t } = useTranslation();
   const router = useRouter();
@@ -76,6 +77,16 @@ function PointActions({ point }: { point: PointDetailRow }) {
         focusTick: String(Date.now()),
       },
     } as never);
+  const routeHere = () =>
+    router.push({
+      pathname: '/route/start',
+      params: {
+        dLat: String(point.lat),
+        dLng: String(point.lng),
+        dName: t(`points.type.${point.type}`),
+        dKind: 'point',
+      },
+    } as never);
   return (
     <View style={styles.actions} testID="point-actions">
       <ScrollView
@@ -83,6 +94,15 @@ function PointActions({ point }: { point: PointDetailRow }) {
         style={{ maxHeight: height * ACTIONS_MAX_HEIGHT_RATIO }}
         contentContainerStyle={styles.actionsContent}
       >
+        {point.status !== 'rejected' ? (
+          <FormButton
+            variant="primary"
+            label={t('route.entry.toHere')}
+            hint={t('route.entry.toHereHint')}
+            onPress={routeHere}
+            testID="route-here"
+          />
+        ) : null}
         <ActionButton
           label={t('points.detail.showOnMap')}
           hint={t('points.detail.showOnMapHint')}

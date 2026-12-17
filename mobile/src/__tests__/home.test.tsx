@@ -314,4 +314,26 @@ describe('HomeScreen', () => {
     await fireEvent.press(button);
     expect(mockPush).toHaveBeenCalledWith('/profile');
   });
+
+  it('"Nereye?" birincil düğmesi başlıktan hemen sonra, "Listede gör"den önce; hedef listesini açar', async () => {
+    await render(<HomeScreen />, { wrapper: createWrapper() });
+
+    const overlay = findNode(screen.toJSON(), (n) => n.props.testID === 'home-overlay') as Json;
+    const ids: string[] = [];
+    const walk = (n: unknown) => {
+      if (!n || typeof n === 'string') return;
+      const node = n as Json;
+      const id = node.props?.testID;
+      if (id === 'open-route' || id === 'open-points-list' || id === 'open-profile') ids.push(id);
+      childNodes(node).forEach(walk);
+    };
+    walk(overlay);
+    expect(ids).toEqual(['open-route', 'open-points-list', 'open-profile']);
+    const button = screen.getByTestId('open-route');
+    expect(button.props.accessibilityRole).toBe('button');
+    expect(button.props.accessibilityLabel).toBe(tr.route.entry.where);
+    expect(button.props.accessibilityHint).toBe(tr.route.entry.whereHint);
+    await fireEvent.press(button);
+    expect(mockPush).toHaveBeenCalledWith('/route/destination');
+  });
 });

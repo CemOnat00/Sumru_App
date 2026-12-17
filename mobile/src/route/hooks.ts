@@ -54,10 +54,11 @@ function usePlaces<T>(select: (data: Awaited<ReturnType<typeof fetchPlaces>>) =>
   });
 }
 
-export function useDestinations() {
-  return usePlaces(toDestinations);
+// Profil, bina noktasının hangi girişle (erişilebilir/ana) verileceğini belirler.
+export function useDestinations(profile: RouteProfile = 'hareket_kisitli') {
+  return usePlaces((d) => toDestinations(d, profile));
 }
 
-export function useStartPlaces() {
-  return usePlaces(toStartPlaces);
+export function useStartPlaces(profile: RouteProfile = 'hareket_kisitli') {
+  return usePlaces((d) => toStartPlaces(d, profile));
 }

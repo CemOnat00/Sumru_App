@@ -3,6 +3,7 @@ import { isFixtureSource } from '@/config/data-source';
 import { getSupabase } from '@/lib/supabase';
 
 import { fixtureDelay } from './delay';
+import type { RouteProfile } from './types';
 import { notConfiguredRouteError, toRouteApiError } from './errors';
 import placesFixture from './fixtures/places.json';
 
@@ -47,7 +48,9 @@ export interface PlacesData {
   destinationBuildingIds?: string[];
 }
 
-export type PlaceKind = 'building' | 'entrance' | 'poi';
+// 'point': erişilebilirlik noktası (nokta detayından "Buraya rota"); 'location': kullanıcının
+// konumu. İkisi de koordinat rotasıyla gider.
+export type PlaceKind = 'building' | 'entrance' | 'poi' | 'point' | 'location';
 
 // Ekranda seçilebilir yer. Bilgi yalnızca renkle verilmesin diye isAccessible ayrı alan.
 export interface Place {
@@ -63,14 +66,29 @@ export interface Place {
 
 const byName = (a: Place, b: Place) => a.name.localeCompare(b.name, 'tr');
 
-const buildingPlace = (b: BuildingRow): Place => ({
-  id: b.id,
-  kind: 'building',
-  name: b.name,
-  lat: b.lat,
-  lng: b.lng,
-  buildingCode: b.code,
-});
+// Bina için rota noktası: profile uygun giriş (hareket_kisitli: erişilebilir, standart: ana giriş;
+// RPC'nin bina rotasındaki seçimiyle aynı), yoksa bina konumu. Koordinat rotasında hedef bina
+// merkezi değil giriş olmalı.
+function entranceFor(data: PlacesData, building: BuildingRow, profile: RouteProfile) {
+  const own = data.entrances.filter((e) => e.building_id === building.id);
+  return (
+    own.find((e) => (profile === 'hareket_kisitli' ? e.is_accessible : e.is_main)) ??
+    own.find((e) => e.is_main) ??
+    own[0]
+  );
+}
+
+const buildingPlace = (data: PlacesData, b: BuildingRow, profile: RouteProfile): Place => {
+  const e = entranceFor(data, b, profile);
+  return {
+    id: b.id,
+    kind: 'building',
+    name: b.name,
+    lat: e?.lat ?? b.lat,
+    lng: e?.lng ?? b.lng,
+    buildingCode: b.code,
+  };
+};
 
 const poiPlace = (p: PoiRow, codeOf: Map<string, string | null>): Place => ({
   id: p.id,
@@ -85,16 +103,25 @@ const poiPlace = (p: PoiRow, codeOf: Map<string, string | null>): Place => ({
 const codeMap = (data: PlacesData) => new Map(data.buildings.map((b) => [b.id, b.code]));
 
 // Hedef listesi: binalar + POI'ler.
-export function toDestinations(data: PlacesData): Place[] {
+export function toDestinations(
+  data: PlacesData,
+  profile: RouteProfile = 'hareket_kisitli',
+): Place[] {
   const codeOf = codeMap(data);
   const allowed = data.destinationBuildingIds ? new Set(data.destinationBuildingIds) : null;
   const buildings = data.buildings.filter((b) => !allowed || allowed.has(b.id));
   const pois = data.pois.filter((p) => !allowed || (p.building_id && allowed.has(p.building_id)));
-  return [...buildings.map(buildingPlace), ...pois.map((p) => poiPlace(p, codeOf))].sort(byName);
+  return [
+    ...buildings.map((b) => buildingPlace(data, b, profile)),
+    ...pois.map((p) => poiPlace(p, codeOf)),
+  ].sort(byName);
 }
 
 // Başlangıç listesi: bina girişleri + binalar. Giriş adı etikettir; erişilebilir giriş işaretlidir.
-export function toStartPlaces(data: PlacesData): Place[] {
+export function toStartPlaces(
+  data: PlacesData,
+  profile: RouteProfile = 'hareket_kisitli',
+): Place[] {
   const codeOf = codeMap(data);
   const entrances: Place[] = data.entrances.map((e) => ({
     id: e.id,
@@ -105,7 +132,7 @@ export function toStartPlaces(data: PlacesData): Place[] {
     buildingCode: codeOf.get(e.building_id) ?? null,
     isAccessible: e.is_accessible,
   }));
-  return [...data.buildings.map(buildingPlace), ...entrances].sort(byName);
+  return [...data.buildings.map((b) => buildingPlace(data, b, profile)), ...entrances].sort(byName);
 }
 
 function client() {

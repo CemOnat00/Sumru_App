@@ -31,6 +31,7 @@ jest.mock('react-native-maps', () => {
     useImperativeHandle(ref as never, () => ({
       animateToRegion: mapMock.animateToRegion,
       getMapBoundaries: mapMock.getMapBoundaries,
+      fitToCoordinates: mapMock.fitToCoordinates,
     }));
     return createElement(View, { testID: 'mock-map-view', ...props });
   };
@@ -92,6 +93,7 @@ beforeEach(async () => {
   await AsyncStorage.setItem('sumru.onboarding.profileAsked.v1', 'true');
   mapMock.animateToRegion.mockClear();
   mapMock.getMapBoundaries.mockReset();
+  mapMock.fitToCoordinates.mockClear();
   mapMock.getMapBoundaries.mockRejectedValue(new Error('yok'));
   // eslint-disable-next-line @typescript-eslint/no-require-imports -- test arası güvenli depo sıfırlama
   const secureStore = require('expo-secure-store') as {

@@ -183,7 +183,7 @@ describe('PointDetailScreen', () => {
     expect(screen.getByText('%8')).toBeTruthy();
   });
 
-  it('eylemler: Haritada göster, Giriş yap ve Geri; oy ve "Buraya rota" yok (T-65 bekliyor)', async () => {
+  it('eylemler: Buraya rota (birincil, ilk), Haritada göster, Giriş yap ve Geri; oy yok', async () => {
     fetchDetail.mockResolvedValue(DETAIL);
     await renderScreen();
 
@@ -192,9 +192,29 @@ describe('PointDetailScreen', () => {
       tr.common.back,
       tr.points.detail.photoPrev,
       tr.points.detail.photoNext,
+      tr.route.entry.toHere,
       tr.points.detail.showOnMap,
       tr.points.detail.login,
     ]);
+  });
+
+  it('"Buraya rota": hedef seçimi atlanır, koordinat ve tür etiketiyle başlangıç seçimine gider', async () => {
+    fetchDetail.mockResolvedValue(DETAIL);
+    await renderScreen();
+
+    fireEvent.press(await screen.findByTestId('route-here'));
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/route/start',
+      params: { dLat: '40.5', dLng: '39.5', dName: tr.points.type.ramp, dKind: 'point' },
+    });
+  });
+
+  it('reddedilen noktada "Buraya rota" yok', async () => {
+    fetchDetail.mockResolvedValue({ ...DETAIL, status: 'rejected' });
+    await renderScreen();
+
+    await screen.findByTestId('point-detail');
+    expect(screen.queryByTestId('route-here')).toBeNull();
   });
 
   it('eylemler içerikten ayrı, sabit çubukta durur (kaydırılan ScrollView dışında)', async () => {
