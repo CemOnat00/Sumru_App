@@ -47,7 +47,7 @@ export default function HomeScreen() {
   const { height } = useWindowDimensions();
   const locationStatus = useForegroundLocationStatus();
   const push = useGuardedPush();
-  const { user } = useAuth();
+  const { user, isLoading: authLoading } = useAuth();
 
   // Haritanın son görünen bölgesi; değişince (debounce ile) nokta sorgusu yenilenir.
   const [region, setRegion] = useState<MapRegion>(DEFAULT_REGION);
@@ -191,8 +191,16 @@ export default function HomeScreen() {
             <ActionButton
               icon="person"
               label={user ? t('auth.homeButton.account') : t('auth.homeButton.signIn')}
-              hint={user ? t('auth.homeButton.accountHint') : t('auth.homeButton.signInHint')}
+              hint={
+                authLoading
+                  ? t('auth.homeButton.loading')
+                  : user
+                    ? t('auth.homeButton.accountHint')
+                    : t('auth.homeButton.signInHint')
+              }
               onPress={handleOpenAuth}
+              // Oturum okunurken "Giriş yap" bir an görünüp "Hesabım"a dönmesin diye beklenir.
+              busy={authLoading}
               testID="open-auth"
             />
           </View>

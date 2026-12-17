@@ -78,7 +78,8 @@
       "signIn": "Giriş yap",
       "signInHint": "Giriş yapma veya hesap oluşturma ekranını açar",
       "account": "Hesabım",
-      "accountHint": "Hesap bilgilerini ve çıkış seçeneğini açar"
+      "accountHint": "Hesap bilgilerini ve çıkış seçeneğini açar",
+      "loading": "Hesap durumu yükleniyor"
     },
     "fields": {
       "emailLabel": "E-posta",
@@ -106,7 +107,7 @@
       "submitting": "Hesap oluşturuluyor…",
       "alreadyHaveAccount": "Zaten hesabım var",
       "alreadyHaveAccountHint": "Giriş ekranına döner",
-      "confirmationSent": "Hesabınız oluşturuldu. Giriş yapabilmek için {{email}} adresine gönderilen doğrulama bağlantısına tıklayın."
+      "confirmationSent": "İsteğiniz alındı. Bu yeni bir hesapsa {{email}} adresine bir doğrulama bağlantısı gönderdik; bağlantıya tıkladıktan sonra giriş yapabilirsiniz. Bu adresle zaten hesabınız varsa giriş yapın ya da şifrenizi sıfırlayın."
     },
     "forgot": {
       "title": "Şifremi unuttum",
@@ -119,25 +120,43 @@
       "resend": "Tekrar gönder",
       "resending": "Tekrar gönderiliyor…"
     },
+    "reset": {
+      "title": "Yeni şifre belirle",
+      "intro": "Hesabınız için yeni bir şifre yazın.",
+      "verifying": "Sıfırlama bağlantısı doğrulanıyor…",
+      "invalidLink": "Bu şifre sıfırlama bağlantısı geçersiz ya da süresi dolmuş. Yeni bir bağlantı isteyin.",
+      "requestNewLink": "Yeni bağlantı iste",
+      "requestNewLinkHint": "Şifre sıfırlama bağlantısı isteme ekranını açar",
+      "newPasswordLabel": "Yeni şifre",
+      "newPasswordPlaceholder": "Yeni şifreniz",
+      "confirmNewPasswordLabel": "Yeni şifre (tekrar)",
+      "confirmNewPasswordPlaceholder": "Yeni şifrenizi tekrar yazın",
+      "submit": "Şifreyi kaydet",
+      "submitting": "Kaydediliyor…",
+      "success": "Şifreniz değiştirildi. Bu cihazda giriş yaptınız.",
+      "backToMap": "Haritaya dön"
+    },
     "account": {
       "title": "Hesabım",
       "signedInAs": "Giriş yapılan e-posta",
       "info": "Haritaya yeni erişilebilirlik noktası ekleyebilirsiniz.",
       "signOut": "Çıkış yap",
       "signingOut": "Çıkış yapılıyor…",
-      "backToMap": "Haritaya dön"
+      "backToMap": "Haritaya dön",
+      "loading": "Hesap bilgileri yükleniyor…"
     },
     "validation": {
       "emailInvalid": "Geçerli bir e-posta adresi girin.",
       "passwordRequired": "Şifrenizi girin.",
-      "passwordTooShort": "Şifre çok kısa. Daha uzun bir şifre girin.",
+      "passwordTooShort": "Şifre en az {{min}} karakter olmalı.",
       "passwordMismatch": "Şifreler uyuşmuyor. Aynı şifreyi tekrar yazın."
     },
     "errors": {
       "invalidCredentials": "E-posta veya şifre hatalı. Tekrar deneyin ya da şifrenizi sıfırlayın.",
       "emailNotConfirmed": "E-posta adresiniz henüz doğrulanmamış. Gelen kutunuzu ve gereksiz (spam) klasörünü kontrol edin.",
       "userAlreadyRegistered": "Bu e-posta adresiyle kayıtlı bir hesap zaten var. Giriş yapmayı ya da şifrenizi sıfırlamayı deneyin.",
-      "weakPassword": "Şifre çok kısa. Daha uzun bir şifre girin.",
+      "weakPassword": "Bu şifre yeterince güçlü değil. Daha uzun bir şifre seçin ya da harf, rakam ve sembolü birlikte kullanın.",
+      "samePassword": "Yeni şifreniz eskisinden farklı olmalı.",
       "rateLimit": "Çok fazla deneme yapıldı. Lütfen biraz bekleyip tekrar deneyin.",
       "network": "Bağlantı kurulamadı. İnternetinizi kontrol edip tekrar deneyin.",
       "notConfigured": "Giriş servisi şu an yapılandırılmamış. Daha sonra tekrar deneyin.",

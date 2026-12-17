@@ -23,7 +23,9 @@ export function getSupabase(): SupabaseClient | null {
     auth: {
       storage: secureStorageAdapter,
       persistSession: true,
+      // Yenileme AuthProvider'da AppState ile ön planda başlatılır, arka planda durdurulur.
       autoRefreshToken: true,
+      // RN'de URL yok; şifre sıfırlama bağlantısı AuthProvider'da expo-linking ile işlenir.
       detectSessionInUrl: false,
     },
   });

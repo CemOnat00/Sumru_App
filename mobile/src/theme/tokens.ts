@@ -26,6 +26,14 @@ export const colors = {
     successBg: '#eef8f2',
     successBorder: '#1b6e42',
     successText: '#14532d',
+    // Uyarı / bilgi şeritleri (ortak StatusBanner). Kontrast: kenar/ikon zemine karşı 5.96:1 ve
+    // 7.18:1 (1.4.11 için 3:1 üstü), metin text.primary ile 15:1 üstü.
+    warningBg: '#fff8e1',
+    warningBorder: '#8a5300',
+    warningText: '#6b4100',
+    infoBg: '#eef4fb',
+    infoBorder: '#0b4fa0',
+    infoText: '#0b3d7a',
   },
   icon: {
     primary: '#121a2b',

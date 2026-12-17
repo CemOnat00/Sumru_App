@@ -9,9 +9,11 @@ export const SECURE_STORE_CHUNK_BYTE_LIMIT = 1800;
 const CHUNKS_SUFFIX = '__chunks';
 const CHUNK_PREFIX = '__chunk_';
 
-// expo-secure-store anahtarları yalnızca [A-Za-z0-9._-] karakterlerine izin verir.
+// expo-secure-store anahtarları yalnızca [A-Za-z0-9._-] karakterlerine izin verir. İzin verilmeyen
+// her karakter kod noktasıyla kodlanır (':' -> '_x3a_', '/' -> '_x2f_'): ikisi artık aynı anahtara
+// düşmez. Supabase anahtarları (sb-<proje>-auth-token) değişmeden kalır.
 function sanitizeKey(key: string): string {
-  return key.replace(/[^a-zA-Z0-9._-]/g, '_');
+  return key.replace(/[^a-zA-Z0-9._-]/g, (char) => `_x${(char.codePointAt(0) ?? 0).toString(16)}_`);
 }
 
 function chunksMetaKey(safeKey: string): string {
@@ -70,51 +72,73 @@ async function deleteRange(safeKey: string, start: number, endExclusive: number)
   await Promise.all(deletions);
 }
 
+// Not: çok parçalı yazma atomik değildir (parçalar, sonra parça sayısı yazılır). Yazma yarıda
+// kalırsa okuma eksik parçayı görüp null döner; kullanıcı yeniden giriş yapar (düşük olasılık).
+// SecureStore hataları (ör. Android'de yedekten geri yükleme sonrası KeyStore şifre çözme hatası)
+// uygulamayı çökertmez: bozuk kayıt silinir, oturum yokmuş gibi davranılır. Hata ayrıntısı loglanmaz.
+async function readItem(safeKey: string): Promise<string | null> {
+  const count = await readChunkCount(safeKey);
+  if (count > 0) {
+    const parts = await Promise.all(
+      Array.from({ length: count }, (_, i) => SecureStore.getItemAsync(chunkKey(safeKey, i))),
+    );
+    if (parts.some((part) => part === null)) return null;
+    return parts.join('');
+  }
+  return SecureStore.getItemAsync(safeKey);
+}
+
+async function removeAll(safeKey: string): Promise<void> {
+  const count = await readChunkCount(safeKey).catch(() => 0);
+  const results = await Promise.allSettled([
+    SecureStore.deleteItemAsync(chunksMetaKey(safeKey)),
+    SecureStore.deleteItemAsync(safeKey),
+    ...Array.from({ length: count }, (_, i) => SecureStore.deleteItemAsync(chunkKey(safeKey, i))),
+  ]);
+  void results;
+}
+
 export const secureStorageAdapter: SupportedStorage = {
   async getItem(key: string): Promise<string | null> {
     const safeKey = sanitizeKey(key);
-    const count = await readChunkCount(safeKey);
-    if (count > 0) {
-      const parts = await Promise.all(
-        Array.from({ length: count }, (_, i) => SecureStore.getItemAsync(chunkKey(safeKey, i))),
-      );
-      if (parts.some((part) => part === null)) return null;
-      return parts.join('');
+    try {
+      return await readItem(safeKey);
+    } catch {
+      await removeAll(safeKey);
+      return null;
     }
-    return SecureStore.getItemAsync(safeKey);
   },
 
   async setItem(key: string, value: string): Promise<void> {
     const safeKey = sanitizeKey(key);
-    const previousCount = await readChunkCount(safeKey);
-    const chunks = splitIntoUtf8Chunks(value);
+    try {
+      const previousCount = await readChunkCount(safeKey);
+      const chunks = splitIntoUtf8Chunks(value);
 
-    if (chunks.length <= 1) {
-      await SecureStore.setItemAsync(safeKey, value);
-      if (previousCount > 0) {
-        await SecureStore.deleteItemAsync(chunksMetaKey(safeKey));
-        await deleteRange(safeKey, 0, previousCount);
+      if (chunks.length <= 1) {
+        await SecureStore.setItemAsync(safeKey, value);
+        if (previousCount > 0) {
+          await SecureStore.deleteItemAsync(chunksMetaKey(safeKey));
+          await deleteRange(safeKey, 0, previousCount);
+        }
+        return;
       }
-      return;
-    }
 
-    await Promise.all(
-      chunks.map((chunk, i) => SecureStore.setItemAsync(chunkKey(safeKey, i), chunk)),
-    );
-    await SecureStore.setItemAsync(chunksMetaKey(safeKey), String(chunks.length));
-    await SecureStore.deleteItemAsync(safeKey);
-    if (previousCount > chunks.length) {
-      await deleteRange(safeKey, chunks.length, previousCount);
+      await Promise.all(
+        chunks.map((chunk, i) => SecureStore.setItemAsync(chunkKey(safeKey, i), chunk)),
+      );
+      await SecureStore.setItemAsync(chunksMetaKey(safeKey), String(chunks.length));
+      await SecureStore.deleteItemAsync(safeKey);
+      if (previousCount > chunks.length) {
+        await deleteRange(safeKey, chunks.length, previousCount);
+      }
+    } catch {
+      // Oturum bellekte geçerli kalır; yalnızca uygulama yeniden açılınca tekrar giriş gerekir.
+      await removeAll(safeKey);
     }
   },
 
   async removeItem(key: string): Promise<void> {
-    const safeKey = sanitizeKey(key);
-    const count = await readChunkCount(safeKey);
-    if (count > 0) {
-      await deleteRange(safeKey, 0, count);
-      await SecureStore.deleteItemAsync(chunksMetaKey(safeKey));
-    }
-    await SecureStore.deleteItemAsync(safeKey);
+    await removeAll(sanitizeKey(key));
   },
 };
