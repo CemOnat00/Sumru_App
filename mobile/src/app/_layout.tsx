@@ -16,7 +16,10 @@ export default function RootLayout() {
       <AuthProvider>
         <ProfileProvider>
           <StatusBar style="dark" />
-          <Stack screenOptions={{ headerShown: false }} />
+          <Stack screenOptions={{ headerShown: false }}>
+            {/* İlk açılış sorusu geri hareketiyle kapanmaz; Android geri tuşu "Daha sonra" sayılır. */}
+            <Stack.Screen name="onboarding/profile" options={{ gestureEnabled: false }} />
+          </Stack>
         </ProfileProvider>
       </AuthProvider>
     </QueryClientProvider>

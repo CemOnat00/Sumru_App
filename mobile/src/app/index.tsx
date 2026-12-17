@@ -1,4 +1,5 @@
 import * as Location from 'expo-location';
+import { Redirect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -25,6 +26,7 @@ import { useGuardedPush } from '@/navigation/useGuardedPush';
 import { errorMessageKey } from '@/points/errors';
 import { usePointsInBbox } from '@/points/hooks';
 import { toMapMarkers } from '@/points/to-map-markers';
+import { useProfile } from '@/profile/ProfileProvider';
 import { colors, space, stroke } from '@/theme/tokens';
 
 const OVERLAY_MAX_HEIGHT_RATIO = 0.4;
@@ -42,7 +44,16 @@ function locationMessageKey(status: LocationStatus) {
   return null;
 }
 
+// İlk açılışta profil sorusu gösterilmediyse F2'ye yönlendirir. Saklama okunana kadar hiçbir şey
+// çizilmez (ana ekran yanıp sönmesin; konum izni sorusu da onboarding'in üstüne binmesin).
 export default function HomeScreen() {
+  const { ready, profileAsked } = useProfile();
+  if (!ready) return null;
+  if (!profileAsked) return <Redirect href="/onboarding/profile" />;
+  return <HomeContent />;
+}
+
+function HomeContent() {
   const { t } = useTranslation();
   const { height } = useWindowDimensions();
   const locationStatus = useForegroundLocationStatus();
