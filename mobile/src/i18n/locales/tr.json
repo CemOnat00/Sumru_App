@@ -97,9 +97,125 @@
       "photoPrev": "Önceki fotoğraf",
       "photoNext": "Sonraki fotoğraf",
       "photoPrevHint": "Galeride bir önceki fotoğrafa geçer",
-      "photoNextHint": "Galeride bir sonraki fotoğrafa geçer"
+      "photoNextHint": "Galeride bir sonraki fotoğrafa geçer",
+      "photos": "Fotoğraf sayısı"
     },
-    "sampleData": "Örnek veri: gösterilen noktalar gerçek değildir."
+    "sampleData": "Örnek veri: gösterilen noktalar gerçek değildir.",
+    "add": {
+      "open": "Nokta ekle",
+      "openHint": "Yeni erişilebilirlik noktası ekleme ekranını açar",
+      "title": "Nokta ekle",
+      "stepProgress": "Adım {{current}} / {{total}} · {{label}}",
+      "stepProgressA11y": "Adım {{current}} / {{total}}, {{label}}",
+      "steps": {
+        "location": "Konum",
+        "type": "Tür",
+        "details": "Fotoğraf ve açıklama",
+        "submit": "Gönderim"
+      },
+      "auth": {
+        "title": "Önce giriş yapın",
+        "body": "Eklenen noktaların kimden geldiğini bilmek, haritadaki bilginin güvenilir kalmasını sağlar. Giriş birkaç saniye sürer.",
+        "login": "Giriş yap",
+        "loginHint": "Nokta eklemek için oturum açar",
+        "cancel": "Vazgeç",
+        "cancelHint": "Nokta eklemekten vazgeçip haritaya döner"
+      },
+      "location": {
+        "title": "Nokta nerede?",
+        "instruction": "Haritayı kaydırarak iğneyi noktanın tam üstüne getirin ya da bulunduğunuz yeri kullanın.",
+        "mapLabel": "Konum seçme haritası. Haritayı kaydırarak iğneyi noktanın üstüne getirin.",
+        "expand": "Genişlet",
+        "collapse": "Daralt",
+        "useCurrent": "Bulunduğum yeri kullan",
+        "useCurrentHint": "Haritayı şu anki konumunuza ortalar",
+        "select": "Bu konumu seç",
+        "selectHint": "Seçilen konumu onaylayıp tür seçimine geçer",
+        "permissionDenied": "Konum izni kapalı. Haritayı kaydırarak konumu seçebilirsiniz.",
+        "fetchFailed": "Konumunuz alınamadı. Haritayı kaydırarak konumu seçebilirsiniz.",
+        "outsideCampus": "Seçilen konum kampüs sınırı dışında. Lütfen kampüs içinde bir konum seçin.",
+        "coordinates": "Seçilen konum: {{lat}}, {{lng}}"
+      },
+      "type": {
+        "title": "Ne tür bir nokta?",
+        "required": "Devam etmek için bir nokta türü seçin.",
+        "continue": "Devam",
+        "continueHint": "Fotoğraf ve açıklama adımına geçer",
+        "options": {
+          "ramp": {
+            "label": "Rampa",
+            "subtitle": "Basamak yerine eğimli geçiş"
+          },
+          "elevator": {
+            "label": "Asansör",
+            "subtitle": "Katlar arası erişim"
+          },
+          "accessible_wc": {
+            "label": "Engelli WC",
+            "subtitle": "Tekerlekli sandalyeyle girilebilen tuvalet"
+          },
+          "accessible_parking": {
+            "label": "Engelli parkı",
+            "subtitle": "İşaretli engelli park yeri"
+          }
+        }
+      },
+      "details": {
+        "photosLabel": "Fotoğraflar",
+        "photosCount": "{{count}} / {{max}}",
+        "addPhoto": "Fotoğraf ekle",
+        "addPhotoHint": "Kamera veya galeriden fotoğraf seçmenizi sağlar",
+        "pickCamera": "Kamera ile çek",
+        "pickGallery": "Galeriden seç",
+        "cancelPicker": "İptal",
+        "removePhoto": "Fotoğraf {{index}}, kaldır",
+        "photoUploading": "Yükleniyor",
+        "photoRequired": "En az bir fotoğraf ekleyin.",
+        "cameraPermissionDenied": "Kamera izni verilmedi. Galeriden fotoğraf seçebilir veya Ayarlar'dan izin verebilirsiniz.",
+        "galleryPermissionDenied": "Galeri izni verilmedi. Kamerayla fotoğraf çekebilir veya Ayarlar'dan izin verebilirsiniz.",
+        "photoPickFailed": "Fotoğraf seçilemedi. Tekrar deneyin.",
+        "descriptionLabel": "Açıklama",
+        "descriptionPlaceholder": "Açıklama yazın",
+        "descriptionHint": "Açıklama zorunlu. En fazla {{max}} karakter.",
+        "descriptionHelper": "Örnek: girişin sağında, korkuluklu.",
+        "descriptionRequiredError": "Açıklama boş olamaz. Örnek: girişin sağında, korkuluklu.",
+        "descriptionTooLongError": "Açıklama en fazla {{max}} karakter olabilir.",
+        "descriptionCounter": "{{count}} / {{max}}",
+        "summaryBothMissing": "Göndermek için 2 eksik var: en az bir fotoğraf ve açıklama.",
+        "summaryPhotoMissing": "Göndermek için 1 eksik var: en az bir fotoğraf.",
+        "summaryDescriptionMissing": "Göndermek için 1 eksik var: açıklama.",
+        "submit": "Gönder",
+        "submitMissingHint": "Açıklama zorunlu. Eksik alanları görmek için dokunun.",
+        "submitReadyHint": "Noktayı doğrulama için gönderir"
+      },
+      "offline": {
+        "banner": "İnternet bağlantısı yok. Bilgileriniz bu cihazda saklandı; bağlantı gelince gönderebilirsiniz.",
+        "retry": "Tekrar dene",
+        "retryHint": "Kaydedilen bilgileri yeniden göndermeyi dener"
+      },
+      "duplicate": {
+        "banner": "Yakında ({{distance}} m) aynı türden bir nokta var: \"{{description}}\". Yine de yeni nokta olarak eklemek ister misiniz?",
+        "confirm": "Yine de ekle",
+        "confirmHint": "Yakın nokta uyarısına rağmen yeni noktayı gönderir"
+      },
+      "success": {
+        "title": "Nokta gönderildi",
+        "body": "Teşekkürler. Nokta doğrulanana kadar haritada \"henüz doğrulanmadı\" olarak görünecek ve rota hesabında kullanılmayacak.",
+        "backToMap": "Haritaya dön",
+        "backToMapHint": "Ana harita ekranına döner",
+        "addAnother": "Başka nokta ekle",
+        "addAnotherHint": "Yeni bir nokta eklemek için ilk adıma döner"
+      },
+      "errors": {
+        "nearbyDuplicate": "Bu konumun yakınında aynı türden bir nokta zaten kayıtlı.",
+        "dailyLimitExceeded": "Bugün için en fazla 20 nokta ekleyebilirsiniz. Yarın tekrar deneyin.",
+        "outsideCampus": "Seçilen konum kampüs sınırı dışında. Kampüs içinde bir konum seçin.",
+        "descriptionRequired": "Açıklama zorunludur.",
+        "descriptionTooLong": "Açıklama en fazla 500 karakter olabilir.",
+        "maxPhotosReached": "Bir noktaya en fazla 5 fotoğraf eklenebilir.",
+        "invalidPhoto": "Yalnızca JPEG, PNG veya WebP fotoğraf yüklenebilir."
+      }
+    }
   },
   "auth": {
     "homeButton": {
@@ -207,7 +323,9 @@
     }
   },
   "permissions": {
-    "locationWhenInUse": "Sumru, bulunduğunuz yeri haritada göstermek için uygulama açıkken konumunuza erişir. Konumunuz cihazdan ayrılmaz ve arka planda kullanılmaz."
+    "locationWhenInUse": "Sumru, bulunduğunuz yeri haritada göstermek için uygulama açıkken konumunuza erişir. Konumunuz cihazdan ayrılmaz ve arka planda kullanılmaz.",
+    "camera": "Sumru, eklediğiniz erişilebilirlik noktasının fotoğrafını çekmek için kameranıza erişir.",
+    "photos": "Sumru, eklediğiniz erişilebilirlik noktasına fotoğraf seçmek için fotoğraf galerinize erişir."
   },
   "common": {
     "back": "Geri",

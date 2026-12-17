@@ -5,6 +5,9 @@ import '@/i18n';
 import { clearHerePosition } from '@/route/here-position';
 import { mapMock } from './map-mock';
 
+// Testler varsayılan olarak canlı veri yolunu (taklit Supabase) kullanır; fixture testleri kendisi ayarlar.
+process.env.EXPO_PUBLIC_DATA_SOURCE = 'live';
+
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
@@ -15,6 +18,13 @@ process.env.EXPO_PUBLIC_DATA_SOURCE = 'live';
 afterEach(() => {
   process.env.EXPO_PUBLIC_DATA_SOURCE = 'live';
 });
+
+jest.mock('expo-image-picker', () => ({
+  requestCameraPermissionsAsync: jest.fn(async () => ({ granted: true, status: 'granted' })),
+  requestMediaLibraryPermissionsAsync: jest.fn(async () => ({ granted: true, status: 'granted' })),
+  launchCameraAsync: jest.fn(async () => ({ canceled: true, assets: [] })),
+  launchImageLibraryAsync: jest.fn(async () => ({ canceled: true, assets: [] })),
+}));
 
 // Native modüller testlerde taklit edilir; cihazda çizim burada doğrulanmaz.
 jest.mock('react-native-maps', () => {
