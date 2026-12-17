@@ -24,7 +24,9 @@
       "zoomIn": "Yakınlaştır",
       "zoomOut": "Uzaklaştır",
       "locate": "Konumuma git",
-      "locateUnavailableHint": "Konum izni yok. Dokunursanız nedeni gösterilir."
+      "locateUnavailableHint": "Konum izni yok. Dokunursanız nedeni gösterilir.",
+      "zoomInHint": "Haritayı bir kademe yakınlaştırır",
+      "zoomOutHint": "Haritayı bir kademe uzaklaştırır"
     },
     "focused": "Harita seçilen noktaya ortalandı"
   },
@@ -134,7 +136,18 @@
         "permissionDenied": "Konum izni kapalı. Haritayı kaydırarak konumu seçebilirsiniz.",
         "fetchFailed": "Konumunuz alınamadı. Haritayı kaydırarak konumu seçebilirsiniz.",
         "outsideCampus": "Seçilen konum kampüs sınırı dışında. Lütfen kampüs içinde bir konum seçin.",
-        "coordinates": "Seçilen konum: {{lat}}, {{lng}}"
+        "coordinates": "Seçilen konum: {{lat}}, {{lng}}",
+        "nudgeTitle": "Konumu ince ayarla",
+        "nudgeNorth": "Kuzeye {{meters}} m kaydır",
+        "nudgeSouth": "Güneye {{meters}} m kaydır",
+        "nudgeEast": "Doğuya {{meters}} m kaydır",
+        "nudgeWest": "Batıya {{meters}} m kaydır",
+        "nudgeHint": "Seçilen konumu {{meters}} metre kaydırır; sürükleme gerekmez",
+        "nudged": "Konum {{direction}} {{meters}} m kaydırıldı",
+        "directionNorth": "kuzeye",
+        "directionSouth": "güneye",
+        "directionEast": "doğuya",
+        "directionWest": "batıya"
       },
       "type": {
         "title": "Ne tür bir nokta?",
@@ -161,7 +174,7 @@
         }
       },
       "details": {
-        "photosLabel": "Fotoğraflar",
+        "photosLabel": "Fotoğraf (en az 1, zorunlu)",
         "photosCount": "{{count}} / {{max}}",
         "addPhoto": "Fotoğraf ekle",
         "addPhotoHint": "Kamera veya galeriden fotoğraf seçmenizi sağlar",
@@ -174,7 +187,7 @@
         "cameraPermissionDenied": "Kamera izni verilmedi. Galeriden fotoğraf seçebilir veya Ayarlar'dan izin verebilirsiniz.",
         "galleryPermissionDenied": "Galeri izni verilmedi. Kamerayla fotoğraf çekebilir veya Ayarlar'dan izin verebilirsiniz.",
         "photoPickFailed": "Fotoğraf seçilemedi. Tekrar deneyin.",
-        "descriptionLabel": "Açıklama",
+        "descriptionLabel": "Açıklama (zorunlu)",
         "descriptionPlaceholder": "Açıklama yazın",
         "descriptionHint": "Açıklama zorunlu. En fazla {{max}} karakter.",
         "descriptionHelper": "Örnek: girişin sağında, korkuluklu.",
@@ -186,7 +199,19 @@
         "summaryDescriptionMissing": "Göndermek için 1 eksik var: açıklama.",
         "submit": "Gönder",
         "submitMissingHint": "Açıklama zorunlu. Eksik alanları görmek için dokunun.",
-        "submitReadyHint": "Noktayı doğrulama için gönderir"
+        "submitReadyHint": "Noktayı doğrulama için gönderir",
+        "photoImage": "Fotoğraf {{index}} / {{max}}",
+        "photoUploadingSlot": "Fotoğraf {{index}}, yükleniyor",
+        "photoUploaded": "Yüklendi",
+        "photoUploadedSlot": "Fotoğraf {{index}} / {{max}}, yüklendi",
+        "photoFailed": "Yüklenemedi",
+        "photoFailedSlot": "Fotoğraf {{index}} / {{max}}, yüklenemedi",
+        "photoAdded": "Fotoğraf eklendi, {{count}} / {{max}}",
+        "photoRemoved": "Fotoğraf kaldırıldı, {{count}} / {{max}}",
+        "descriptionNearLimit": "Karakter sınırına yaklaşıldı (en fazla {{max}})",
+        "addPhotoMenuHint": "Kamera veya galeri seçeneklerini açar",
+        "sourceMenuLabel": "Fotoğraf kaynağı",
+        "descriptionRemaining": "Sınıra {{count}} karakter kaldı"
       },
       "offline": {
         "banner": "İnternet bağlantısı yok. Bilgileriniz bu cihazda saklandı; bağlantı gelince gönderebilirsiniz.",
@@ -199,8 +224,8 @@
         "confirmHint": "Yakın nokta uyarısına rağmen yeni noktayı gönderir"
       },
       "success": {
-        "title": "Nokta gönderildi",
-        "body": "Teşekkürler. Nokta doğrulanana kadar haritada \"henüz doğrulanmadı\" olarak görünecek ve rota hesabında kullanılmayacak.",
+        "title": "Nokta gönderildi, onay bekliyor",
+        "body": "Teşekkürler. Nokta doğrulanana kadar haritada \"{{status}}\" olarak görünecek ve rota hesabında kullanılmayacak.",
         "backToMap": "Haritaya dön",
         "backToMapHint": "Ana harita ekranına döner",
         "addAnother": "Başka nokta ekle",
@@ -213,7 +238,27 @@
         "descriptionRequired": "Açıklama zorunludur.",
         "descriptionTooLong": "Açıklama en fazla 500 karakter olabilir.",
         "maxPhotosReached": "Bir noktaya en fazla 5 fotoğraf eklenebilir.",
-        "invalidPhoto": "Yalnızca JPEG, PNG veya WebP fotoğraf yüklenebilir."
+        "invalidPhoto": "Yalnızca JPEG, PNG veya WebP fotoğraf yüklenebilir.",
+        "submitFailed": "Nokta gönderilemedi. Tekrar deneyin.",
+        "photoTooLarge": "Fotoğraf 5 MB'tan büyük. Daha küçük bir fotoğraf seçin.",
+        "photoUnreadable": "Fotoğraf okunamadı, yeniden seçin.",
+        "partialUpload": "Nokta kaydedildi ama bazı fotoğraflar yüklenemedi. Tekrar denerseniz yalnızca eksik fotoğraflar yüklenir; nokta yeniden oluşturulmaz."
+      },
+      "submitting": "Nokta gönderiliyor, fotoğraflar yükleniyor",
+      "draft": {
+        "title": "Kaydedilmiş taslak var",
+        "body": "Önceki nokta bilgileriniz bu cihazda saklanıyor. Sürdürmek ister misiniz?",
+        "resume": "Sürdür",
+        "resumeHint": "Kaydedilmiş fotoğraf ve açıklamayla devam eder",
+        "discard": "Sil",
+        "discardHint": "Kaydedilmiş taslağı siler ve yeni nokta eklemeye başlar",
+        "photosDropped": "{{count}} fotoğraf cihazda artık bulunamadı ve çıkarıldı. Gerekirse yeniden ekleyin."
+      },
+      "confirmBack": {
+        "title": "Önceki adıma dönülsün mü?",
+        "message": "Bu adımdaki fotoğraf ve açıklama silinir.",
+        "confirm": "Geri dön",
+        "cancel": "Kal"
       }
     }
   },

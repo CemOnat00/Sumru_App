@@ -1,0 +1,415 @@
+import * as Location from 'expo-location';
+import { useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { ActionButton } from '@/components/ActionButton';
+import { StepProgress } from '@/components/add-point/StepProgress';
+import { FocusPressable } from '@/components/FocusPressable';
+import { MaterialIcon } from '@/components/icons/MaterialIcon';
+import { LiveText } from '@/components/LiveText';
+import {
+  SumruMap,
+  type MapCoordinate,
+  type MapRegion,
+  type SumruMapHandle,
+} from '@/components/map';
+import { ScreenHeader } from '@/components/ScreenHeader';
+import { StatusBanner } from '@/components/StatusBanner';
+import { LARGE_FONT_SCALE, LOCATION_NUDGE_STEP_M } from '@/config/add-point';
+import { isWithinCampusBbox } from '@/config/campus';
+import { DEFAULT_REGION } from '@/config/default-region';
+import { openAppSettings } from '@/location/useForegroundLocationStatus';
+import { offsetCoordinate, type NudgeDirection } from '@/points/nudge';
+import { colors, minTarget, radius, size, space, stroke, typography } from '@/theme/tokens';
+
+interface LocationStepProps {
+  coordinate: MapCoordinate;
+  onCoordinateChange: (next: MapCoordinate) => void;
+  onSelect: () => void;
+  onClose: () => void;
+  announce: (message: string) => void;
+}
+
+const NUDGES: readonly NudgeDirection[] = ['north', 'south', 'east', 'west'];
+
+interface Notice {
+  message: string;
+  showSettings: boolean;
+}
+
+// E1: konum seçme (Adım 1 / 4). Harita ortasındaki iğne seçilen noktadır. Sürükleme alternatifi
+// (WCAG 2.5.7): kuzey/güney/doğu/batı düğmeleri konumu ayar dosyasındaki adımla kaydırır.
+export function LocationStep({
+  coordinate,
+  onCoordinateChange,
+  onSelect,
+  onClose,
+  announce,
+}: LocationStepProps) {
+  const { t } = useTranslation();
+  const { fontScale } = useWindowDimensions();
+  const mapRef = useRef<SumruMapHandle>(null);
+
+  // Büyük yazıda alt sayfa genişlemiş açılır; "Bu konumu seç" altbilgide sabit olduğu için
+  // kaydırmadan görünür.
+  const [sheetExpanded, setSheetExpanded] = useState(fontScale > LARGE_FONT_SCALE);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [locating, setLocating] = useState(false);
+  const [nudgeStatus, setNudgeStatus] = useState<{ text: string; tick: number } | null>(null);
+
+  const showNotice = (message: string, showSettings = false) => {
+    setNotice({ message, showSettings });
+    announce(message);
+  };
+
+  const handleRegionChange = (region: MapRegion) => {
+    // Koordinat metni her harita hareketinde duyurulmaz (canlı bölge değildir).
+    onCoordinateChange({ latitude: region.latitude, longitude: region.longitude });
+    setNotice(null);
+  };
+
+  const handleUseCurrentLocation = async () => {
+    if (locating) return;
+    setLocating(true);
+    setNotice(null);
+    try {
+      const perm = await Location.getForegroundPermissionsAsync();
+      if (!perm.granted) {
+        showNotice(t('points.add.location.permissionDenied'), true);
+        return;
+      }
+      const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      const next = { latitude: pos.coords.latitude, longitude: pos.coords.longitude };
+      onCoordinateChange(next);
+      mapRef.current?.animateTo(next);
+    } catch {
+      showNotice(t('points.add.location.fetchFailed'));
+    } finally {
+      setLocating(false);
+    }
+  };
+
+  const handleNudge = (direction: NudgeDirection) => {
+    const next = offsetCoordinate(coordinate, direction, LOCATION_NUDGE_STEP_M);
+    onCoordinateChange(next);
+    mapRef.current?.animateTo(next);
+    setNotice(null);
+    setNudgeStatus((prev) => ({
+      text: t('points.add.location.nudged', {
+        direction: t(`points.add.location.direction${capitalize(direction)}`),
+        meters: LOCATION_NUDGE_STEP_M,
+      }),
+      tick: (prev?.tick ?? 0) + 1,
+    }));
+  };
+
+  const handleSelect = () => {
+    if (!isWithinCampusBbox(coordinate.latitude, coordinate.longitude)) {
+      showNotice(t('points.add.location.outsideCampus'));
+      return;
+    }
+    setNotice(null);
+    onSelect();
+  };
+
+  const toggleLabel = sheetExpanded
+    ? t('points.add.location.collapse')
+    : t('points.add.location.expand');
+
+  return (
+    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+      <ScreenHeader
+        title={t('points.add.title')}
+        mode="close"
+        onBack={onClose}
+        bordered
+        autoFocus={false}
+      />
+      <View style={styles.mapContainer}>
+        <SumruMap
+          ref={mapRef}
+          accessibilityLabel={t('points.add.location.mapLabel')}
+          initialRegion={{
+            ...DEFAULT_REGION,
+            latitude: coordinate.latitude,
+            longitude: coordinate.longitude,
+          }}
+          onRegionChange={handleRegionChange}
+          testID="add-point-map"
+        >
+          <View style={styles.zoomControls} pointerEvents="box-none">
+            <FocusPressable
+              accessibilityRole="button"
+              accessibilityLabel={t('map.controls.zoomIn')}
+              accessibilityHint={t('map.controls.zoomInHint')}
+              onPress={() => mapRef.current?.zoomIn()}
+              style={styles.zoomBtn}
+              testID="add-point-zoom-in"
+            >
+              <MaterialIcon name="add" size={24} color={colors.icon.primary} />
+            </FocusPressable>
+            <FocusPressable
+              accessibilityRole="button"
+              accessibilityLabel={t('map.controls.zoomOut')}
+              accessibilityHint={t('map.controls.zoomOutHint')}
+              onPress={() => mapRef.current?.zoomOut()}
+              style={styles.zoomBtn}
+              testID="add-point-zoom-out"
+            >
+              <MaterialIcon name="remove" size={24} color={colors.icon.primary} />
+            </FocusPressable>
+          </View>
+        </SumruMap>
+        {/* Harita ortasında sabit iğne (Figma E1, 20:957); harita altında kayar. */}
+        <View style={styles.pinOverlay} pointerEvents="none" accessible={false}>
+          <View style={styles.pinHead}>
+            <MaterialIcon name="add_location_alt" size={24} color={colors.icon.onAction} />
+          </View>
+          <View style={styles.pinStem} />
+        </View>
+      </View>
+
+      <View
+        style={[styles.bottomSheet, sheetExpanded ? styles.bottomSheetExpanded : null]}
+        testID="add-point-location-sheet"
+      >
+        <View style={styles.sheetHandleWrap} accessible={false}>
+          <View style={styles.sheetHandle} />
+        </View>
+        <View style={styles.sheetHeaderRow}>
+          <Text maxFontSizeMultiplier={2} style={styles.sheetTitle}>
+            {t('points.add.location.title')}
+          </Text>
+          <FocusPressable
+            accessibilityRole="button"
+            accessibilityLabel={toggleLabel}
+            accessibilityState={{ expanded: sheetExpanded }}
+            onPress={() => setSheetExpanded((prev) => !prev)}
+            style={styles.expandBtn}
+            testID="add-point-sheet-toggle"
+          >
+            <Text maxFontSizeMultiplier={2} style={styles.expandLabel}>
+              {toggleLabel}
+            </Text>
+            <MaterialIcon
+              name={sheetExpanded ? 'keyboard_arrow_down' : 'keyboard_arrow_up'}
+              size={24}
+              color={colors.text.link}
+            />
+          </FocusPressable>
+        </View>
+        <ScrollView contentContainerStyle={styles.sheetContent} style={styles.sheetScroll}>
+          <StepProgress
+            current={1}
+            total={4}
+            label={t('points.add.steps.location')}
+            testID="add-point-step-1"
+          />
+          <Text maxFontSizeMultiplier={2} style={styles.bodyText}>
+            {t('points.add.location.instruction')}
+          </Text>
+          <Text maxFontSizeMultiplier={2} style={styles.coordNote} testID="add-point-coords">
+            {t('points.add.location.coordinates', {
+              lat: coordinate.latitude.toFixed(5),
+              lng: coordinate.longitude.toFixed(5),
+            })}
+          </Text>
+          {notice ? (
+            <StatusBanner
+              variant="warning"
+              message={notice.message}
+              actionLabel={notice.showSettings ? t('map.location.openSettings') : undefined}
+              actionHint={notice.showSettings ? t('map.location.openSettingsHint') : undefined}
+              onAction={notice.showSettings ? () => void openAppSettings() : undefined}
+              actionTestID="add-point-open-settings"
+              testID="add-point-location-notice"
+            />
+          ) : null}
+          <View accessibilityRole="toolbar" style={styles.nudgeGroup}>
+            <Text maxFontSizeMultiplier={2} style={styles.nudgeTitle}>
+              {t('points.add.location.nudgeTitle')}
+            </Text>
+            <View style={styles.nudgeRow}>
+              {NUDGES.map((direction) => (
+                <ActionButton
+                  key={direction}
+                  variant="secondary"
+                  label={t(`points.add.location.nudge${capitalize(direction)}`, {
+                    meters: LOCATION_NUDGE_STEP_M,
+                  })}
+                  hint={t('points.add.location.nudgeHint', { meters: LOCATION_NUDGE_STEP_M })}
+                  onPress={() => handleNudge(direction)}
+                  testID={`add-point-nudge-${direction}`}
+                />
+              ))}
+            </View>
+            <LiveText
+              message={nudgeStatus?.text ?? null}
+              tick={nudgeStatus?.tick}
+              testID="add-point-nudge-status"
+            />
+          </View>
+        </ScrollView>
+        <View style={styles.sheetFooter}>
+          <ActionButton
+            variant="secondary"
+            fullWidth
+            icon="my_location"
+            busy={locating}
+            label={t('points.add.location.useCurrent')}
+            hint={t('points.add.location.useCurrentHint')}
+            onPress={() => void handleUseCurrentLocation()}
+            testID="add-point-use-current"
+          />
+          <ActionButton
+            variant="primary"
+            fullWidth
+            label={t('points.add.location.select')}
+            hint={t('points.add.location.selectHint')}
+            onPress={handleSelect}
+            testID="add-point-select-location"
+          />
+        </View>
+      </View>
+    </SafeAreaView>
+  );
+}
+
+function capitalize(direction: NudgeDirection): string {
+  return direction.charAt(0).toUpperCase() + direction.slice(1);
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: colors.bg.surface,
+  },
+  mapContainer: {
+    flex: 1,
+    position: 'relative',
+  },
+  zoomControls: {
+    gap: space[2],
+    alignItems: 'flex-end',
+    marginBottom: space[2],
+  },
+  zoomBtn: {
+    width: size.mapControl,
+    height: size.mapControl,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.md,
+    borderWidth: stroke.strong,
+    borderColor: colors.border.strong,
+    backgroundColor: colors.bg.surface,
+  },
+  pinOverlay: {
+    position: 'absolute',
+    top: '50%',
+    left: '50%',
+    marginLeft: -22,
+    marginTop: -62,
+    alignItems: 'center',
+  },
+  pinHead: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.bg.inverse,
+    borderWidth: stroke.focus,
+    borderColor: colors.border.onMap,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pinStem: {
+    width: 4,
+    height: 18,
+    backgroundColor: colors.bg.inverse,
+  },
+  bottomSheet: {
+    backgroundColor: colors.bg.surface,
+    borderTopLeftRadius: radius.lg,
+    borderTopRightRadius: radius.lg,
+    borderTopWidth: stroke.default,
+    borderTopColor: colors.border.subtle,
+    maxHeight: '55%',
+  },
+  bottomSheetExpanded: {
+    maxHeight: '78%',
+  },
+  sheetHandleWrap: {
+    alignItems: 'center',
+    paddingTop: space[2],
+  },
+  sheetHandle: {
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: colors.border.default,
+  },
+  sheetHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingLeft: space[4],
+    paddingRight: space[2],
+    paddingVertical: space[1],
+    gap: space[2],
+  },
+  sheetTitle: {
+    ...typography.title,
+    color: colors.text.primary,
+    flex: 1,
+  },
+  expandBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: minTarget,
+    paddingHorizontal: space[2],
+    gap: space[1],
+  },
+  expandLabel: {
+    ...typography.button,
+    color: colors.text.link,
+    textDecorationLine: 'underline',
+  },
+  sheetScroll: {
+    flexShrink: 1,
+  },
+  sheetContent: {
+    paddingHorizontal: space[4],
+    paddingBottom: space[3],
+    gap: space[3],
+  },
+  sheetFooter: {
+    gap: space[2],
+    paddingHorizontal: space[4],
+    paddingTop: space[2],
+    paddingBottom: space[3],
+    borderTopWidth: stroke.default,
+    borderTopColor: colors.border.subtle,
+    backgroundColor: colors.bg.surface,
+  },
+  bodyText: {
+    ...typography.bodyL,
+    color: colors.text.primary,
+  },
+  coordNote: {
+    ...typography.note,
+    color: colors.text.secondary,
+  },
+  nudgeGroup: {
+    gap: space[2],
+  },
+  nudgeTitle: {
+    ...typography.label,
+    color: colors.text.primary,
+  },
+  nudgeRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: space[2],
+  },
+});

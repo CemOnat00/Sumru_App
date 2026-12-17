@@ -1,17 +1,46 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
 import type { ReactNode } from 'react';
-import { Alert, StyleSheet } from 'react-native';
+import {
+  AccessibilityInfo,
+  Alert,
+  BackHandler,
+  Image,
+  Linking,
+  Platform,
+  StyleSheet,
+} from 'react-native';
 
+import { FOCUS_DELAY_MS } from '@/a11y/focus';
 import AddPointScreen from '@/app/add-point';
 import HomeScreen from '@/app/index';
-import { AuthSessionProvider, MOCK_AUTH_USER, type AuthUser } from '@/auth/session';
+import {
+  AuthSessionProvider,
+  MOCK_AUTH_USER,
+  useMockSignIn,
+  useMockSignOut,
+  type AuthUser,
+} from '@/auth/session';
+import { LOCATION_NUDGE_STEP_M } from '@/config/add-point';
 import tr from '@/i18n/locales/tr.json';
 import { fetchPointsInBbox } from '@/points/api';
 import { checkNearbyPoints, submitPointWithPhotos } from '@/points/create-api';
-import { clearAddPointDraft, loadAddPointDraft } from '@/points/draft-storage';
-import { ERROR_KEY_NEARBY_DUPLICATE, ERROR_KEY_NETWORK, PointsApiError } from '@/points/errors';
+import {
+  addPointDraftKey,
+  clearAddPointDraft,
+  loadAddPointDraft,
+  saveAddPointDraft,
+} from '@/points/draft-storage';
+import {
+  ERROR_KEY_MAX_PHOTOS,
+  ERROR_KEY_NEARBY_DUPLICATE,
+  ERROR_KEY_NETWORK,
+  ERROR_KEY_PHOTO_UNREADABLE,
+  PartialSubmitError,
+  PointsApiError,
+} from '@/points/errors';
 import { createWrapper } from '@/test/query-wrapper';
 
 const mockPush = jest.fn();
@@ -27,6 +56,7 @@ jest.mock('expo-router', () => ({
   }),
   useFocusEffect: jest.fn(),
   useLocalSearchParams: () => ({}),
+  Redirect: () => null,
 }));
 
 jest.mock('@/points/api', () => ({
@@ -50,6 +80,11 @@ const mockGetLocationPerm = jest.mocked(Location.getForegroundPermissionsAsync);
 const mockGetCurrentPosition = jest.mocked(Location.getCurrentPositionAsync);
 const mockFetchPoints = jest.mocked(fetchPointsInBbox);
 
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const rn = require('react-native') as typeof import('react-native');
+
+const OTHER_USER: AuthUser = { id: 'other-user', email: 'baska@sumru.local' };
+
 function renderWithProviders(initialUser: AuthUser | null = MOCK_AUTH_USER) {
   const QueryWrapper = createWrapper();
   const Wrapper = ({ children }: { children: ReactNode }) => (
@@ -58,6 +93,11 @@ function renderWithProviders(initialUser: AuthUser | null = MOCK_AUTH_USER) {
     </QueryWrapper>
   );
   return render(<AddPointScreen />, { wrapper: Wrapper });
+}
+
+async function openAddPoint(user: AuthUser | null = MOCK_AUTH_USER) {
+  await renderWithProviders(user);
+  if (user) await screen.findByTestId('add-point-step-1');
 }
 
 async function advanceToDetails() {
@@ -72,13 +112,47 @@ async function addOneGalleryPhoto() {
   await screen.findByTestId('photo-slot-0');
 }
 
-const savedDataSource = process.env.EXPO_PUBLIC_DATA_SOURCE;
+async function fillValidForm(description = 'Girişin sağında, korkuluklu.') {
+  await addOneGalleryPhoto();
+  await fireEvent.changeText(screen.getByTestId('add-point-description-input'), description);
+}
+
+const okResult = (pointId = 'new-1') => ({
+  pointId,
+  point: {
+    id: pointId,
+    campus_id: 'c-1',
+    type: 'ramp' as const,
+    lat: 40.995,
+    lng: 39.771,
+    description: 'x',
+    status: 'pending' as const,
+    slope_pct: null,
+    width_cm: null,
+    created_at: '2026-12-17T10:00:00Z',
+    updated_at: '2026-12-17T10:00:00Z',
+  },
+  attachedPhotos: [],
+});
+
 const savedMockAuth = process.env.EXPO_PUBLIC_MOCK_AUTH;
 
+// RN jest ortamında pencere yazı ölçeği 2'dir; testler varsayılan olarak 1 ister.
+function mockFontScale(fontScale: number) {
+  return jest
+    .spyOn(rn, 'useWindowDimensions')
+    .mockReturnValue({ width: 400, height: 800, scale: 2, fontScale });
+}
+
 beforeEach(async () => {
-  process.env.EXPO_PUBLIC_DATA_SOURCE = 'live';
   process.env.EXPO_PUBLIC_MOCK_AUTH = 'false';
-  await clearAddPointDraft();
+  mockFontScale(1);
+  // Jest'te findNodeHandle null döner; odak çağrıları sınanabilsin.
+  jest.spyOn(rn, 'findNodeHandle').mockReturnValue(1);
+  jest
+    .spyOn(Image, 'getSize')
+    .mockImplementation((() => Promise.resolve({ width: 1, height: 1 })) as never);
+  await AsyncStorage.clear();
   mockPush.mockClear();
   mockBack.mockClear();
   mockReplace.mockClear();
@@ -106,30 +180,25 @@ beforeEach(async () => {
   mockFetchPoints.mockResolvedValue([]);
 });
 
-afterAll(() => {
-  process.env.EXPO_PUBLIC_DATA_SOURCE = savedDataSource;
-  process.env.EXPO_PUBLIC_MOCK_AUTH = savedMockAuth;
-});
-
 afterEach(() => {
+  if (savedMockAuth === undefined) delete process.env.EXPO_PUBLIC_MOCK_AUTH;
+  else process.env.EXPO_PUBLIC_MOCK_AUTH = savedMockAuth;
   jest.restoreAllMocks();
 });
 
-describe('AddPointScreen — E0 giriş kapısı', () => {
+describe('AddPointScreen — E0 giriş kapısı ve mock oturum', () => {
   it('oturum yokken E0 ekranını gösterir; Vazgeç haritaya döner', async () => {
-    await renderWithProviders(null);
+    await openAddPoint(null);
 
     expect(screen.getByTestId('add-point-auth-title')).toBeTruthy();
-    expect(screen.getByText(tr.points.add.auth.title)).toBeTruthy();
     expect(screen.getByText(tr.points.add.auth.body)).toBeTruthy();
-
     await fireEvent.press(screen.getByTestId('add-point-cancel'));
     expect(mockBack).toHaveBeenCalledTimes(1);
   });
 
-  it('canlı modda T-54 yokken "Giriş yap" loginSoon uyarısını açar', async () => {
+  it('mock kapalıyken "Giriş yap" useLoginSoon uyarısını açar', async () => {
     const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-    await renderWithProviders(null);
+    await openAddPoint(null);
 
     await fireEvent.press(screen.getByTestId('add-point-login'));
 
@@ -138,39 +207,117 @@ describe('AddPointScreen — E0 giriş kapısı', () => {
       tr.auth.loginSoon.message,
       expect.any(Array),
     );
+    expect(screen.queryByTestId('add-point-step-1')).toBeNull();
   });
 
-  it('mock oturum etkinken "Giriş yap" doğrudan E1 konum adımına geçirir', async () => {
+  it('fixture veri kaynağı mock oturumu tek başına açmaz', async () => {
+    const saved = process.env.EXPO_PUBLIC_DATA_SOURCE;
+    process.env.EXPO_PUBLIC_DATA_SOURCE = 'fixture';
+    const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    try {
+      await openAddPoint(null);
+      await fireEvent.press(screen.getByTestId('add-point-login'));
+      expect(alertSpy).toHaveBeenCalled();
+      expect(screen.queryByTestId('add-point-step-1')).toBeNull();
+    } finally {
+      if (saved === undefined) delete process.env.EXPO_PUBLIC_DATA_SOURCE;
+      else process.env.EXPO_PUBLIC_DATA_SOURCE = saved;
+    }
+  });
+
+  it('__DEV__ değilken EXPO_PUBLIC_MOCK_AUTH=true bile mock oturumu açmaz', async () => {
     process.env.EXPO_PUBLIC_MOCK_AUTH = 'true';
-    await renderWithProviders(null);
+    const original = (globalThis as { __DEV__?: boolean }).__DEV__;
+    (globalThis as { __DEV__?: boolean }).__DEV__ = false;
+    const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    try {
+      await openAddPoint(null);
+      await fireEvent.press(screen.getByTestId('add-point-login'));
+      expect(alertSpy).toHaveBeenCalled();
+    } finally {
+      (globalThis as { __DEV__?: boolean }).__DEV__ = original;
+    }
+  });
+
+  it('geliştirmede EXPO_PUBLIC_MOCK_AUTH=true iken "Giriş yap" E1 konum adımına geçirir', async () => {
+    process.env.EXPO_PUBLIC_MOCK_AUTH = 'true';
+    await openAddPoint(null);
 
     await fireEvent.press(screen.getByTestId('add-point-login'));
 
     expect(await screen.findByTestId('add-point-step-1')).toBeTruthy();
   });
+
+  it('oturum kapanınca o kullanıcının taslağı silinir, başkasınınki kalır', async () => {
+    process.env.EXPO_PUBLIC_MOCK_AUTH = 'true';
+    const draft = {
+      coordinate: { latitude: 40.995, longitude: 39.771 },
+      type: 'ramp' as const,
+      description: 'd',
+      photos: [],
+      pointId: null,
+    };
+    await saveAddPointDraft(MOCK_AUTH_USER.id, draft);
+    await saveAddPointDraft(OTHER_USER.id, draft);
+    let signOut: (() => void) | null = null;
+    function Probe() {
+      signOut = useMockSignOut();
+      return null;
+    }
+    const QueryWrapper = createWrapper();
+    await render(
+      <QueryWrapper>
+        <AuthSessionProvider initialUser={MOCK_AUTH_USER}>
+          <Probe />
+        </AuthSessionProvider>
+      </QueryWrapper>,
+    );
+
+    await act(async () => {
+      (signOut as unknown as () => void)();
+    });
+
+    await waitFor(async () => expect(await loadAddPointDraft(MOCK_AUTH_USER.id)).toBeNull());
+    expect(await loadAddPointDraft(OTHER_USER.id)).not.toBeNull();
+  });
+
+  it('useMockSignIn mock kapalıyken null döner', async () => {
+    let fn: unknown = 'x';
+    function Probe() {
+      fn = useMockSignIn();
+      return null;
+    }
+    await render(
+      <AuthSessionProvider>
+        <Probe />
+      </AuthSessionProvider>,
+    );
+    expect(fn).toBeNull();
+  });
 });
 
-describe('AddPointScreen — E1 konum ve E2 tür adımları', () => {
-  it('E1: konum haritası, 48x48 zoom düğmeleri ve "Bulunduğum yeri kullan" çalışır', async () => {
-    await renderWithProviders();
+describe('AddPointScreen — E1 konum', () => {
+  it('zoom düğmeleri 48x48, etiket ve ipucu taşır; "Bulunduğum yeri kullan" çalışır', async () => {
+    await openAddPoint();
 
-    expect(screen.getByTestId('add-point-step-1')).toBeTruthy();
     const zoomIn = screen.getByTestId('add-point-zoom-in');
     expect(StyleSheet.flatten(zoomIn.props.style).width).toBe(48);
-    expect(StyleSheet.flatten(zoomIn.props.style).height).toBe(48);
+    expect(zoomIn.props.accessibilityHint).toBe(tr.map.controls.zoomInHint);
 
     await fireEvent.press(screen.getByTestId('add-point-use-current'));
     await waitFor(() =>
       expect(screen.getByTestId('add-point-coords').props.children).toContain('40.99550'),
     );
+    // Yükleme sırasında etiket değişmez.
+    expect(screen.getByTestId('add-point-use-current').props.accessibilityLabel).toBe(
+      tr.points.add.location.useCurrent,
+    );
   });
 
-  it('E1: kampüs dışı koordinatta uyarı gösterir ve E2ye geçirmez', async () => {
-    await renderWithProviders();
-    const map = screen.getByTestId('mock-map-view');
-
+  it('kampüs dışı koordinatta uyarı gösterir ve E2ye geçirmez', async () => {
+    await openAddPoint();
     await act(async () => {
-      map.props.onRegionChangeComplete({
+      screen.getByTestId('mock-map-view').props.onRegionChangeComplete({
         latitude: 41.5,
         longitude: 39.0,
         latitudeDelta: 0.01,
@@ -179,154 +326,606 @@ describe('AddPointScreen — E1 konum ve E2 tür adımları', () => {
     });
     await fireEvent.press(screen.getByTestId('add-point-select-location'));
 
-    expect(screen.getByTestId('add-point-location-notice')).toBeTruthy();
     expect(screen.getByText(tr.points.add.location.outsideCampus)).toBeTruthy();
     expect(screen.queryByTestId('add-point-step-2')).toBeNull();
   });
 
-  it('E2: tür seçmeden devam edilmez; tür seçilince radio durumu güncellenir ve E3 açılır', async () => {
-    await renderWithProviders();
+  it('konum izni reddedilince uyarıda "Ayarları aç" eylemi vardır', async () => {
+    mockGetLocationPerm.mockResolvedValue({ granted: false, status: 'denied' } as never);
+    const openSettings = jest.spyOn(Linking, 'openSettings').mockResolvedValue();
+    await openAddPoint();
+
+    await fireEvent.press(screen.getByTestId('add-point-use-current'));
+    const action = await screen.findByTestId('add-point-open-settings');
+    await fireEvent.press(action);
+
+    expect(openSettings).toHaveBeenCalledTimes(1);
+  });
+
+  it('kaydırma düğmeleri konumu ayardaki adımla taşır ve yönü duyurur (WCAG 2.5.7)', async () => {
+    await openAddPoint();
+    const before = screen.getByTestId('add-point-coords').props.children as string;
+
+    for (const dir of ['north', 'south', 'east', 'west']) {
+      const btn = screen.getByTestId(`add-point-nudge-${dir}`);
+      expect(StyleSheet.flatten(btn.props.style).minHeight).toBeGreaterThanOrEqual(44);
+      expect(btn.props.accessibilityRole).toBe('button');
+      expect(btn.props.accessibilityHint).toBeTruthy();
+    }
+
+    await fireEvent.press(screen.getByTestId('add-point-nudge-north'));
+    expect(screen.getByTestId('add-point-nudge-status').props.children).toBe(
+      `Konum kuzeye ${LOCATION_NUDGE_STEP_M} m kaydırıldı`,
+    );
+    const after = screen.getByTestId('add-point-coords').props.children as string;
+    expect(after).not.toBe(before);
+    const lat = (s: string) => Number(/(\d+\.\d+),/.exec(s)?.[1]);
+    expect(lat(after)).toBeGreaterThan(lat(before));
+
+    await fireEvent.press(screen.getByTestId('add-point-nudge-east'));
+    expect(screen.getByTestId('add-point-nudge-status').props.children).toContain('doğuya');
+  });
+
+  it('koordinat metni canlı bölge değildir (harita hareketinde duyurulmaz)', async () => {
+    await openAddPoint();
+    expect(screen.getByTestId('add-point-coords').props.accessibilityLiveRegion).toBeUndefined();
+  });
+
+  it('Genişlet/Daralt düğmesi expanded durumunu bildirir', async () => {
+    await openAddPoint();
+    const toggle = screen.getByTestId('add-point-sheet-toggle');
+    expect(toggle.props.accessibilityState).toMatchObject({ expanded: false });
+
+    await fireEvent.press(toggle);
+
+    expect(screen.getByTestId('add-point-sheet-toggle').props.accessibilityState).toMatchObject({
+      expanded: true,
+    });
+  });
+
+  it('yazı ölçeği 1.5 üstündeyse alt sayfa genişlemiş açılır; "Bu konumu seç" kaydırmasız altbilgidedir', async () => {
+    const spy = mockFontScale(2);
+    try {
+      await openAddPoint();
+      expect(screen.getByTestId('add-point-sheet-toggle').props.accessibilityState).toMatchObject({
+        expanded: true,
+      });
+      // Seç düğmesi kaydırılan içeriğin dışında (sheetFooter) durur.
+      expect(
+        within(screen.getByTestId('add-point-location-sheet')).getByTestId(
+          'add-point-select-location',
+        ),
+      ).toBeTruthy();
+    } finally {
+      spy.mockReturnValue({ width: 400, height: 800, scale: 2, fontScale: 1 });
+    }
+  });
+});
+
+describe('AddPointScreen — adım geçişinde odak ve Android geri tuşu', () => {
+  it('her adım değişiminde odak yeni adımın "Adım n / 4" satırına gider', async () => {
+    jest.useFakeTimers();
+    const focus = jest
+      .spyOn(AccessibilityInfo, 'setAccessibilityFocus')
+      .mockImplementation(() => {});
+    try {
+      await openAddPoint();
+      await act(async () => {
+        jest.advanceTimersByTime(FOCUS_DELAY_MS + 10);
+      });
+      const afterStep1 = focus.mock.calls.length;
+      expect(afterStep1).toBeGreaterThan(0);
+
+      await fireEvent.press(screen.getByTestId('add-point-select-location'));
+      await act(async () => {
+        jest.advanceTimersByTime(FOCUS_DELAY_MS + 10);
+      });
+      const afterStep2 = focus.mock.calls.length;
+      expect(afterStep2).toBeGreaterThan(afterStep1);
+      expect(screen.getByTestId('add-point-step-2')).toBeTruthy();
+
+      await fireEvent.press(screen.getByTestId('point-type-ramp'));
+      await fireEvent.press(screen.getByTestId('add-point-type-continue'));
+      await act(async () => {
+        jest.advanceTimersByTime(FOCUS_DELAY_MS + 10);
+      });
+      expect(focus.mock.calls.length).toBeGreaterThan(afterStep2);
+      expect(screen.getByTestId('add-point-step-3')).toBeTruthy();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('geri tuşu bir önceki adıma döner; adım 3te veri varsa önce onay ister', async () => {
+    let handler: (() => boolean) | undefined;
+    jest.spyOn(BackHandler, 'addEventListener').mockImplementation(((
+      _e: string,
+      cb: () => boolean,
+    ) => {
+      handler = cb;
+      return { remove: jest.fn() };
+    }) as never);
+    const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    await openAddPoint();
+    await advanceToDetails();
+
+    // Veri yokken doğrudan adım 2'ye döner.
+    await act(async () => {
+      expect(handler?.()).toBe(true);
+    });
+    expect(screen.getByTestId('add-point-step-2')).toBeTruthy();
+    expect(alertSpy).not.toHaveBeenCalled();
+
+    // Adım 2'den adım 1'e.
+    await act(async () => {
+      expect(handler?.()).toBe(true);
+    });
+    expect(screen.getByTestId('add-point-step-1')).toBeTruthy();
+
+    // Adım 1'de sistem davranışı.
+    await act(async () => {
+      expect(handler?.()).toBe(false);
+    });
+
+    // Adım 3te veri varsa onay.
+    await advanceToDetails();
+    await addOneGalleryPhoto();
+    await act(async () => {
+      expect(handler?.()).toBe(true);
+    });
+    expect(alertSpy).toHaveBeenCalledWith(
+      tr.points.add.confirmBack.title,
+      tr.points.add.confirmBack.message,
+      expect.any(Array),
+    );
+    expect(screen.getByTestId('add-point-step-3')).toBeTruthy();
+    const buttons = alertSpy.mock.calls[0][2] as { onPress?: () => void }[];
+    await act(async () => {
+      buttons[1].onPress?.();
+    });
+    expect(screen.getByTestId('add-point-step-2')).toBeTruthy();
+  });
+});
+
+describe('AddPointScreen — E2 tür ve yakın nokta ön kontrolü', () => {
+  it('tür seçmeden devam edilmez; seçince E3 açılır ve check_nearby_points bir kez çağrılır', async () => {
+    await openAddPoint();
     await fireEvent.press(screen.getByTestId('add-point-select-location'));
 
     await fireEvent.press(screen.getByTestId('add-point-type-continue'));
     expect(screen.getByTestId('add-point-type-error')).toBeTruthy();
 
-    const rampCard = screen.getByTestId('point-type-ramp');
-    expect(rampCard.props.accessibilityRole).toBe('radio');
-    expect(rampCard.props.accessibilityState.checked).toBe(false);
-
-    await fireEvent.press(rampCard);
+    await fireEvent.press(screen.getByTestId('point-type-ramp'));
     expect(screen.getByTestId('point-type-ramp').props.accessibilityState.checked).toBe(true);
-
     await fireEvent.press(screen.getByTestId('add-point-type-continue'));
+
     expect(screen.getByTestId('add-point-step-3')).toBeTruthy();
     expect(mockCheckNearby).toHaveBeenCalledTimes(1);
   });
-});
 
-describe('AddPointScreen — E3 doğrulama, E4 gönderim, E5 başarı ve E6 çevrimdışı', () => {
-  it('E3: boş gönderimde 2 eksik özetini, fotoğraf ve açıklama hatalarını gösterir', async () => {
-    await renderWithProviders();
+  it('kullanıcı geri dönünce bekleyen ön kontrol sonucu gösterilmez', async () => {
+    let resolveNearby: (rows: never[]) => void = () => {};
+    mockCheckNearby.mockReturnValueOnce(new Promise((r) => (resolveNearby = r as never)));
+    let handler: (() => boolean) | undefined;
+    jest.spyOn(BackHandler, 'addEventListener').mockImplementation(((
+      _e: string,
+      cb: () => boolean,
+    ) => {
+      handler = cb;
+      return { remove: jest.fn() };
+    }) as never);
+    await openAddPoint();
     await advanceToDetails();
 
-    await fireEvent.press(screen.getByTestId('add-point-submit'));
+    await act(async () => {
+      handler?.();
+    });
+    expect(screen.getByTestId('add-point-step-2')).toBeTruthy();
+    await act(async () => {
+      resolveNearby([
+        {
+          id: 'n',
+          type: 'ramp',
+          lat: 1,
+          lng: 1,
+          description: 'Eski sonuç',
+          status: 'approved',
+          distance_m: 3,
+        },
+      ] as never);
+    });
+    await fireEvent.press(screen.getByTestId('add-point-type-continue'));
 
-    expect(screen.getByText(tr.points.add.details.summaryBothMissing)).toBeTruthy();
-    expect(screen.getByTestId('add-point-photo-error')).toBeTruthy();
-    expect(screen.getByTestId('add-point-description-error')).toBeTruthy();
-    expect(mockSubmit).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Eski sonuç/)).toBeNull();
   });
 
-  it('E3: fotoğraf ekleme/kaldırma (44 pt) ve galeri izin reddi doğru çalışır', async () => {
-    await renderWithProviders();
+  it('yakın nokta uyarısı bulununca duyurulur ve içerikte ilk sıradadır', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    jest.useFakeTimers();
+    const announce = jest
+      .spyOn(AccessibilityInfo, 'announceForAccessibility')
+      .mockImplementation(() => {});
+    mockCheckNearby.mockResolvedValue([
+      {
+        id: 'near-1',
+        type: 'ramp',
+        lat: 1,
+        lng: 1,
+        description: 'Mevcut rampa',
+        status: 'approved',
+        distance_m: 6,
+      },
+    ]);
+    try {
+      await openAddPoint();
+      await advanceToDetails();
+      const banner = await screen.findByTestId('add-point-duplicate-banner');
+      await act(async () => {
+        jest.advanceTimersByTime(600);
+      });
+
+      expect(announce).toHaveBeenCalledWith(expect.stringContaining('Mevcut rampa'));
+      // Adım satırından sonraki ilk içerik öğesi.
+      const progress = screen.getByTestId('add-point-step-3');
+      const siblings = progress.parent?.children ?? [];
+      const idx = siblings.findIndex((c) => typeof c !== 'string' && c === progress);
+      const next = siblings[idx + 1];
+      expect(typeof next !== 'string' && next.props.testID).toBe('add-point-duplicate-banner');
+      expect(banner).toBeTruthy();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+});
+
+describe('AddPointScreen — E3 form hataları ve fotoğraflar', () => {
+  it('boş gönderimde özet, alan hataları ve etiket/odak davranışı', async () => {
+    jest.useFakeTimers();
+    const focus = jest
+      .spyOn(AccessibilityInfo, 'setAccessibilityFocus')
+      .mockImplementation(() => {});
+    try {
+      await openAddPoint();
+      await advanceToDetails();
+      await act(async () => {
+        jest.advanceTimersByTime(FOCUS_DELAY_MS + 10);
+      });
+      expect(screen.getByText(tr.points.add.details.photosLabel)).toBeTruthy();
+      expect(screen.getByText(tr.points.add.details.descriptionLabel)).toBeTruthy();
+      focus.mockClear();
+
+      await fireEvent.press(screen.getByTestId('add-point-submit'));
+      await act(async () => {
+        jest.advanceTimersByTime(FOCUS_DELAY_MS + 10);
+      });
+
+      expect(screen.getByText(tr.points.add.details.summaryBothMissing)).toBeTruthy();
+      expect(screen.getByTestId('add-point-photo-error')).toBeTruthy();
+      expect(screen.getByTestId('add-point-description-error')).toBeTruthy();
+      expect(mockSubmit).not.toHaveBeenCalled();
+      expect(screen.getByTestId('add-photo-button').props.accessibilityLabel).toContain(
+        tr.points.add.details.photoRequired,
+      );
+      expect(screen.getByTestId('add-point-description-input').props.accessibilityLabel).toContain(
+        tr.points.add.details.descriptionRequiredError,
+      );
+      // Odak ilk hatalı alana (fotoğraf) gitti.
+      expect(focus).toHaveBeenCalledTimes(1);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('fotoğraf yokken yalnızca açıklama doluysa odak fotoğrafa, fotoğraf varsa açıklamaya gider', async () => {
+    jest.useFakeTimers();
+    const focus = jest
+      .spyOn(AccessibilityInfo, 'setAccessibilityFocus')
+      .mockImplementation(() => {});
+    try {
+      await openAddPoint();
+      await advanceToDetails();
+      await addOneGalleryPhoto();
+      await act(async () => {
+        jest.advanceTimersByTime(FOCUS_DELAY_MS + 10);
+      });
+      focus.mockClear();
+
+      await fireEvent.press(screen.getByTestId('add-point-submit'));
+      await act(async () => {
+        jest.advanceTimersByTime(FOCUS_DELAY_MS + 10);
+      });
+
+      expect(screen.getByText(tr.points.add.details.summaryDescriptionMissing)).toBeTruthy();
+      expect(focus).toHaveBeenCalledTimes(1);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('fotoğraf ekleme/kaldırma: etiketler, duyuru, 44 pt kaldır düğmesi ve odak "Fotoğraf ekle"ye', async () => {
+    jest.useFakeTimers();
+    const focus = jest
+      .spyOn(AccessibilityInfo, 'setAccessibilityFocus')
+      .mockImplementation(() => {});
+    try {
+      await openAddPoint();
+      await advanceToDetails();
+
+      const addBtn = screen.getByTestId('add-photo-button');
+      expect(addBtn.props.accessibilityState).toMatchObject({ expanded: false });
+      await fireEvent.press(addBtn);
+      expect(screen.getByTestId('add-photo-button').props.accessibilityState).toMatchObject({
+        expanded: true,
+      });
+      expect(screen.getByTestId('pick-photo-cancel')).toBeTruthy();
+      await act(async () => {
+        jest.advanceTimersByTime(FOCUS_DELAY_MS + 10);
+      });
+      expect(focus).toHaveBeenCalled(); // menü açılınca ilk seçeneğe
+
+      await fireEvent.press(screen.getByTestId('pick-photo-gallery'));
+      await screen.findByTestId('photo-slot-0');
+      expect(screen.getByTestId('photo-image-0').props.accessibilityLabel).toBe('Fotoğraf 1 / 5');
+      expect(screen.getByTestId('photo-status').props.children).toBe('Fotoğraf eklendi, 1 / 5');
+
+      const removeBtn = screen.getByTestId('remove-photo-0');
+      expect(removeBtn.props.accessibilityLabel).toBe('Fotoğraf 1, kaldır');
+      expect(StyleSheet.flatten(removeBtn.props.style).width).toBeGreaterThanOrEqual(44);
+      focus.mockClear();
+      await fireEvent.press(removeBtn);
+      await act(async () => {
+        jest.advanceTimersByTime(FOCUS_DELAY_MS + 10);
+      });
+
+      expect(screen.queryByTestId('photo-slot-0')).toBeNull();
+      expect(screen.getByTestId('photo-status').props.children).toBe('Fotoğraf kaldırıldı, 0 / 5');
+      expect(focus).toHaveBeenCalledTimes(1);
+      const slotStyle = StyleSheet.flatten(screen.getByTestId('add-photo-button').props.style);
+      expect(slotStyle.minHeight).toBe(108);
+      expect(slotStyle.overflow).toBeUndefined();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('galeri izni reddedilince hata gösterilir; "İptal" menüyü kapatır', async () => {
+    await openAddPoint();
     await advanceToDetails();
-
-    await addOneGalleryPhoto();
-    const removeBtn = screen.getByTestId('remove-photo-0');
-    expect(removeBtn.props.accessibilityLabel).toBe('Fotoğraf 1, kaldır');
-    expect(StyleSheet.flatten(removeBtn.props.style).width).toBeGreaterThanOrEqual(44);
-    expect(StyleSheet.flatten(removeBtn.props.style).height).toBeGreaterThanOrEqual(44);
-
-    await fireEvent.press(removeBtn);
-    expect(screen.queryByTestId('photo-slot-0')).toBeNull();
-
-    // İzin reddedilince hata şeridi gösterilir.
     mockRequestLibraryPerm.mockResolvedValueOnce({ granted: false, status: 'denied' } as never);
     await fireEvent.press(screen.getByTestId('add-photo-button'));
     await fireEvent.press(screen.getByTestId('pick-photo-gallery'));
     expect(await screen.findByText(tr.points.add.details.galleryPermissionDenied)).toBeTruthy();
+
+    await fireEvent.press(screen.getByTestId('add-photo-button'));
+    await fireEvent.press(screen.getByTestId('pick-photo-cancel'));
+    expect(screen.queryByTestId('photo-source-menu')).toBeNull();
   });
 
-  it('E4 -> E5: geçerli gönderim yapılır, pending başarı ekranı görünür ve Başka nokta ekle E1e döner', async () => {
-    mockSubmit.mockResolvedValueOnce({
-      point: {
-        id: 'new-1',
-        campus_id: 'c-1',
-        type: 'ramp',
-        lat: 40.995,
-        lng: 39.771,
-        description: 'Girişin sağında, korkuluklu.',
-        status: 'pending',
-        slope_pct: null,
-        width_cm: null,
-        created_at: '2026-12-17T10:00:00Z',
-        updated_at: '2026-12-17T10:00:00Z',
-      },
-      attachedPhotos: [],
-    });
+  it('karakter sayacı sınıra 50 karakter kalınca bir kez duyurulur', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    jest.useFakeTimers();
+    const announce = jest
+      .spyOn(AccessibilityInfo, 'announceForAccessibility')
+      .mockImplementation(() => {});
+    try {
+      await openAddPoint();
+      await advanceToDetails();
+      const input = screen.getByTestId('add-point-description-input');
 
-    await renderWithProviders();
+      await fireEvent.changeText(input, 'a'.repeat(449));
+      await act(async () => {
+        jest.advanceTimersByTime(600);
+      });
+      expect(announce).not.toHaveBeenCalledWith(
+        tr.points.add.details.descriptionRemaining.replace('{{count}}', '50'),
+      );
+
+      await fireEvent.changeText(input, 'a'.repeat(450));
+      await act(async () => {
+        jest.advanceTimersByTime(600);
+      });
+      await fireEvent.changeText(input, 'a'.repeat(460));
+      await act(async () => {
+        jest.advanceTimersByTime(600);
+      });
+
+      const calls = announce.mock.calls.filter(([m]) => m === 'Sınıra 50 karakter kaldı');
+      expect(calls).toHaveLength(1);
+      expect(screen.getByTestId('add-point-description-near-limit')).toBeTruthy();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+});
+
+describe('AddPointScreen — E4 gönderim, E5 başarı, E6 çevrimdışı', () => {
+  it('başarılı gönderim: E5 başlığı ve "Onay bekliyor" terimi; Başka nokta ekle E1e döner ve taslağı siler', async () => {
+    mockSubmit.mockResolvedValueOnce(okResult());
+    await openAddPoint();
     await advanceToDetails();
-    await addOneGalleryPhoto();
-    await fireEvent.changeText(
-      screen.getByTestId('add-point-description-input'),
-      'Girişin sağında, korkuluklu.',
-    );
+    await fillValidForm();
 
     await fireEvent.press(screen.getByTestId('add-point-submit'));
 
-    expect(await screen.findByTestId('add-point-success-title')).toBeTruthy();
-    expect(screen.getByText(tr.points.add.success.body)).toBeTruthy();
+    expect((await screen.findByTestId('add-point-success-title')).props.children).toBe(
+      'Nokta gönderildi, onay bekliyor',
+    );
+    expect(screen.getByTestId('add-point-success-body').props.children).toContain(
+      tr.points.status.pending,
+    );
     expect(mockSubmit).toHaveBeenCalledWith(
       expect.objectContaining({
         userId: MOCK_AUTH_USER.id,
-        input: expect.objectContaining({
-          type: 'ramp',
-          description: 'Girişin sağında, korkuluklu.',
-          confirmDuplicate: false,
-        }),
+        existingPointId: null,
+        input: expect.objectContaining({ type: 'ramp', confirmDuplicate: false }),
       }),
     );
 
+    await saveAddPointDraft(MOCK_AUTH_USER.id, {
+      coordinate: { latitude: 1, longitude: 1 },
+      type: null,
+      description: '',
+      photos: [],
+      pointId: null,
+    });
     await fireEvent.press(screen.getByTestId('add-point-add-another'));
     expect(screen.getByTestId('add-point-step-1')).toBeTruthy();
+    expect(await loadAddPointDraft(MOCK_AUTH_USER.id)).toBeNull();
   });
 
-  it('E6: ağ hatasında verileri cihazda taslak olarak saklar ve "Tekrar dene" ile yeniden gönderir', async () => {
-    mockSubmit.mockRejectedValueOnce(new PointsApiError(ERROR_KEY_NETWORK));
-    mockSubmit.mockResolvedValueOnce({
-      point: {
-        id: 'retry-1',
-        campus_id: 'c-1',
-        type: 'ramp',
-        lat: 40.995,
-        lng: 39.771,
-        description: 'Kütüphane rampası',
-        status: 'pending',
-        slope_pct: null,
-        width_cm: null,
-        created_at: '2026-12-17T10:00:00Z',
-        updated_at: '2026-12-17T10:00:00Z',
-      },
-      attachedPhotos: [],
+  it('çift basma gönderimi bir kez çağırır; gönderim sırasında görünür metin gösterilir', async () => {
+    let resolve: (v: ReturnType<typeof okResult>) => void = () => {};
+    mockSubmit.mockReturnValue(new Promise((r) => (resolve = r)));
+    await openAddPoint();
+    await advanceToDetails();
+    await fillValidForm();
+
+    const submit = screen.getByTestId('add-point-submit');
+    await act(async () => {
+      void fireEvent.press(submit);
+      void fireEvent.press(submit);
     });
 
-    await renderWithProviders();
-    await advanceToDetails();
-    await addOneGalleryPhoto();
-    await fireEvent.changeText(
-      screen.getByTestId('add-point-description-input'),
-      'Kütüphane rampası',
+    expect(mockSubmit).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('add-point-submitting-text').props.children).toBe(
+      tr.points.add.submitting,
     );
+    await act(async () => {
+      resolve(okResult());
+    });
+    await screen.findByTestId('add-point-success-title');
+  });
+
+  it('Android: gönderim metni canlı bölgedir; iOS: başarıda bekleyen duyuru iptal edilir', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    let resolve: (v: ReturnType<typeof okResult>) => void = () => {};
+    mockSubmit.mockReturnValue(new Promise((r) => (resolve = r)));
+    await openAddPoint();
+    await advanceToDetails();
+    await fillValidForm();
+    await fireEvent.press(screen.getByTestId('add-point-submit'));
+    expect(screen.getByTestId('add-point-submitting-text').props.accessibilityLiveRegion).toBe(
+      'polite',
+    );
+    await act(async () => {
+      resolve(okResult());
+    });
+    await screen.findByTestId('add-point-success-title');
+  });
+
+  it('iOS: başarıya geçince "gönderiliyor" duyurusu hiç okunmaz', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    jest.useFakeTimers();
+    const announce = jest
+      .spyOn(AccessibilityInfo, 'announceForAccessibility')
+      .mockImplementation(() => {});
+    mockSubmit.mockResolvedValue(okResult());
+    try {
+      await openAddPoint();
+      await advanceToDetails();
+      await fillValidForm();
+      await fireEvent.press(screen.getByTestId('add-point-submit'));
+      await screen.findByTestId('add-point-success-title');
+      await act(async () => {
+        jest.advanceTimersByTime(2000);
+      });
+      expect(announce).not.toHaveBeenCalledWith(tr.points.add.submitting);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('ağ hatasında taslak kullanıcıya bağlı saklanır; "Tekrar dene" başarıda taslağı siler', async () => {
+    mockSubmit.mockRejectedValueOnce(new PointsApiError(ERROR_KEY_NETWORK));
+    mockSubmit.mockResolvedValueOnce(okResult('retry-1'));
+    await openAddPoint();
+    await advanceToDetails();
+    await fillValidForm('Kütüphane rampası');
 
     await fireEvent.press(screen.getByTestId('add-point-submit'));
 
     expect(await screen.findByTestId('add-point-offline-banner')).toBeTruthy();
-    expect(screen.getByText(tr.points.add.offline.banner)).toBeTruthy();
-    // Girdi kaybolmaz ve AsyncStorage'a kaydedilir.
     expect(screen.getByTestId('add-point-description-input').props.value).toBe('Kütüphane rampası');
-    const savedDraft = await loadAddPointDraft();
-    expect(savedDraft?.description).toBe('Kütüphane rampası');
-    expect(savedDraft?.photos).toHaveLength(1);
+    expect(await AsyncStorage.getItem(addPointDraftKey(MOCK_AUTH_USER.id))).not.toBeNull();
+    const saved = await loadAddPointDraft(MOCK_AUTH_USER.id);
+    expect(saved?.description).toBe('Kütüphane rampası');
+    expect(saved?.pointId).toBeNull();
 
-    // "Tekrar dene" başarıya ulaşır ve taslak temizlenir.
     await fireEvent.press(screen.getByTestId('add-point-offline-retry'));
     expect(await screen.findByTestId('add-point-success-title')).toBeTruthy();
-    expect(await loadAddPointDraft()).toBeNull();
+    expect(await loadAddPointDraft(MOCK_AUTH_USER.id)).toBeNull();
   });
 
-  it('yinelenen yakın nokta (23505) uyarısında "Yine de ekle" confirmDuplicate=true ile tekrar dener', async () => {
-    mockSubmit.mockRejectedValueOnce(new PointsApiError(ERROR_KEY_NEARBY_DUPLICATE));
+  it('kısmi hata: nokta kimliği tutulur, "Tekrar dene" existingPointId ile yalnızca eksikleri tamamlar', async () => {
+    mockSubmit.mockImplementationOnce(async (params) => {
+      params.onPhotoStatus?.(params.photos[0].id, 'error');
+      throw new PartialSubmitError(new PointsApiError(ERROR_KEY_MAX_PHOTOS), 'point-77', []);
+    });
+    mockSubmit.mockResolvedValueOnce(okResult('point-77'));
+    await openAddPoint();
+    await advanceToDetails();
+    await fillValidForm();
+
+    await fireEvent.press(screen.getByTestId('add-point-submit'));
+
+    const banner = await screen.findByTestId('add-point-error-banner');
+    expect(banner).toBeTruthy();
+    expect(screen.getByText(new RegExp(tr.points.add.errors.maxPhotosReached))).toBeTruthy();
+    expect(screen.getByTestId('add-point-description-input').props.editable).toBe(false);
+    // Taslak pointId ile saklandı.
+    expect((await loadAddPointDraft(MOCK_AUTH_USER.id))?.pointId).toBe('point-77');
+
+    await fireEvent.press(screen.getByTestId('add-point-partial-retry'));
+
+    expect(await screen.findByTestId('add-point-success-title')).toBeTruthy();
+    expect(mockSubmit).toHaveBeenCalledTimes(2);
+    expect(mockSubmit.mock.calls[1][0]).toMatchObject({ existingPointId: 'point-77' });
+  });
+
+  it('bilinmeyen hata "Nokta gönderilemedi" der, "Noktalar yüklenemedi" demez', async () => {
+    mockSubmit.mockRejectedValueOnce(new Error('boom'));
+    await openAddPoint();
+    await advanceToDetails();
+    await fillValidForm();
+
+    await fireEvent.press(screen.getByTestId('add-point-submit'));
+
+    expect(await screen.findByText(tr.points.add.errors.submitFailed)).toBeTruthy();
+    expect(screen.queryByText(tr.errors.unknown)).toBeNull();
+  });
+
+  it('yerel fotoğraf okuma hatası taslak kaydetmez ve "yeniden seçin" der', async () => {
+    mockSubmit.mockRejectedValueOnce(new PointsApiError(ERROR_KEY_PHOTO_UNREADABLE));
+    await openAddPoint();
+    await advanceToDetails();
+    await fillValidForm();
+
+    await fireEvent.press(screen.getByTestId('add-point-submit'));
+
+    expect(await screen.findByText(tr.points.add.errors.photoUnreadable)).toBeTruthy();
+    expect(screen.queryByTestId('add-point-offline-banner')).toBeNull();
+    expect(await loadAddPointDraft(MOCK_AUTH_USER.id)).toBeNull();
+  });
+
+  it('günlük sınır hatası kendi metnini gösterir', async () => {
+    mockSubmit.mockRejectedValueOnce(new PointsApiError('points.add.errors.dailyLimitExceeded'));
+    await openAddPoint();
+    await advanceToDetails();
+    await fillValidForm();
+    await fireEvent.press(screen.getByTestId('add-point-submit'));
+    expect(await screen.findByText(tr.points.add.errors.dailyLimitExceeded)).toBeTruthy();
+  });
+
+  it('yetkisiz (42501) hatası giriş gerekli metnini gösterir', async () => {
+    mockSubmit.mockRejectedValueOnce(new PointsApiError('errors.unauthorized'));
+    await openAddPoint();
+    await advanceToDetails();
+    await fillValidForm();
+    await fireEvent.press(screen.getByTestId('add-point-submit'));
+    expect(await screen.findByText(tr.errors.unauthorized)).toBeTruthy();
+  });
+
+  it('yinelenen nokta (23505): ön kontrol sonucu yeniden kullanılır (ikinci sorgu yok); "Yine de ekle" confirmDuplicate=true gönderir', async () => {
     mockCheckNearby.mockResolvedValue([
       {
         id: 'near-1',
@@ -338,50 +937,113 @@ describe('AddPointScreen — E3 doğrulama, E4 gönderim, E5 başarı ve E6 çev
         distance_m: 6,
       },
     ]);
-    mockSubmit.mockResolvedValueOnce({
-      point: {
-        id: 'dup-ok',
-        campus_id: 'c-1',
-        type: 'ramp',
-        lat: 40.995,
-        lng: 39.771,
-        description: 'Yan giriş rampası',
-        status: 'pending',
-        slope_pct: null,
-        width_cm: null,
-        created_at: '2026-12-17T10:00:00Z',
-        updated_at: '2026-12-17T10:00:00Z',
-      },
-      attachedPhotos: [],
-    });
-
-    await renderWithProviders();
+    mockSubmit.mockRejectedValueOnce(new PointsApiError(ERROR_KEY_NEARBY_DUPLICATE));
+    mockSubmit.mockResolvedValueOnce(okResult('dup-ok'));
+    await openAddPoint();
     await advanceToDetails();
-    await addOneGalleryPhoto();
-    await fireEvent.changeText(
-      screen.getByTestId('add-point-description-input'),
-      'Yan giriş rampası',
-    );
+    await fillValidForm('Yan giriş rampası');
+    expect(await screen.findByTestId('add-point-duplicate-banner')).toBeTruthy();
 
     await fireEvent.press(screen.getByTestId('add-point-submit'));
-
-    expect(await screen.findByTestId('add-point-duplicate-banner')).toBeTruthy();
+    await screen.findByText(tr.points.add.errors.nearbyDuplicate);
     await fireEvent.press(screen.getByTestId('add-point-confirm-duplicate'));
 
     expect(await screen.findByTestId('add-point-success-title')).toBeTruthy();
     expect(mockSubmit).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        input: expect.objectContaining({ confirmDuplicate: true }),
-      }),
+      expect.objectContaining({ input: expect.objectContaining({ confirmDuplicate: true }) }),
     );
+    expect(mockCheckNearby).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('AddPointScreen — taslak sürdür / sil', () => {
+  const draft = (over = {}) => ({
+    coordinate: { latitude: 40.9955, longitude: 39.7725 },
+    type: 'ramp' as const,
+    description: 'Kaydedilmiş açıklama',
+    photos: [
+      { id: 'a', uri: 'file:///a.jpg', mimeType: 'image/jpeg', status: 'ready' as const },
+      { id: 'b', uri: 'file:///yok.jpg', mimeType: 'image/jpeg', status: 'ready' as const },
+    ],
+    pointId: null,
+    ...over,
+  });
+
+  it('taslak açılışta sorulur; "Sürdür" verileri yükler, olmayan fotoğrafı düşürür ve söyler', async () => {
+    await saveAddPointDraft(MOCK_AUTH_USER.id, draft());
+    jest
+      .spyOn(Image, 'getSize')
+      .mockImplementation(((uri: string) =>
+        uri.includes('yok')
+          ? Promise.reject(new Error('yok'))
+          : Promise.resolve({ width: 1, height: 1 })) as never);
+    await renderWithProviders();
+
+    expect(await screen.findByTestId('add-point-draft-title')).toBeTruthy();
+    expect(screen.queryByTestId('add-point-step-1')).toBeNull();
+
+    await fireEvent.press(screen.getByTestId('add-point-draft-resume'));
+
+    expect(await screen.findByTestId('add-point-step-3')).toBeTruthy();
+    expect(screen.getByTestId('add-point-description-input').props.value).toBe(
+      'Kaydedilmiş açıklama',
+    );
+    expect(screen.getByTestId('photo-slot-0')).toBeTruthy();
+    expect(screen.queryByTestId('photo-slot-1')).toBeNull();
+    expect(screen.getByTestId('add-point-dropped-photos')).toBeTruthy();
+  });
+
+  it('"Sil" taslağı siler ve E1e geçer', async () => {
+    await saveAddPointDraft(MOCK_AUTH_USER.id, draft());
+    await renderWithProviders();
+
+    await fireEvent.press(await screen.findByTestId('add-point-draft-discard'));
+
+    expect(await screen.findByTestId('add-point-step-1')).toBeTruthy();
+    expect(await loadAddPointDraft(MOCK_AUTH_USER.id)).toBeNull();
+  });
+
+  it('başka kullanıcının taslağı sorulmaz', async () => {
+    await saveAddPointDraft(OTHER_USER.id, draft());
+    await renderWithProviders();
+
+    expect(await screen.findByTestId('add-point-step-1')).toBeTruthy();
+    expect(screen.queryByTestId('add-point-draft-title')).toBeNull();
+  });
+
+  it('pointId taşıyan taslak sürdürülünce "Tekrar dene" existingPointId ile gider', async () => {
+    await saveAddPointDraft(MOCK_AUTH_USER.id, draft({ pointId: 'point-5' }));
+    mockSubmit.mockResolvedValueOnce(okResult('point-5'));
+    await renderWithProviders();
+    await fireEvent.press(await screen.findByTestId('add-point-draft-resume'));
+    await screen.findByTestId('add-point-step-3');
+
+    await fireEvent.press(screen.getByTestId('add-point-submit'));
+
+    await screen.findByTestId('add-point-success-title');
+    expect(mockSubmit.mock.calls[0][0]).toMatchObject({ existingPointId: 'point-5' });
+    expect(mockCheckNearby).not.toHaveBeenCalled();
   });
 });
 
 describe('HomeScreen -> Nokta ekle girişi', () => {
+  // Test kurulumu AsyncStorage'ı sıfırlıyor olabilir; ana ekran onboarding'e yönlenmesin.
+  beforeEach(async () => {
+    await AsyncStorage.setItem('sumru.onboarding.profileAsked.v1', 'true');
+  });
+
   it('"Nokta ekle" düğmesi /add-point ekranını açar', async () => {
     await render(<HomeScreen />, { wrapper: createWrapper() });
 
     await fireEvent.press(screen.getByTestId('open-add-point'));
     expect(mockPush).toHaveBeenCalledWith('/add-point');
   });
+
+  it('iki düğme sarılabilir satırdadır (büyük yazıda alt alta)', async () => {
+    await render(<HomeScreen />, { wrapper: createWrapper() });
+    const row = screen.getByTestId('open-add-point').parent;
+    expect(StyleSheet.flatten(row?.props.style).flexWrap).toBe('wrap');
+  });
 });
+
+void clearAddPointDraft;

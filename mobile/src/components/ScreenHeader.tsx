@@ -6,7 +6,7 @@ import { type HostInstance, StyleSheet, Text, View } from 'react-native';
 import { FOCUS_DELAY_MS, focusNode } from '@/a11y/focus';
 import { FocusPressable } from '@/components/FocusPressable';
 import { MaterialIcon } from '@/components/icons/MaterialIcon';
-import { colors, minTarget, space, stroke, typography } from '@/theme/tokens';
+import { colors, minTarget, space, stroke } from '@/theme/tokens';
 
 interface ScreenHeaderProps {
   title: string;
@@ -14,6 +14,8 @@ interface ScreenHeaderProps {
   onBack?: () => void;
   disabled?: boolean;
   bordered?: boolean;
+  /** false ise başlığa otomatik odak verilmez (odağı ekranın kendisi yönetir). */
+  autoFocus?: boolean;
 }
 
 // Geri/Kapat düğmesi + erişilebilir başlık (Figma 9:142 / 9:147).
@@ -24,6 +26,7 @@ export function ScreenHeader({
   onBack,
   disabled = false,
   bordered = false,
+  autoFocus = true,
 }: ScreenHeaderProps) {
   const { t } = useTranslation();
   const router = useRouter();
@@ -31,9 +34,10 @@ export function ScreenHeader({
   const titleRef = useRef<HostInstance>(null);
   useFocusEffect(
     useCallback(() => {
+      if (!autoFocus) return;
       const id = setTimeout(() => focusNode(titleRef.current), FOCUS_DELAY_MS);
       return () => clearTimeout(id);
-    }, []),
+    }, [autoFocus]),
   );
   const handlePress = () => {
     if (disabled) return;
@@ -95,5 +99,5 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.border.subtle,
   },
   back: { width: minTarget, height: minTarget, alignItems: 'center', justifyContent: 'center' },
-  title: { flex: 1, ...typography.headingM, color: colors.text.primary },
+  title: { flex: 1, fontSize: 22, lineHeight: 28, fontWeight: '700', color: colors.text.primary },
 });

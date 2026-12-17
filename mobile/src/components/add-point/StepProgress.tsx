@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { useFocusOnMount } from '@/a11y/focus';
 import { colors, radius, space, stroke, typography } from '@/theme/tokens';
 
 interface StepProgressProps {
@@ -8,16 +9,26 @@ interface StepProgressProps {
   total: number;
   label: string;
   testID?: string;
+  /** Adım değişince ekran okuyucu odağı bu satıra gelir (varsayılan açık). */
+  autoFocus?: boolean;
 }
 
 // Adım ilerleme çubuğu (Figma E1–E4, E6). Görünür metin + parçalı çubuk + ekran okuyucu rolü.
-export function StepProgress({ current, total, label, testID }: StepProgressProps) {
+export function StepProgress({
+  current,
+  total,
+  label,
+  testID,
+  autoFocus = true,
+}: StepProgressProps) {
   const { t } = useTranslation();
+  const ref = useFocusOnMount(autoFocus);
   const visibleText = t('points.add.stepProgress', { current, total, label });
   const a11yLabel = t('points.add.stepProgressA11y', { current, total, label });
 
   return (
     <View
+      ref={ref}
       accessible
       accessibilityRole="progressbar"
       accessibilityLabel={a11yLabel}
