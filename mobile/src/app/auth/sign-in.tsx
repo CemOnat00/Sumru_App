@@ -1,16 +1,19 @@
 import { useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { StyleSheet, Text, type TextInputInstance, View } from 'react-native';
 
+import { useDelayedAnnounce } from '@/a11y/announce';
 import { useAuth } from '@/auth/AuthContext';
+import { setHandoffEmail } from '@/auth/email-handoff';
 import { normalizeEmail, validateEmail, validateSignInPassword } from '@/auth/validation';
 import { ActionButton } from '@/components/ActionButton';
-import { AuthHeader } from '@/components/auth/AuthHeader';
+import { AuthFormLayout } from '@/components/auth/AuthFormLayout';
 import { AuthTextField } from '@/components/auth/AuthTextField';
 import { PrimaryButton, TextLinkButton } from '@/components/auth/PrimaryButton';
-import { StatusBanner } from '@/components/auth/StatusBanner';
+import { StateMessage } from '@/components/StateMessage';
+import { StatusBanner } from '@/components/StatusBanner';
+import { useMountedRef } from '@/lib/use-mounted-ref';
 import { useGuardedPush } from '@/navigation/useGuardedPush';
 import { colors, radius, space, stroke, typography } from '@/theme/tokens';
 
@@ -19,7 +22,8 @@ export default function SignInScreen() {
   const { t } = useTranslation();
   const router = useRouter();
   const push = useGuardedPush();
-  const { user, signIn, signOut } = useAuth();
+  const { user, isLoading, signIn, signOut } = useAuth();
+  const mounted = useMountedRef();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -27,7 +31,17 @@ export default function SignInScreen() {
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [bannerError, setBannerError] = useState<string | null>(null);
   const [errorTick, setErrorTick] = useState(0);
+  const [fieldErrorAnnouncement, setFieldErrorAnnouncement] = useState<string | null>(null);
+  const [fieldErrorTick, setFieldErrorTick] = useState(0);
   const [submitting, setSubmitting] = useState(false);
+  // Çift basma / klavye "bitti" ile aynı anda gönderimi engeller (state güncellemesi gecikmeli).
+  const submittingRef = useRef(false);
+
+  const emailRef = useRef<TextInputInstance>(null);
+  const passwordRef = useRef<TextInputInstance>(null);
+
+  // iOS: ilk alan hatası duyurulur (Android'de alanın canlı bölgesi okur).
+  useDelayedAnnounce(fieldErrorAnnouncement, fieldErrorTick);
 
   const handleClose = useCallback(() => {
     if (router.canGoBack()) {
@@ -37,169 +51,134 @@ export default function SignInScreen() {
     }
   }, [router]);
 
+  const showBannerError = useCallback((message: string) => {
+    setBannerError(message);
+    setErrorTick((n) => n + 1);
+  }, []);
+
   const handleSubmit = useCallback(async () => {
+    if (submittingRef.current) return;
+    setBannerError(null);
+
     const emailErrKey = validateEmail(email);
     const passErrKey = validateSignInPassword(password);
-    setEmailError(emailErrKey ? t(emailErrKey) : null);
-    setPasswordError(passErrKey ? t(passErrKey) : null);
-    if (emailErrKey || passErrKey) return;
+    const emailMsg = emailErrKey ? t(emailErrKey) : null;
+    const passMsg = passErrKey ? t(passErrKey) : null;
+    setEmailError(emailMsg);
+    setPasswordError(passMsg);
+    if (emailMsg || passMsg) {
+      // Odak ilk hatalı alana gider; hata etiketin sonunda okunur.
+      (emailMsg ? emailRef : passwordRef).current?.focus();
+      setFieldErrorAnnouncement(emailMsg ?? passMsg);
+      setFieldErrorTick((n) => n + 1);
+      return;
+    }
 
+    submittingRef.current = true;
     setSubmitting(true);
-    setBannerError(null);
     const result = await signIn(email, password);
+    submittingRef.current = false;
+    // İstek sürerken ekran kapandıysa durum güncellenmez ve yeniden yönlendirme yapılmaz.
+    if (!mounted.current) return;
     setSubmitting(false);
 
     if (!result.ok) {
       // D2: e-posta ve şifre değerleri korunur, üstte yüksek kontrastlı hata şeridi gösterilir.
-      setBannerError(t(result.errorKey ?? 'auth.errors.unknown'));
-      setErrorTick((n) => n + 1);
+      showBannerError(t(result.errorKey ?? 'auth.errors.unknown'));
       return;
     }
     handleClose();
-  }, [email, password, signIn, t, handleClose]);
+  }, [email, password, signIn, t, handleClose, mounted, showBannerError]);
 
   const handleSignOut = useCallback(async () => {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     setSubmitting(true);
     setBannerError(null);
     const result = await signOut();
+    submittingRef.current = false;
+    if (!mounted.current) return;
     setSubmitting(false);
-    if (!result.ok) {
-      setBannerError(t(result.errorKey ?? 'auth.errors.unknown'));
-      setErrorTick((n) => n + 1);
-    }
-  }, [signOut, t]);
+    if (!result.ok) showBannerError(t(result.errorKey ?? 'auth.errors.unknown'));
+  }, [signOut, t, mounted, showBannerError]);
 
   const handleForgotPassword = useCallback(() => {
-    const cleaned = normalizeEmail(email);
-    if (cleaned) {
-      push(`/auth/forgot-password?email=${encodeURIComponent(cleaned)}`);
-    } else {
-      push('/auth/forgot-password');
-    }
+    // E-posta rota URL'sine konmaz (bkz. email-handoff.ts); bellekten bir kez aktarılır.
+    setHandoffEmail(normalizeEmail(email));
+    push('/auth/forgot-password');
   }, [email, push]);
 
   const handleOpenSignUp = useCallback(() => {
-    push('/auth/sign-up');
+    push('/auth/sign-up?from=sign-in');
   }, [push]);
+
+  // Oturum durumu okunurken form ya da "Hesabım" yanlışlıkla bir an görünmesin.
+  if (isLoading) {
+    return (
+      <AuthFormLayout
+        title={t('auth.signIn.title')}
+        headerMode="close"
+        onDismiss={handleClose}
+        footer={null}
+      >
+        <StateMessage text={t('auth.account.loading')} busy testID="auth-loading" />
+      </AuthFormLayout>
+    );
+  }
 
   if (user) {
     return (
-      <SafeAreaView edges={['top', 'bottom']} style={styles.screen}>
-        <AuthHeader title={t('auth.account.title')} mode="close" onDismiss={handleClose} />
-        <ScrollView contentContainerStyle={styles.body}>
-          {bannerError ? (
-            <StatusBanner
-              variant="error"
-              message={bannerError}
-              announceTick={errorTick}
-              testID="auth-error-banner"
+      <AuthFormLayout
+        title={t('auth.account.title')}
+        headerMode="close"
+        onDismiss={handleClose}
+        scrollToTopTick={errorTick}
+        footer={
+          <>
+            <ActionButton
+              icon="logout"
+              label={submitting ? t('auth.account.signingOut') : t('auth.account.signOut')}
+              onPress={() => void handleSignOut()}
+              busy={submitting}
+              testID="auth-sign-out"
             />
-          ) : null}
-          <View style={styles.accountCard} accessible>
-            <Text maxFontSizeMultiplier={2} style={styles.accountLabel}>
-              {t('auth.account.signedInAs')}
-            </Text>
-            <Text maxFontSizeMultiplier={2} style={styles.accountEmail} testID="account-email">
-              {user.email ?? ''}
-            </Text>
-          </View>
-          <Text maxFontSizeMultiplier={2} style={styles.intro}>
-            {t('auth.account.info')}
+            <PrimaryButton
+              label={t('auth.account.backToMap')}
+              onPress={handleClose}
+              testID="auth-back-to-map"
+            />
+          </>
+        }
+      >
+        <StatusBanner
+          variant="error"
+          message={bannerError}
+          announceTick={errorTick}
+          testID="auth-error-banner"
+        />
+        <View style={styles.accountCard} accessible>
+          <Text maxFontSizeMultiplier={2} style={styles.accountLabel}>
+            {t('auth.account.signedInAs')}
           </Text>
-        </ScrollView>
-        <View style={styles.footer}>
-          <ActionButton
-            icon="logout"
-            label={submitting ? t('auth.account.signingOut') : t('auth.account.signOut')}
-            onPress={() => void handleSignOut()}
-            busy={submitting}
-            testID="auth-sign-out"
-          />
-          <PrimaryButton
-            label={t('auth.account.backToMap')}
-            onPress={handleClose}
-            testID="auth-back-to-map"
-          />
+          <Text maxFontSizeMultiplier={2} style={styles.accountEmail} testID="account-email">
+            {user.email ?? ''}
+          </Text>
         </View>
-      </SafeAreaView>
+        <Text maxFontSizeMultiplier={2} style={styles.intro}>
+          {t('auth.account.info')}
+        </Text>
+      </AuthFormLayout>
     );
   }
 
   return (
-    <SafeAreaView edges={['top', 'bottom']} style={styles.screen}>
-      <AuthHeader title={t('auth.signIn.title')} mode="close" onDismiss={handleClose} />
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-          {bannerError ? (
-            <StatusBanner
-              variant="error"
-              message={bannerError}
-              announceTick={errorTick}
-              testID="auth-error-banner"
-            />
-          ) : (
-            <Text maxFontSizeMultiplier={2} style={styles.intro}>
-              {t('auth.signIn.intro')}
-            </Text>
-          )}
-
-          <AuthTextField
-            label={t('auth.fields.emailLabel')}
-            icon="mail"
-            value={email}
-            onChangeText={(next) => {
-              setEmail(next);
-              if (emailError) setEmailError(null);
-            }}
-            placeholder={t('auth.fields.emailPlaceholder')}
-            helperText={t('auth.fields.emailHelper')}
-            errorText={emailError}
-            keyboardType="email-address"
-            autoCapitalize="none"
-            autoCorrect={false}
-            autoComplete="email"
-            textContentType="emailAddress"
-            returnKeyType="next"
-            editable={!submitting}
-            testID="sign-in-email"
-            errorTestID="sign-in-email-error"
-          />
-
-          <AuthTextField
-            label={t('auth.fields.passwordLabel')}
-            icon="lock"
-            value={password}
-            onChangeText={(next) => {
-              setPassword(next);
-              if (passwordError) setPasswordError(null);
-            }}
-            placeholder={t('auth.fields.passwordPlaceholder')}
-            errorText={passwordError}
-            secureTextEntry
-            autoCapitalize="none"
-            autoCorrect={false}
-            autoComplete="password"
-            textContentType="password"
-            returnKeyType="done"
-            onSubmitEditing={() => void handleSubmit()}
-            editable={!submitting}
-            testID="sign-in-password"
-            errorTestID="sign-in-password-error"
-          />
-
-          <TextLinkButton
-            label={t('auth.signIn.forgotLink')}
-            hint={t('auth.signIn.forgotHint')}
-            align="left"
-            onPress={handleForgotPassword}
-            testID="sign-in-forgot-link"
-          />
-        </ScrollView>
-
-        <View style={styles.footer}>
+    <AuthFormLayout
+      title={t('auth.signIn.title')}
+      headerMode="close"
+      onDismiss={handleClose}
+      scrollToTopTick={errorTick}
+      footer={
+        <>
           <PrimaryButton
             label={submitting ? t('auth.signIn.submitting') : t('auth.signIn.submit')}
             onPress={() => void handleSubmit()}
@@ -213,28 +192,87 @@ export default function SignInScreen() {
             disabled={submitting}
             testID="sign-in-create-account"
           />
-        </View>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+        </>
+      }
+    >
+      <StatusBanner
+        variant="error"
+        message={bannerError}
+        announceTick={errorTick}
+        testID="auth-error-banner"
+      />
+      {bannerError ? null : (
+        <Text maxFontSizeMultiplier={2} style={styles.intro}>
+          {t('auth.signIn.intro')}
+        </Text>
+      )}
+
+      <AuthTextField
+        ref={emailRef}
+        label={t('auth.fields.emailLabel')}
+        icon="mail"
+        value={email}
+        onChangeText={(next) => {
+          setEmail(next);
+          if (emailError) setEmailError(null);
+        }}
+        placeholder={t('auth.fields.emailPlaceholder')}
+        // Figma D2: üst hata şeridi varken e-posta yardım satırı gizlenir.
+        helperText={bannerError ? undefined : t('auth.fields.emailHelper')}
+        errorText={emailError}
+        keyboardType="email-address"
+        autoCapitalize="none"
+        autoCorrect={false}
+        autoComplete="email"
+        textContentType="emailAddress"
+        returnKeyType="next"
+        submitBehavior="submit"
+        onSubmitEditing={() => passwordRef.current?.focus()}
+        editable={!submitting}
+        testID="sign-in-email"
+        errorTestID="sign-in-email-error"
+      />
+
+      <AuthTextField
+        ref={passwordRef}
+        label={t('auth.fields.passwordLabel')}
+        icon="lock"
+        value={password}
+        onChangeText={(next) => {
+          setPassword(next);
+          if (passwordError) setPasswordError(null);
+        }}
+        placeholder={t('auth.fields.passwordPlaceholder')}
+        errorText={passwordError}
+        secureTextEntry
+        autoCapitalize="none"
+        autoCorrect={false}
+        autoComplete="password"
+        textContentType="password"
+        returnKeyType="done"
+        onSubmitEditing={() => void handleSubmit()}
+        editable={!submitting}
+        testID="sign-in-password"
+        errorTestID="sign-in-password-error"
+      />
+
+      <TextLinkButton
+        label={t('auth.signIn.forgotLink')}
+        hint={t('auth.signIn.forgotHint')}
+        align="left"
+        onPress={handleForgotPassword}
+        testID="sign-in-forgot-link"
+      />
+    </AuthFormLayout>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: colors.bg.surface,
-  },
-  flex: {
-    flex: 1,
-  },
-  body: {
-    padding: space[4],
-    gap: space[4],
-  },
+  // Figma D1: giriş açıklaması birincil metin renginde.
   intro: {
     fontSize: 16,
     lineHeight: 24,
-    color: colors.text.secondary,
+    color: colors.text.primary,
   },
   accountCard: {
     padding: space[4],
@@ -253,12 +291,5 @@ const styles = StyleSheet.create({
     lineHeight: 24,
     fontWeight: '700',
     color: colors.text.primary,
-  },
-  footer: {
-    padding: space[4],
-    gap: space[3],
-    borderTopWidth: 1,
-    borderTopColor: colors.border.subtle,
-    backgroundColor: colors.bg.surface,
   },
 });

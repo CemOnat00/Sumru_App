@@ -55,6 +55,8 @@ describe('getSupabase', () => {
         persistSession: true,
         autoRefreshToken: true,
         detectSessionInUrl: false,
+        // Güvenlik: e-posta bağlantısındaki kod yalnızca bu cihazdaki code_verifier ile oturuma döner.
+        flowType: 'pkce',
       },
     });
   });

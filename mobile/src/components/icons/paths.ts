@@ -21,7 +21,8 @@ export type IconName =
   | 'error'
   | 'check_circle'
   | 'person'
-  | 'logout';
+  | 'logout'
+  | 'warning';
 
 export const ICON_PATHS: Record<IconName, string> = {
   // Apache-2.0, Google LLC: accessible_forward
@@ -69,4 +70,7 @@ export const ICON_PATHS: Record<IconName, string> = {
   // Apache-2.0, Google LLC: logout
   logout:
     'M200-120q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h280v80H200v560h280v80H200Zm440-160-55-58 102-102H360v-80h327L585-622l55-58 200 200-200 200Z',
+  // Apache-2.0, Google LLC: warning
+  warning:
+    'm40-120 440-760 440 760H40Zm138-80h604L480-720 178-200Zm302-40q17 0 28.5-11.5T520-280q0-17-11.5-28.5T480-320q-17 0-28.5 11.5T440-280q0 17 11.5 28.5T480-240Zm-40-120h80v-200h-80v200Zm40-100Z',
 };

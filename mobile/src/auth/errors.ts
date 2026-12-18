@@ -13,6 +13,7 @@ export type AuthErrorKey =
   | 'auth.errors.emailNotConfirmed'
   | 'auth.errors.userAlreadyRegistered'
   | 'auth.errors.weakPassword'
+  | 'auth.errors.samePassword'
   | 'auth.errors.rateLimit'
   | 'auth.errors.network'
   | 'auth.errors.notConfigured'
@@ -48,6 +49,10 @@ export function authErrorMessageKey(error: unknown): AuthErrorKey {
     return 'auth.errors.userAlreadyRegistered';
   }
 
+  if (code === 'same_password' || message.includes('should be different from the old password')) {
+    return 'auth.errors.samePassword';
+  }
+
   if (
     code === 'weak_password' ||
     message.includes('password should be at least') ||
@@ -66,8 +71,15 @@ export function authErrorMessageKey(error: unknown): AuthErrorKey {
     return 'auth.errors.rateLimit';
   }
 
+  // supabase-js AuthRetryableFetchError'ı hem ağ hatasında (status 0 / yok) hem de 502/503/504
+  // gibi sunucu hatalarında üretir. Yalnızca gerçek bağlantı sorunu "İnternetinizi kontrol edin" der.
+  if (name === 'authretryablefetcherror') {
+    return err.status === undefined || err.status === 0
+      ? 'auth.errors.network'
+      : 'auth.errors.unknown';
+  }
+
   if (
-    name === 'authretryablefetcherror' ||
     message.includes('network request failed') ||
     message.includes('failed to fetch') ||
     message.includes('fetch failed')
