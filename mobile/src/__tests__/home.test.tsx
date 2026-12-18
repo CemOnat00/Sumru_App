@@ -263,19 +263,23 @@ describe('HomeScreen', () => {
   describe('konum durumu (Android)', () => {
     beforeEach(() => jest.replaceProperty(Platform, 'OS', 'android'));
 
-    it('uyarı metni polite canlı bölgenin kendisidir (kapsayıcı değil); announce ve role=alert yok', async () => {
+    it('uyarı metni tek bir polite canlı bölgenin (StatusBanner kapsayıcısı) içindedir; announce ve role=alert yok', async () => {
       getPermission.mockResolvedValue(response(false, 'denied', false));
       await render(<HomeScreen />, { wrapper: createWrapper() });
 
       const text = await screen.findByText(tr.map.location.denied);
       expect(announce).not.toHaveBeenCalled();
       expect(screen.queryByRole('alert', { name: tr.map.location.denied })).toBeNull();
-      expect(text.props.accessibilityLiveRegion).toBe('polite');
+      // Ortak StatusBanner: hep bağlı kapsayıcı polite canlı bölgedir; tek bir canlı bölge olmalı.
+      const liveRegions: unknown[] = [];
       let parent: typeof text.parent = text.parent;
       while (parent) {
-        expect(parent.props.accessibilityLiveRegion).toBeUndefined();
+        if (parent.props.accessibilityLiveRegion !== undefined) {
+          liveRegions.push(parent.props.accessibilityLiveRegion);
+        }
         parent = parent.parent;
       }
+      expect(liveRegions).toEqual(['polite']);
       expect(screen.getByTestId('mock-map-view').props.showsUserLocation).toBe(false);
     });
   });
