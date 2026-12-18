@@ -17,13 +17,16 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useDelayedAnnounce } from '@/a11y/announce';
 import { useAuth } from '@/auth/AuthContext';
 import { ActionButton } from '@/components/ActionButton';
+import { FormButton } from '@/components/FormButton';
 import { MapControls, SumruMap, type MapRegion, type SumruMapHandle } from '@/components/map';
 import { SampleDataNotice } from '@/components/SampleDataNotice';
 import { StateMessage } from '@/components/StateMessage';
 import { FOCUS_MAX_DELTA } from '@/config/campus';
 import { DEFAULT_REGION } from '@/config/default-region';
-import { useForegroundLocationStatus } from '@/location/useForegroundLocationStatus';
-import type { LocationStatus } from '@/location/useForegroundLocationStatus';
+import {
+  locationMessageKey,
+  useForegroundLocationStatus,
+} from '@/location/useForegroundLocationStatus';
 import { parseFocusParams } from '@/navigation/focus-params';
 import { useGuardedPush } from '@/navigation/useGuardedPush';
 import { errorMessageKey } from '@/points/errors';
@@ -33,19 +36,15 @@ import { useProfile } from '@/profile/ProfileProvider';
 import { colors, space, stroke } from '@/theme/tokens';
 
 const OVERLAY_MAX_HEIGHT_RATIO = 0.4;
+// Büyük yazıda (fontScale > 1,5) üst alan 0,6'ya kadar büyür; harita yine görünür kalır.
+const LARGE_FONT_SCALE = 1.5;
+const OVERLAY_MAX_HEIGHT_RATIO_LARGE = 0.6;
 // WCAG 1.4.4: gövde metni %200'e kadar büyüyebilmeli; taşmayı ScrollView + maxHeight karşılar.
 const BODY_MAX_FONT_SCALE = 2;
 const TITLE_MAX_FONT_SCALE = 1.3;
 // "Konumuma git" bilgi kartı: vurgu süresi ve (izin beklerken) kartın ekranda kalma süresi.
 const HIGHLIGHT_MS = 1500;
 const PENDING_NOTICE_MS = 4000;
-
-function locationMessageKey(status: LocationStatus) {
-  if (status === 'denied') return 'map.location.denied';
-  if (status === 'servicesDisabled') return 'map.location.servicesDisabled';
-  if (status === 'error') return 'map.location.error';
-  return null;
-}
 
 // İlk açılışta profil sorusu gösterilmediyse F2'ye yönlendirir. Saklama okunana kadar tema
 // renginde boş yükleniyor görünümü (expo-splash-screen kurulu değil; yeni bağımlılık eklenmedi).
@@ -69,7 +68,9 @@ export default function HomeScreen() {
 
 function HomeContent() {
   const { t } = useTranslation();
-  const { height } = useWindowDimensions();
+  const { height, fontScale } = useWindowDimensions();
+  const overlayRatio =
+    fontScale > LARGE_FONT_SCALE ? OVERLAY_MAX_HEIGHT_RATIO_LARGE : OVERLAY_MAX_HEIGHT_RATIO;
   const locationStatus = useForegroundLocationStatus();
   const push = useGuardedPush();
   const { user, isLoading: authLoading } = useAuth();
@@ -81,6 +82,7 @@ function HomeContent() {
   const handleMarkerPress = useCallback((id: string) => push(`/point/${id}`), [push]);
   const handleOpenList = useCallback(() => push('/points'), [push]);
   const handleOpenAuth = useCallback(() => push('/auth/sign-in'), [push]);
+  const handleOpenRoute = useCallback(() => push('/route/destination'), [push]);
   const handleOpenProfile = useCallback(() => push('/profile'), [push]);
 
   // "Tekrar dene" sonrası durum kutusu yeniden bağlanır; odak kaybolmasın diye ona verilir.
@@ -208,7 +210,7 @@ function HomeContent() {
         <ScrollView
           ref={scrollRef}
           pointerEvents="box-none"
-          style={{ maxHeight: height * OVERLAY_MAX_HEIGHT_RATIO }}
+          style={{ maxHeight: height * overlayRatio }}
           // contentContainer için pointerEvents prop'u yoktur (RN API); kartlar arası boşluk
           // gap yerine kartların marginTop'u ile verilir.
           indicatorStyle="black"
@@ -226,39 +228,6 @@ function HomeContent() {
             <Text maxFontSizeMultiplier={BODY_MAX_FONT_SCALE} style={styles.subtitle}>
               {t('home.subtitle')}
             </Text>
-          </View>
-          {/* Okuma sırası (Android TalkBack geometrik sıralar): başlık, "Listede gör", giriş/hesap,
-              durum kartları. Düğmeler haritanın alt çocuklarında değil, üstteki kartlarda durur. */}
-          <View style={styles.actionRow} pointerEvents="box-none">
-            <ActionButton
-              icon="list"
-              label={t('points.list.open')}
-              hint={t('points.list.openHint')}
-              onPress={handleOpenList}
-              testID="open-points-list"
-            />
-            <ActionButton
-              icon="person"
-              label={user ? t('auth.homeButton.account') : t('auth.homeButton.signIn')}
-              hint={
-                authLoading
-                  ? t('auth.homeButton.loading')
-                  : user
-                    ? t('auth.homeButton.accountHint')
-                    : t('auth.homeButton.signInHint')
-              }
-              onPress={handleOpenAuth}
-              // Oturum okunurken "Giriş yap" bir an görünüp "Hesabım"a dönmesin diye beklenir.
-              busy={authLoading}
-              testID="open-auth"
-            />
-            <ActionButton
-              icon="accessible"
-              label={t('home.profileOpen')}
-              hint={t('home.profileOpenHint')}
-              onPress={handleOpenProfile}
-              testID="open-profile"
-            />
           </View>
           <View style={styles.notice}>
             <SampleDataNotice />
@@ -315,6 +284,48 @@ function HomeContent() {
               testID="map-points-empty"
             />
           ) : null}
+          {/* Okuma sırası: başlık, hata ve bildirim kartları, sonra düğmeler ("Nereye?", "Listede gör",
+              giriş/hesap, profil). Kart önce: büyük yazıda düğmeler kartları aşağı itip gizlemesin.
+              Düğmeler haritanın alt çocuklarında değil, üstteki kartlarda durur. */}
+          <View style={styles.actionRow} pointerEvents="box-none">
+            <FormButton
+              variant="primary"
+              label={t('route.entry.where')}
+              accessibilityLabel={t('route.entry.whereA11y')}
+              hint={t('route.entry.whereHint')}
+              onPress={handleOpenRoute}
+              testID="open-route"
+            />
+            <ActionButton
+              icon="list"
+              label={t('points.list.open')}
+              hint={t('points.list.openHint')}
+              onPress={handleOpenList}
+              testID="open-points-list"
+            />
+            <ActionButton
+              icon="person"
+              label={user ? t('auth.homeButton.account') : t('auth.homeButton.signIn')}
+              hint={
+                authLoading
+                  ? t('auth.homeButton.loading')
+                  : user
+                    ? t('auth.homeButton.accountHint')
+                    : t('auth.homeButton.signInHint')
+              }
+              onPress={handleOpenAuth}
+              // Oturum okunurken "Giriş yap" bir an görünüp "Hesabım"a dönmesin diye beklenir.
+              busy={authLoading}
+              testID="open-auth"
+            />
+            <ActionButton
+              icon="accessible"
+              label={t('home.profileOpen')}
+              hint={t('home.profileOpenHint')}
+              onPress={handleOpenProfile}
+              testID="open-profile"
+            />
+          </View>
         </ScrollView>
       </SafeAreaView>
       <SumruMap

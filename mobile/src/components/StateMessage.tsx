@@ -15,7 +15,8 @@ interface StateMessageProps {
 }
 
 // Tek duyuru kanalı (home ile aynı desen): iOS'ta gecikmeli announceForAccessibility, Android'de
-// canlı bölge. Canlı bölge yalnızca metin görünümündedir; children (ör. "Tekrar dene") dışarıdadır.
+// metnin kendisinde canlı bölge (View'de değil: Text'in içeriği değişince duyurulur). children
+// (ör. "Tekrar dene") dışarıdadır.
 // Metin her durumda ekranda da görünür (hiçbir bilgi yalnızca sesle verilmez).
 export function StateMessage({ text, busy, testID, focusOnMount, children }: StateMessageProps) {
   useDelayedAnnounce(text);
@@ -23,15 +24,14 @@ export function StateMessage({ text, busy, testID, focusOnMount, children }: Sta
 
   return (
     <View style={styles.box} testID={testID}>
-      <View
-        ref={textRef}
-        accessible
-        accessibilityLabel={text}
-        accessibilityLiveRegion={Platform.OS === 'android' ? 'polite' : undefined}
-        style={styles.row}
-      >
+      <View style={styles.row}>
         {busy ? <ActivityIndicator color={colors.icon.primary} /> : null}
-        <Text maxFontSizeMultiplier={2} style={styles.text}>
+        <Text
+          ref={textRef}
+          accessibilityLiveRegion={Platform.OS === 'android' ? 'polite' : undefined}
+          maxFontSizeMultiplier={2}
+          style={styles.text}
+        >
           {text}
         </Text>
       </View>

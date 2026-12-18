@@ -51,6 +51,15 @@ export interface SumruMapHandle {
   animateTo: (coordinate: MapCoordinate, options?: { maxDelta?: number }) => void;
 }
 
+/** Rota çizgisi: çizgi + başlangıç/bitiş işaretçileri; harita çizgiye otomatik sığar. */
+export interface MapRouteLine {
+  coordinates: readonly MapCoordinate[];
+  /** Başlangıç işaretçisinin ekran okuyucu etiketi (çeviri dosyasından). */
+  startLabel: string;
+  /** Bitiş işaretçisinin ekran okuyucu etiketi (çeviri dosyasından). */
+  endLabel: string;
+}
+
 export interface SumruMapProps {
   /**
    * Haritanın açıklaması (çeviri dosyasından gelmeli). Haritadan önce gelen, görünür kısa bir
@@ -62,6 +71,11 @@ export interface SumruMapProps {
   initialRegion?: MapRegion;
   /** Rota çizgisi koordinatları (en az 2 nokta ise çizilir). */
   polyline?: readonly MapCoordinate[];
+  /**
+   * Rota: kalın çizgi (beyaz kenarlıklı, yalnızca renge dayanmaz), başlangıçta daire, bitişte kare
+   * işaretçi. Değişince harita çizgiye sığdırılır.
+   */
+  routeLine?: MapRouteLine;
   markers?: readonly MapMarkerData[];
   /**
    * Harita denetimlerinin (ör. konum düğmesi) kaplanmaması için kenar dolgusu (pt). Üstte duran

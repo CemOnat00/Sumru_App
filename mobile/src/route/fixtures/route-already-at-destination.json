@@ -1,0 +1,66 @@
+{
+  "campus_slug": "ktu-kanuni",
+  "profile": "standart",
+  "voice_guidance": false,
+  "already_at_destination": true,
+  "start": {
+    "latitude": 40.993042,
+    "longitude": 39.775542,
+    "edge_id": 1006,
+    "edge_fraction": 0.5,
+    "snap_distance_m": 2.4,
+    "snapped_point": {
+      "latitude": 40.993042,
+      "longitude": 39.775542
+    }
+  },
+  "end": {
+    "latitude": 40.993042,
+    "longitude": 39.775542,
+    "edge_id": 1006,
+    "edge_fraction": 0.5,
+    "snap_distance_m": 2.4,
+    "snapped_point": {
+      "latitude": 40.993042,
+      "longitude": 39.775542
+    }
+  },
+  "summary": {
+    "total_distance_m": 0,
+    "estimated_duration_min": 0,
+    "segment_count": 0,
+    "written_step_count": 1,
+    "steps_segments_count": 0,
+    "polyline_points_count": 1
+  },
+  "written_steps": [
+    {
+      "step_no": 1,
+      "turn": "arrive",
+      "instruction_key": "route.step.already_at_destination",
+      "instruction_params": {
+        "destination": "Hedef noktası"
+      },
+      "instruction": "(ekranda kullanılmaz; Türkçe yedek metin)",
+      "distance_m": 0,
+      "highway": null,
+      "highway_key": null,
+      "road_name": null,
+      "is_steps": false,
+      "location": {
+        "latitude": 40.993042,
+        "longitude": 39.775542
+      }
+    }
+  ],
+  "polyline": [
+    {
+      "latitude": 40.993042,
+      "longitude": 39.775542
+    }
+  ],
+  "geojson": {
+    "type": "FeatureCollection",
+    "features": []
+  }
+}
