@@ -8,6 +8,13 @@ jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
 
+// Testler varsayılan olarak canlı veri yolunu (taklit Supabase) kullanır; fixture testleri kendisi ayarlar.
+process.env.EXPO_PUBLIC_DATA_SOURCE = 'live';
+// Her testten sonra env varsayılana döner; testlerde elle geri alma yapılmaz.
+afterEach(() => {
+  process.env.EXPO_PUBLIC_DATA_SOURCE = 'live';
+});
+
 // Native modüller testlerde taklit edilir; cihazda çizim burada doğrulanmaz.
 jest.mock('react-native-maps', () => {
   const { createElement, useImperativeHandle } =

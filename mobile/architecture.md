@@ -36,6 +36,7 @@ Mevcut düzen (T-22 sonrası, katmanlar gerektikçe eklenir; Cem'in onayı bekle
 - `src/points/` nokta tipleri (API sözleşmesi), `BboxPointRow`/`PointDetailRow`, RPC katmanı (`api.ts`), Postgres kod -> i18n hata eşlemesi, bbox, haversine, liste dönüştürücüsü, TanStack Query hook'ları; `sample-points.ts` yalnızca test fixture'ı
 - `src/theme/tokens.ts` Figma tasarım token'ları; `src/components/icons/` Material Symbols SVG yolları (Apache-2.0)
 - `src/__tests__/`, `src/test/setup.ts` testler ve kurulum
+Veri kaynağı (T-58): `src/config/data-source.ts`; `EXPO_PUBLIC_DATA_SOURCE=live` dışında (varsayılan) `src/points/fixtures/` örnek verisi döner ve ekranda "Örnek veri" şeridi çıkar. Haritada göster: detay ekranı `/` rotasına `focusLat/focusLng/focusId/focusTick` parametresi verir, ana ekran `animateTo` yapar.
 Sabit kural: harita çağrıları yalnızca harita sarmalayıcı bileşeninden geçer (harita hazır olunca `getMapBoundaries` ile gerçek görünür alan da sarmalayıcıda okunur ve `onRegionChange` ile iletilir).
 Ekran düzeni kuralı (T-57): ana ekranda üst kartların okuma sırası başlık, "Listede gör", durum kartlarıdır; "Listede gör" haritanın alt çocuklarına konmaz (Android TalkBack geometrik sırası). Liste ekranı sırası bir kez belirlenir (konum ilk yanıtına kadar yükleniyor), sonra değişmez. TanStack Query yeniden denemesi yalnızca ağ hatasında, en çok 1 kez.
 

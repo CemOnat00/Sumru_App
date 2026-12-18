@@ -15,7 +15,11 @@ import { createWrapper } from '@/test/query-wrapper';
 // gerçek harita olayları ve işaretçi dokunuşu cihazda doğrulanmadı.
 
 const mockPush = jest.fn();
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
+let mockSearchParams: Record<string, string> = {};
+jest.mock('expo-router', () => ({
+  useRouter: () => ({ push: mockPush }),
+  useLocalSearchParams: () => mockSearchParams,
+}));
 jest.mock('@/points/api', () => ({ fetchPointsInBbox: jest.fn() }));
 
 const fetchPoints = jest.mocked(fetchPointsInBbox);
@@ -30,6 +34,7 @@ const changeRegion = async (latitude: number) => {
 };
 
 beforeEach(() => {
+  mockSearchParams = {};
   mockPush.mockClear();
   fetchPoints.mockReset();
   fetchPoints.mockResolvedValue([...SAMPLE_POINT_ROWS]);
