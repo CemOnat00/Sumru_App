@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import * as Location from 'expo-location';
 import { AccessibilityInfo, Platform } from 'react-native';
 
@@ -279,5 +279,27 @@ describe('HomeScreen', () => {
     expect(button.props.accessibilityLabel).toBe(tr.points.list.open);
     // Düğme tek yerde (üst kaplama); haritanın alt alanında ikinci bir kopya yok.
     expect(screen.getAllByTestId('open-points-list')).toHaveLength(1);
+  });
+
+  it('"Profil" düğmesi üst kaplamada, "Listede gör"den sonra; basınca profil ekranını açar', async () => {
+    await render(<HomeScreen />, { wrapper: createWrapper() });
+
+    const overlay = findNode(screen.toJSON(), (n) => n.props.testID === 'home-overlay') as Json;
+    expect(findNode(overlay, (n) => n.props.testID === 'open-profile')).not.toBeNull();
+    const ids: string[] = [];
+    const walk = (n: unknown) => {
+      if (!n || typeof n === 'string') return;
+      const node = n as Json;
+      const id = node.props?.testID;
+      if (id === 'open-points-list' || id === 'open-profile') ids.push(id);
+      childNodes(node).forEach(walk);
+    };
+    walk(overlay);
+    expect(ids).toEqual(['open-points-list', 'open-profile']);
+    const button = screen.getByTestId('open-profile');
+    expect(button.props.accessibilityRole).toBe('button');
+    expect(button.props.accessibilityLabel).toBe(tr.home.profileOpen);
+    await fireEvent.press(button);
+    expect(mockPush).toHaveBeenCalledWith('/profile');
   });
 });

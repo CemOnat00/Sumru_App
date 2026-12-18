@@ -1,4 +1,5 @@
 import * as Location from 'expo-location';
+import { Redirect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -25,6 +26,7 @@ import { useGuardedPush } from '@/navigation/useGuardedPush';
 import { errorMessageKey } from '@/points/errors';
 import { usePointsInBbox } from '@/points/hooks';
 import { toMapMarkers } from '@/points/to-map-markers';
+import { useProfile } from '@/profile/ProfileProvider';
 import { colors, space, stroke } from '@/theme/tokens';
 
 const OVERLAY_MAX_HEIGHT_RATIO = 0.4;
@@ -42,7 +44,27 @@ function locationMessageKey(status: LocationStatus) {
   return null;
 }
 
+// İlk açılışta profil sorusu gösterilmediyse F2'ye yönlendirir. Saklama okunana kadar tema
+// renginde boş yükleniyor görünümü (expo-splash-screen kurulu değil; yeni bağımlılık eklenmedi).
 export default function HomeScreen() {
+  const { t } = useTranslation();
+  const { ready, profileAsked } = useProfile();
+  if (!ready) {
+    return (
+      <View
+        accessible
+        accessibilityLabel={t('common.loading')}
+        accessibilityRole="progressbar"
+        style={styles.loading}
+        testID="app-loading"
+      />
+    );
+  }
+  if (!profileAsked) return <Redirect href="/onboarding/profile" />;
+  return <HomeContent />;
+}
+
+function HomeContent() {
   const { t } = useTranslation();
   const { height } = useWindowDimensions();
   const locationStatus = useForegroundLocationStatus();
@@ -56,6 +78,7 @@ export default function HomeScreen() {
   const handleMarkerPress = useCallback((id: string) => push(`/point/${id}`), [push]);
   const handleOpenList = useCallback(() => push('/points'), [push]);
   const handleOpenAuth = useCallback(() => push('/auth/sign-in'), [push]);
+  const handleOpenProfile = useCallback(() => push('/profile'), [push]);
 
   // "Tekrar dene" sonrası durum kutusu yeniden bağlanır; odak kaybolmasın diye ona verilir.
   const [retried, setRetried] = useState(false);
@@ -203,6 +226,13 @@ export default function HomeScreen() {
               busy={authLoading}
               testID="open-auth"
             />
+            <ActionButton
+              icon="accessible"
+              label={t('home.profileOpen')}
+              hint={t('home.profileOpenHint')}
+              onPress={handleOpenProfile}
+              testID="open-profile"
+            />
           </View>
           {/* Android'de canlı bölge kapsayıcısı hep bağlı kalır (mesaj yokken yüksekliği 0). */}
           <View accessibilityLiveRegion={Platform.OS === 'android' ? 'polite' : undefined}>
@@ -269,6 +299,7 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
+  loading: { flex: 1, backgroundColor: colors.bg.surface },
   container: {
     flex: 1,
     backgroundColor: '#FFFFFF',

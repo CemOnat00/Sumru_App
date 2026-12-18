@@ -1,6 +1,12 @@
 // Tüm testlerde i18n başlatılmış olsun.
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
 import '@/i18n';
 import { mapMock } from './map-mock';
+
+jest.mock('@react-native-async-storage/async-storage', () =>
+  jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
+);
 
 // Native modüller testlerde taklit edilir; cihazda çizim burada doğrulanmaz.
 jest.mock('react-native-maps', () => {
@@ -62,7 +68,21 @@ jest.mock('expo-secure-store', () => {
   };
 });
 
-beforeEach(() => {
+// Varsayılan: profil sorusu daha önce gösterilmiş (ana ekran testleri onboarding'e yönlenmesin).
+// Onboarding testleri anahtarı kendisi siler.
+// Önceki testten kalan mockXOnce kuyrukları sıfırlanır; başlangıç implementasyonu korunur.
+const storageMocks = (['getItem', 'setItem'] as const).map((name) => {
+  const mock = jest.mocked(AsyncStorage[name]) as jest.Mock;
+  return { mock, impl: mock.getMockImplementation() };
+});
+
+beforeEach(async () => {
+  storageMocks.forEach(({ mock, impl }) => {
+    mock.mockReset();
+    if (impl) mock.mockImplementation(impl);
+  });
+  await AsyncStorage.clear();
+  await AsyncStorage.setItem('sumru.onboarding.profileAsked.v1', 'true');
   mapMock.animateToRegion.mockClear();
   mapMock.getMapBoundaries.mockReset();
   mapMock.getMapBoundaries.mockRejectedValue(new Error('yok'));
