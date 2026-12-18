@@ -88,7 +88,7 @@
       "showOnMapHint": "Ana haritaya döner ve haritayı bu noktaya ortalar",
       "loginPrompt": "Bu noktaya fotoğraf veya bilgi eklemek için giriş yapın.",
       "login": "Giriş yap",
-      "loginHint": "Giriş henüz eklenmedi; açıklama gösterir",
+      "loginHint": "Giriş yapma veya hesap oluşturma ekranını açar",
       "photoPrev": "Önceki fotoğraf",
       "photoNext": "Sonraki fotoğraf",
       "photoPrevHint": "Galeride bir önceki fotoğrafa geçer",
