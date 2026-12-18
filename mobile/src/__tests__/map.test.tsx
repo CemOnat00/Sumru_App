@@ -1,5 +1,6 @@
 import { act, render, screen } from '@testing-library/react-native';
 import { createRef } from 'react';
+import { PixelRatio, Platform } from 'react-native';
 
 import { SumruMap, type SumruMapHandle } from '@/components/map';
 import { mapMock } from '@/test/map-mock';
@@ -218,6 +219,30 @@ describe('SumruMap', () => {
     });
     expect(order).toEqual(['okuma', 'sığdırma']);
     mapMock.fitToCoordinates.mockReset();
+  });
+
+  it.each([
+    ['android', 2.625, 56 * 2.625],
+    ['ios', 3, 56],
+  ])('sığdırma kenar boşluğu: %s için %d yoğunlukta %d', async (os, density, expected) => {
+    const platform = jest.replaceProperty(Platform, 'OS', os as 'android' | 'ios');
+    const ratio = jest.spyOn(PixelRatio, 'get').mockReturnValue(density);
+    mapMock.fitToCoordinates.mockClear();
+    await render(
+      <SumruMap
+        accessibilityLabel="harita"
+        routeLine={{ coordinates: ROUTE, startLabel: 'a', endLabel: 'b' }}
+      />,
+    );
+    await act(async () => {
+      screen.getByTestId('mock-map-view').props.onMapReady();
+    });
+    expect(mapMock.fitToCoordinates).toHaveBeenCalledWith(ROUTE, {
+      edgePadding: { top: expected, right: expected, bottom: expected, left: expected },
+      animated: true,
+    });
+    ratio.mockRestore();
+    platform.restore();
   });
 
   it('rota çizgisi değişince yeniden sığdırır; aynı çizgiyle yeniden render sığdırmaz', async () => {

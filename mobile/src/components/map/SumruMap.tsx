@@ -1,6 +1,14 @@
 import { memo, useCallback, useEffect, useImperativeHandle, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AccessibilityInfo, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import {
+  AccessibilityInfo,
+  PixelRatio,
+  Platform,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import MapView, { Polyline, PROVIDER_GOOGLE } from 'react-native-maps';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -17,7 +25,18 @@ const ROUTE_WIDTH = 6;
 // Beyaz kenarlık: çizgi altlıktan renge bağlı kalmadan ayrılır.
 const ROUTE_CASING_COLOR = colors.border.onMap;
 const ROUTE_CASING_WIDTH = 10;
-const ROUTE_FIT_PADDING = { top: 56, right: 56, bottom: 56, left: 56 };
+const ROUTE_FIT_PADDING_POINTS = 56;
+
+// fitToCoordinates edgePadding: iOS point, Android'de (Google Maps) piksel olarak yorumlanır.
+// Android'de yoğunlukla çarpılmazsa kenar boşluğu fiziksel olarak çok küçük kalır ve
+// işaretçiler harita kenarına yapışır.
+function routeFitPadding() {
+  const v =
+    Platform.OS === 'android'
+      ? ROUTE_FIT_PADDING_POINTS * PixelRatio.get()
+      : ROUTE_FIT_PADDING_POINTS;
+  return { top: v, right: v, bottom: v, left: v };
+}
 // WCAG 1.4.4: metin %200'e kadar büyüyebilmeli.
 const OVERLAY_MAX_FONT_SCALE = 2;
 const ZOOM_ANIMATION_MS = 250;
@@ -90,7 +109,7 @@ function SumruMapComponent({
     ignoreRegionEventsUntil.current = 0;
     mapRef.current?.fitToCoordinates(
       coordinates.map((c) => ({ latitude: c.latitude, longitude: c.longitude })),
-      { edgePadding: ROUTE_FIT_PADDING, animated: !reduceMotion.current },
+      { edgePadding: routeFitPadding(), animated: !reduceMotion.current },
     );
   }, []);
 
