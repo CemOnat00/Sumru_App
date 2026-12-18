@@ -5,6 +5,7 @@ import { AccessibilityInfo, Platform } from 'react-native';
 import HomeScreen from '@/app/index';
 import { FOCUS_MAX_DELTA } from '@/config/campus';
 import { DEFAULT_REGION } from '@/config/default-region';
+import { ANNOUNCE_DELAY_MS } from '@/a11y/announce';
 import tr from '@/i18n/locales/tr.json';
 import { mapMock } from '@/test/map-mock';
 import { createWrapper } from '@/test/query-wrapper';
@@ -67,7 +68,9 @@ describe('harita odak parametresi (Haritada göster)', () => {
     mockSearchParams = { focusLat: '40.1', focusLng: '39.2' };
     await renderHome();
     expect(screen.getByTestId('focus-notice')).toHaveTextContent(tr.map.focused);
-    await waitFor(() => expect(announce).toHaveBeenCalledWith(tr.map.focused));
+    await waitFor(() => expect(announce).toHaveBeenCalledWith(tr.map.focused), {
+      timeout: ANNOUNCE_DELAY_MS * 6,
+    });
   });
 
   it('geçersiz veya eksik parametre yok sayılır', async () => {

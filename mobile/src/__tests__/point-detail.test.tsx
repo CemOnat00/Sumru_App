@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import * as RN from 'react-native';
 import { AccessibilityInfo, Platform, StyleSheet } from 'react-native';
 
+import { ANNOUNCE_DELAY_MS } from '@/a11y/announce';
 import PointDetailScreen from '@/app/point/[id]';
 import tr from '@/i18n/locales/tr.json';
 import { fetchPointDetail } from '@/points/api';
@@ -79,10 +80,13 @@ describe('PointDetailScreen', () => {
     expect(screen.getByText(tr.points.detail.loading)).toBeTruthy();
     // Duyuru ekran geçişiyle çakışmasın diye gecikmeli gelir.
     expect(AccessibilityInfo.announceForAccessibility).not.toHaveBeenCalled();
-    await waitFor(() =>
-      expect(AccessibilityInfo.announceForAccessibility).toHaveBeenCalledWith(
-        tr.points.detail.loading,
-      ),
+    // Fake timers React Query zamanlayıcısını bozduğu için gerçek zamanlayıcı + geniş zaman aşımı.
+    await waitFor(
+      () =>
+        expect(AccessibilityInfo.announceForAccessibility).toHaveBeenCalledWith(
+          tr.points.detail.loading,
+        ),
+      { timeout: ANNOUNCE_DELAY_MS * 6 },
     );
   });
 
