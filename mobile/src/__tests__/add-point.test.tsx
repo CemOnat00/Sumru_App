@@ -573,7 +573,9 @@ describe('AddPointScreen — E2 tür ve yakın nokta ön kontrolü', () => {
       const siblings = progress.parent?.children ?? [];
       const idx = siblings.findIndex((c) => typeof c !== 'string' && c === progress);
       const next = siblings[idx + 1];
-      expect(typeof next !== 'string' && next.props.testID).toBe('add-point-duplicate-banner');
+      expect(typeof next !== 'string' && next.props.testID).toBe(
+        'add-point-duplicate-banner-region',
+      );
       expect(banner).toBeTruthy();
     } finally {
       jest.useRealTimers();
