@@ -163,7 +163,10 @@ describe('SignInScreen (D1 / D2 / Hesabım)', () => {
 
     expect(await screen.findByText(text)).toBeTruthy();
     expect(screen.getByTestId('auth-error-banner')).toBeTruthy();
-    expect(screen.getByLabelText(text).props.accessibilityRole).toBe('alert');
+    // Ekran okuyucu türü önekle söyler.
+    expect(screen.getByLabelText(`${tr.common.status.error} ${text}`).props.accessibilityRole).toBe(
+      'alert',
+    );
     expect(screen.queryByText(tr.auth.signIn.intro)).toBeNull();
     // Figma D2: şerit varken e-posta yardım satırı gizli.
     expect(screen.queryByText(tr.auth.fields.emailHelper)).toBeNull();
@@ -413,13 +416,29 @@ describe('ResetPasswordScreen (e-posta bağlantısıyla yeni şifre)', () => {
     await render(<ResetPasswordScreen />);
 
     expect(screen.getByText(tr.auth.reset.invalidLink)).toBeTruthy();
+    // Bu şerit yalnızca bir kez, kendisi duyurulur (announceTick={0}).
+    await waitFor(() => expect(announce).toHaveBeenCalledWith(tr.auth.reset.invalidLink));
     await fireEvent.press(screen.getByTestId('reset-request-new-link'));
     expect(mockPush).toHaveBeenCalledWith('/auth/forgot-password');
   });
 
+  it('cihazda oturum açıkken gelen bağlantıda formu göstermez, önce çıkış yapılmasını söyler', async () => {
+    mockAuth.passwordRecovery = 'signedIn';
+    await render(<ResetPasswordScreen />);
+
+    expect(screen.getByTestId('reset-signed-in-banner')).toBeTruthy();
+    expect(screen.getByText(tr.auth.reset.signedIn)).toBeTruthy();
+    expect(screen.queryByTestId('reset-password')).toBeNull();
+    await fireEvent.press(screen.getByTestId('reset-back-to-map'));
+    expect(mockBack).toHaveBeenCalledTimes(1);
+  });
+
   it('kurtarma oturumu hazırsa yeni şifreyi kaydeder ve başarı şeridini gösterir', async () => {
     mockAuth.passwordRecovery = 'ready';
-    (mockAuth.updatePassword as jest.Mock).mockResolvedValue({ ok: true });
+    (mockAuth.updatePassword as jest.Mock).mockImplementation(async () => {
+      mockAuth.passwordRecovery = 'completed';
+      return { ok: true };
+    });
     await render(<ResetPasswordScreen />);
 
     await fireEvent.changeText(screen.getByTestId('reset-password'), 'yeniSifre1');

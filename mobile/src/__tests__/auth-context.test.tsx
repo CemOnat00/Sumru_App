@@ -37,7 +37,12 @@ function makeClient() {
     resetPasswordForEmail: jest.fn(async (..._args: unknown[]) => ({ error: null })),
     updateUser: jest.fn(async (_attrs: unknown) => ({ error: null })),
     setSession: jest.fn(async (_tokens: unknown) => ({ error: null })),
-    exchangeCodeForSession: jest.fn(async (_code: string) => ({ error: null })),
+    exchangeCodeForSession: jest.fn(
+      async (_code: string, _opts?: unknown): Promise<{ data: unknown; error: unknown }> => ({
+        data: { session: SESSION, user: SESSION.user, redirectType: 'recovery' },
+        error: null,
+      }),
+    ),
     startAutoRefresh: jest.fn(async () => {}),
     stopAutoRefresh: jest.fn(async () => {}),
   };
@@ -155,44 +160,111 @@ describe('AuthProvider', () => {
     await waitFor(() => expect(screen.getByTestId('recovery').props.children).toBe('none'));
   });
 
-  it('açılış bağlantısındaki belirteçlerle kurtarma oturumu kurar, yeni şifre kaydedilince kapanır', async () => {
-    mockLinking.initialUrl =
-      'sumru://auth/reset-password#access_token=AT&refresh_token=RT&type=recovery';
+  const RESET = 'sumru://auth/reset-password';
+  const openUrl = async (url: string) => {
+    await act(async () => {
+      mockLinking.urlListeners.forEach((l) => l({ url }));
+    });
+  };
+  const recovery = () => screen.getByTestId('recovery').props.children;
+
+  it('açılış bağlantısındaki PKCE koduyla kurtarma oturumu kurar; yeni şifre kaydedilince completed olur', async () => {
+    mockLinking.initialUrl = `${RESET}?code=abc&sb_flow_id=f1`;
     await renderProvider();
 
-    await waitFor(() => expect(screen.getByTestId('recovery').props.children).toBe('ready'));
-    expect(mockClient!.auth.setSession).toHaveBeenCalledWith({
-      access_token: 'AT',
-      refresh_token: 'RT',
-    });
+    await waitFor(() => expect(recovery()).toBe('ready'));
+    expect(mockClient!.auth.exchangeCodeForSession).toHaveBeenCalledWith('abc', { flowId: 'f1' });
 
     await act(async () => {
       expect(await ctx().updatePassword('yeniSifre1')).toEqual({ ok: true });
     });
     expect(mockClient!.auth.updateUser).toHaveBeenCalledWith({ password: 'yeniSifre1' });
-    expect(screen.getByTestId('recovery').props.children).toBe('none');
+    expect(recovery()).toBe('completed');
+  });
+
+  it('GÜVENLİK: URL içindeki access/refresh belirteçleriyle asla oturum kurmaz', async () => {
+    mockLinking.initialUrl = `${RESET}#access_token=SALDIRGAN&refresh_token=RT&type=recovery`;
+    await renderProvider();
+
+    await waitFor(() => expect(recovery()).toBe('invalid'));
+    expect(mockClient!.auth.setSession).not.toHaveBeenCalled();
+    expect(mockClient!.auth.exchangeCodeForSession).not.toHaveBeenCalled();
+    expect(ctx().user).toBeNull();
+  });
+
+  it.each([
+    'evil://auth/reset-password?code=abc',
+    'https://saldirgan.example/auth/reset-password?code=abc',
+    'sumru://evil/auth/reset-password?code=abc',
+    'sumru://auth/reset-password-x?code=abc',
+  ])('GÜVENLİK: yanlış scheme/host/yol bağlantısını işlemez: %s', async (url) => {
+    await renderProvider();
+    await openUrl(url);
+    expect(recovery()).toBe('none');
+    expect(mockClient!.auth.exchangeCodeForSession).not.toHaveBeenCalled();
+  });
+
+  it('GÜVENLİK: type=signup bağlantısını kurtarma olarak işlemez', async () => {
+    await renderProvider();
+    await openUrl(`${RESET}?code=abc&type=signup`);
+    expect(recovery()).toBe('invalid');
+    expect(mockClient!.auth.exchangeCodeForSession).not.toHaveBeenCalled();
+  });
+
+  it('GÜVENLİK: kod kurtarma akışına ait değilse oturum yerelde kapatılır ve bağlantı geçersiz sayılır', async () => {
+    mockClient!.auth.exchangeCodeForSession.mockResolvedValueOnce({
+      data: { session: SESSION, user: SESSION.user, redirectType: null },
+      error: null,
+    });
+    await renderProvider();
+    await openUrl(`${RESET}?code=abc`);
+
+    await waitFor(() => expect(recovery()).toBe('invalid'));
+    expect(mockClient!.auth.signOut).toHaveBeenCalledWith({ scope: 'local' });
+  });
+
+  it('GÜVENLİK: kullanıcı girişliyken gelen bağlantı oturumu değiştirmez', async () => {
+    mockClient!.auth.getSession.mockResolvedValue({ data: { session: SESSION as never } });
+    await renderProvider();
+    await openUrl(`${RESET}?code=abc`);
+
+    await waitFor(() => expect(recovery()).toBe('signedIn'));
+    expect(mockClient!.auth.exchangeCodeForSession).not.toHaveBeenCalled();
+    expect(ctx().user?.email).toBe('ali@ornek.com');
   });
 
   it('uygulama açıkken gelen süresi dolmuş bağlantıyı geçersiz sayar', async () => {
     await renderProvider();
-    await act(async () => {
-      mockLinking.urlListeners.forEach((l) =>
-        l({ url: 'sumru://auth/reset-password#error=access_denied&error_code=otp_expired' }),
-      );
-    });
-    await waitFor(() => expect(screen.getByTestId('recovery').props.children).toBe('invalid'));
-    expect(mockClient!.auth.setSession).not.toHaveBeenCalled();
+    await openUrl(`${RESET}#error=access_denied&error_code=otp_expired`);
+    expect(recovery()).toBe('invalid');
   });
 
-  it('oturum kurulamazsa bağlantı geçersiz sayılır; PKCE kodu exchangeCodeForSession ile işlenir', async () => {
+  it('kod oturuma çevrilemezse (başka cihazda istenmiş, süresi dolmuş) bağlantı geçersiz sayılır', async () => {
     mockClient!.auth.exchangeCodeForSession.mockResolvedValueOnce({
-      error: { message: 'invalid' } as never,
+      data: { session: null, user: null, redirectType: null },
+      error: { name: 'AuthPKCECodeVerifierMissingError' },
     });
-    mockLinking.initialUrl = 'sumru://auth/reset-password?code=abc';
+    mockLinking.initialUrl = `${RESET}?code=abc`;
     await renderProvider();
 
-    await waitFor(() => expect(screen.getByTestId('recovery').props.children).toBe('invalid'));
-    expect(mockClient!.auth.exchangeCodeForSession).toHaveBeenCalledWith('abc');
+    await waitFor(() => expect(recovery()).toBe('invalid'));
+    expect(mockClient!.auth.exchangeCodeForSession).toHaveBeenCalledWith('abc', undefined);
+  });
+
+  it('çıkışta ve SIGNED_OUT olayında kurtarma durumu none olur', async () => {
+    await renderProvider();
+    await openUrl(`${RESET}?code=abc`);
+    await waitFor(() => expect(recovery()).toBe('ready'));
+
+    await act(async () => {
+      await ctx().signOut();
+    });
+    expect(recovery()).toBe('none');
+
+    await openUrl(`${RESET}#error_code=otp_expired`);
+    expect(recovery()).toBe('invalid');
+    await act(async () => mockClient!.emit('SIGNED_OUT', null));
+    expect(recovery()).toBe('none');
   });
 
   it('PASSWORD_RECOVERY olayında yeni şifre ekranı hazır olur', async () => {

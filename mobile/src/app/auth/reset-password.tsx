@@ -20,8 +20,8 @@ import { useMountedRef } from '@/lib/use-mounted-ref';
 import { useGuardedPush } from '@/navigation/useGuardedPush';
 import { colors } from '@/theme/tokens';
 
-// Şifre sıfırlama e-postasındaki bağlantı (sumru://auth/reset-password#...) bu ekranı açar.
-// AuthProvider bağlantıdaki belirteçlerle kurtarma oturumunu kurar; burada yeni şifre belirlenir.
+// Şifre sıfırlama e-postasındaki bağlantı (sumru://auth/reset-password?code=...) bu ekranı açar.
+// AuthProvider bağlantıdaki PKCE koduyla kurtarma oturumunu kurar; burada yeni şifre belirlenir.
 export default function ResetPasswordScreen() {
   const { t } = useTranslation();
   const router = useRouter();
@@ -34,7 +34,6 @@ export default function ResetPasswordScreen() {
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [confirmError, setConfirmError] = useState<string | null>(null);
   const [bannerError, setBannerError] = useState<string | null>(null);
-  const [done, setDone] = useState(false);
   const [statusTick, setStatusTick] = useState(0);
   const [fieldErrorAnnouncement, setFieldErrorAnnouncement] = useState<string | null>(null);
   const [fieldErrorTick, setFieldErrorTick] = useState(0);
@@ -97,11 +96,11 @@ export default function ResetPasswordScreen() {
       }
       return;
     }
-    setDone(true);
+    // Başarı görünümüne AuthProvider'daki 'completed' durumu geçirir (ayrı yerel durum yok).
     setStatusTick((n) => n + 1);
   }, [password, confirmPassword, updatePassword, t, mounted]);
 
-  if (done) {
+  if (passwordRecovery === 'completed') {
     return (
       <AuthFormLayout
         title={t('auth.reset.title')}
@@ -139,6 +138,30 @@ export default function ResetPasswordScreen() {
     );
   }
 
+  if (passwordRecovery === 'signedIn') {
+    return (
+      <AuthFormLayout
+        title={t('auth.reset.title')}
+        headerMode="close"
+        onDismiss={handleClose}
+        footer={
+          <PrimaryButton
+            label={t('auth.reset.backToMap')}
+            onPress={handleClose}
+            testID="reset-back-to-map"
+          />
+        }
+      >
+        <StatusBanner
+          variant="warning"
+          message={t('auth.reset.signedIn')}
+          announceTick={0}
+          testID="reset-signed-in-banner"
+        />
+      </AuthFormLayout>
+    );
+  }
+
   if (passwordRecovery !== 'ready') {
     return (
       <AuthFormLayout
@@ -157,6 +180,7 @@ export default function ResetPasswordScreen() {
         <StatusBanner
           variant="error"
           message={t('auth.reset.invalidLink')}
+          announceTick={0}
           testID="reset-invalid-banner"
         />
       </AuthFormLayout>

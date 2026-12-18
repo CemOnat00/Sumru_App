@@ -114,7 +114,7 @@
       "intro": "Kayıtlı e-posta adresinizi yazın; şifre sıfırlama bağlantısı gönderelim.",
       "submit": "Sıfırlama bağlantısı gönder",
       "submitting": "Gönderiliyor…",
-      "sentBanner": "Şifre sıfırlama bağlantısı {{email}} adresine gönderildi. E-postanızı kontrol edin.",
+      "sentBanner": "Şifre sıfırlama bağlantısı {{email}} adresine gönderildi. E-postadaki bağlantıyı bu telefonda açın.",
       "spamNote": "E-posta gelmediyse birkaç dakika bekleyin ve gereksiz (spam) klasörüne bakın.",
       "backToSignIn": "Girişe dön",
       "resend": "Tekrar gönder",
@@ -124,7 +124,8 @@
       "title": "Yeni şifre belirle",
       "intro": "Hesabınız için yeni bir şifre yazın.",
       "verifying": "Sıfırlama bağlantısı doğrulanıyor…",
-      "invalidLink": "Bu şifre sıfırlama bağlantısı geçersiz ya da süresi dolmuş. Yeni bir bağlantı isteyin.",
+      "invalidLink": "Bu şifre sıfırlama bağlantısı geçersiz, süresi dolmuş ya da başka bir cihazda istenmiş. Bağlantıyı isteği yaptığınız telefonda açın ya da yeni bir bağlantı isteyin.",
+      "signedIn": "Bu cihazda bir hesapla oturum açık, bu yüzden sıfırlama bağlantısı kullanılmadı. Şifrenizi sıfırlamak için önce Hesabım ekranından çıkış yapın, sonra yeni bir sıfırlama bağlantısı isteyin.",
       "requestNewLink": "Yeni bağlantı iste",
       "requestNewLinkHint": "Şifre sıfırlama bağlantısı isteme ekranını açar",
       "newPasswordLabel": "Yeni şifre",
@@ -168,6 +169,12 @@
     "backHint": "Önceki ekrana döner",
     "close": "Kapat",
     "closeHint": "Ekranı kapatır",
+    "status": {
+      "warning": "Uyarı:",
+      "error": "Hata:",
+      "info": "Bilgi:",
+      "success": "Başarılı:"
+    },
     "retry": "Tekrar dene",
     "retryHint": "Yüklemeyi yeniden dener"
   },

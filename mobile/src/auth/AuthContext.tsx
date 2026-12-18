@@ -31,11 +31,18 @@ export interface AuthActionResult {
  * Şifre sıfırlama bağlantısının durumu:
  * - checking: uygulama açılış bağlantısı henüz okunmadı
  * - none: işlenen sıfırlama bağlantısı yok
- * - verifying: bağlantıdaki belirteçlerle oturum kuruluyor
+ * - verifying: bağlantıdaki kod oturuma çevriliyor
  * - ready: yeni şifre belirlenebilir (kurtarma oturumu açık)
- * - invalid: bağlantı geçersiz veya süresi dolmuş
+ * - invalid: bağlantı geçersiz, süresi dolmuş, başka cihazda istenmiş ya da kurtarma bağlantısı değil
+ * - signedIn: bağlantı geldiğinde cihazda zaten oturum açıktı; bağlantı işlenmedi
+ * - completed: yeni şifre kaydedildi
  */
-export type PasswordRecoveryState = 'checking' | 'none' | 'verifying' | 'ready' | 'invalid';
+export type PasswordRecoveryState =
+  'checking' | 'none' | 'verifying' | 'ready' | 'invalid' | 'signedIn' | 'completed';
+
+// Çıkışta kurtarma durumu sıfırlanır; açılış/doğrulama sürerken onların sonucu beklenir.
+const resetRecoveryOnSignOut = (prev: PasswordRecoveryState): PasswordRecoveryState =>
+  prev === 'checking' || prev === 'verifying' ? prev : 'none';
 
 export interface AuthContextValue {
   session: Session | null;
@@ -100,6 +107,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSession(nextSession ?? null);
       setIsLoading(false);
       if (event === 'PASSWORD_RECOVERY') setPasswordRecovery('ready');
+      if (event === 'SIGNED_OUT') setPasswordRecovery(resetRecoveryOnSignOut);
     });
 
     return () => {
@@ -119,31 +127,48 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => sub.remove();
   }, [client]);
 
-  // Şifre sıfırlama e-postasındaki bağlantı (sumru://auth/reset-password#access_token=...).
+  // Şifre sıfırlama e-postasındaki bağlantı (sumru://auth/reset-password?code=...).
   // Uygulama kapalıyken açılış bağlantısı, açıkken 'url' olayı ile gelir. URL loglanmaz.
+  // Güvenlik (PR #27): adres birebir eşleşmeli, yalnızca PKCE kodu kabul edilir (URL'deki belirteçler
+  // asla setSession'a gitmez), kurtarma türü zorunlu ve cihazda oturum açıkken bağlantı işlenmez.
   useEffect(() => {
     if (!client) return;
     let active = true;
+    const settle = (next: PasswordRecoveryState) => {
+      if (active) setPasswordRecovery(next);
+    };
 
     const handleUrl = async (url: string | null) => {
       if (!isPasswordResetUrl(url)) return false;
       const parsed = parseAuthCallbackUrl(url);
-      if (parsed.kind === 'error' || parsed.kind === 'empty') {
-        if (active) setPasswordRecovery('invalid');
+      if (parsed.kind !== 'code' || (parsed.type !== null && parsed.type !== 'recovery')) {
+        settle('invalid');
         return true;
       }
-      if (active) setPasswordRecovery('verifying');
       try {
-        const { error } =
-          parsed.kind === 'session'
-            ? await client.auth.setSession({
-                access_token: parsed.accessToken,
-                refresh_token: parsed.refreshToken,
-              })
-            : await client.auth.exchangeCodeForSession(parsed.code);
-        if (active) setPasswordRecovery(error ? 'invalid' : 'ready');
+        const { data: current } = await client.auth.getSession();
+        if (current.session) {
+          // Açık oturum sessizce başka bir oturumla değiştirilmez.
+          settle('signedIn');
+          return true;
+        }
+        settle('verifying');
+        const { data, error } = await client.auth.exchangeCodeForSession(
+          parsed.code,
+          parsed.flowId ? { flowId: parsed.flowId } : undefined,
+        );
+        const redirectType = (data as { redirectType?: string | null } | null)?.redirectType;
+        if (error || !data?.session) {
+          settle('invalid');
+        } else if (redirectType !== 'recovery') {
+          // Kod bu cihazdaki başka bir akışa (ör. kayıt doğrulaması) aitse kurtarma ekranı açılmaz.
+          await client.auth.signOut({ scope: 'local' });
+          settle('invalid');
+        } else {
+          settle('ready');
+        }
       } catch {
-        if (active) setPasswordRecovery('invalid');
+        settle('invalid');
       }
       return true;
     };
@@ -220,7 +245,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await client.auth.signOut({ scope: 'local' });
       }
       setSession(null);
-      setPasswordRecovery((prev) => (prev === 'ready' ? 'none' : prev));
+      setPasswordRecovery(resetRecoveryOnSignOut);
       return { ok: true };
     } catch (err) {
       return { ok: false, errorKey: authErrorMessageKey(err) };
@@ -249,7 +274,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try {
         const { error } = await client.auth.updateUser({ password });
         if (error) return { ok: false, errorKey: authErrorMessageKey(error) };
-        setPasswordRecovery('none');
+        // 'none' değil 'completed': ekran başarı görünümüne doğrudan geçer, arada "geçersiz
+        // bağlantı" şeridi bir an bile çizilip okunmaz.
+        setPasswordRecovery('completed');
         return { ok: true };
       } catch (err) {
         return { ok: false, errorKey: authErrorMessageKey(err) };

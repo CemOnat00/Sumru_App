@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 
 import { useDelayedAnnounce } from '@/a11y/announce';
@@ -16,7 +17,12 @@ interface StatusBannerProps {
   actionHint?: string;
   onAction?: () => void;
   actionTestID?: string;
-  /** Değişince aynı metin yeniden duyurulur (ör. art arda aynı hata). */
+  /** Vurgulu kenarlık (stroke.focus + 1); varsayılan false. */
+  highlight?: boolean;
+  /**
+   * Verilirse iOS'ta mesaj bu bileşenden (gecikmeli) duyurulur; değişince aynı metin yeniden
+   * duyurulur. Verilmezse bileşen duyurmaz, duyuruyu çağıran yönetir (çift okuma olmasın).
+   */
   announceTick?: number;
   testID?: string;
 }
@@ -55,6 +61,9 @@ const VARIANT_STYLE: Record<
 // Tek duyuru kanalı: iOS'ta gecikmeli announceForAccessibility; Android'de HEP BAĞLI kapsayıcının
 // canlı bölgesi (yeni bağlanan canlı bölgeyi TalkBack çoğu zaman okumaz, bkz. index.tsx).
 // Hata şeridi accessibilityRole="alert" ve Android'de 'assertive'; diğerleri 'polite'.
+// Ekran okuyucu etiketi türü önek olarak söyler ("Uyarı: …", "Hata: …", "Bilgi: …", "Başarılı: …"),
+// böylece tür yalnızca renk/ikonla ayırt edilmez. Mesaj yokken kapsayıcı akış dışında (absolute,
+// 0 boyut) durur: bağlı kalır ama üst düzenin gap'ine boşluk eklemez.
 // Metin her durumda ekranda da görünür (hiçbir bilgi yalnızca sesle verilmez).
 export function StatusBanner({
   variant,
@@ -63,10 +72,12 @@ export function StatusBanner({
   actionHint,
   onAction,
   actionTestID,
-  announceTick = 0,
+  highlight = false,
+  announceTick,
   testID,
 }: StatusBannerProps) {
-  useDelayedAnnounce(message, announceTick);
+  const { t } = useTranslation();
+  useDelayedAnnounce(announceTick === undefined ? null : message, announceTick);
 
   const isError = variant === 'error';
   const look = VARIANT_STYLE[variant];
@@ -76,17 +87,25 @@ export function StatusBanner({
       accessibilityLiveRegion={
         Platform.OS === 'android' ? (isError ? 'assertive' : 'polite') : undefined
       }
+      style={message ? undefined : styles.emptyRegion}
       testID={testID ? `${testID}-region` : undefined}
     >
       {message ? (
         <View
-          style={[styles.banner, { backgroundColor: look.bg, borderColor: look.border }]}
+          style={[
+            styles.banner,
+            {
+              backgroundColor: look.bg,
+              borderColor: look.border,
+              borderWidth: highlight ? stroke.focus + 1 : stroke.strong,
+            },
+          ]}
           testID={testID}
         >
           <View
             accessible
             accessibilityRole={isError ? 'alert' : undefined}
-            accessibilityLabel={message}
+            accessibilityLabel={`${t(`common.status.${variant}`)} ${message}`}
             style={styles.row}
           >
             <View style={styles.iconWrap}>
@@ -111,11 +130,15 @@ export function StatusBanner({
 }
 
 const styles = StyleSheet.create({
+  emptyRegion: {
+    position: 'absolute',
+    width: 0,
+    height: 0,
+  },
   banner: {
     gap: space[3],
     padding: space[3],
     borderRadius: radius.md,
-    borderWidth: stroke.strong,
   },
   row: {
     flexDirection: 'row',

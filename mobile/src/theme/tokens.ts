@@ -53,7 +53,7 @@ export const colors = {
   },
 } as const;
 
-export const stroke = { strong: 2 } as const;
+export const stroke = { default: 1, strong: 2, focus: 3 } as const;
 
 export const radius = { md: 8 } as const;
 
