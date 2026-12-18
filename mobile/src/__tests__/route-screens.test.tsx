@@ -3,7 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import * as Location from 'expo-location';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { AccessibilityInfo, Dimensions, Platform } from 'react-native';
+import { AccessibilityInfo, Dimensions, Platform, StyleSheet } from 'react-native';
 
 import RouteDestinationScreen from '@/app/route/destination';
 import RouteResultScreen from '@/app/route/result';
@@ -122,6 +122,21 @@ describe('hedef seçimi (C1)', () => {
     const search = screen.getByTestId('destination-search');
     expect(search.props.accessibilityLabel).toBe(tr.route.destination.searchLabel);
     expect(search.props.accessibilityHint).toBe(tr.route.destination.searchHint);
+  });
+
+  it('büyük yazıda arama kutusu kesilmez: ölçek sınırı 2, yükseklik yazıyla büyür', async () => {
+    await act(async () => setFontScale(2));
+    await render(<RouteDestinationScreen />, { wrapper: createWrapper() });
+
+    const input = screen.getByTestId('destination-search');
+    const style = StyleSheet.flatten(input.props.style);
+    expect(input.props.maxFontSizeMultiplier).toBe(2);
+    expect(style.height).toBeUndefined();
+    expect(style.maxHeight).toBeUndefined();
+    expect(style.minHeight).toBeGreaterThanOrEqual(Math.ceil(16 * 2 * 1.3) + 16);
+    expect(style.lineHeight).toBeGreaterThanOrEqual(16 * 2);
+    expect(style.paddingVertical).toBeGreaterThan(0);
+    await act(async () => setFontScale(original.fontScale));
   });
 
   it('yalnızca odak bina hedef olur (diğer binalar yalnızca başlangıç adayı)', async () => {

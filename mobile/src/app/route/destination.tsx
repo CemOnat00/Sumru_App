@@ -1,6 +1,6 @@
 import { type ComponentRef, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { FOCUS_DELAY_MS, focusNode } from '@/a11y/focus';
@@ -23,6 +23,17 @@ import { matchesQuery, splitMatch } from '@/route/search';
 import { colors, minTarget, radius, space, stroke, typography } from '@/theme/tokens';
 
 const SEARCH_DEBOUNCE_MS = 300;
+const INPUT_FONT_SIZE = 16;
+const INPUT_MAX_FONT_SCALE = 2;
+const INPUT_LINE_RATIO = 1.3;
+const INPUT_PAD_V = space[2];
+
+/** Yazı ölçeğiyle büyüyen kutu: sabit yükseklik büyük yazıda metni keserdi. */
+function searchInputMetrics(fontScale: number) {
+  const scale = Math.min(Math.max(fontScale, 1), INPUT_MAX_FONT_SCALE);
+  const lineHeight = Math.ceil(INPUT_FONT_SIZE * scale * INPUT_LINE_RATIO);
+  return { lineHeight, minHeight: Math.max(48, lineHeight + INPUT_PAD_V * 2) };
+}
 
 function kindLabel(place: Place, t: (k: string) => string): string {
   return place.kind === 'poi' && place.category
@@ -82,6 +93,8 @@ export default function RouteDestinationScreen() {
       : '';
 
   // Arama temizlenince odak (ekran okuyucu ve klavye) yeniden kutuya döner.
+  const { fontScale } = useWindowDimensions();
+  const inputMetrics = searchInputMetrics(fontScale);
   const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const clearSearch = () => {
     setQuery('');
@@ -186,8 +199,8 @@ export default function RouteDestinationScreen() {
             accessibilityHint={t('route.destination.searchHint')}
             returnKeyType="search"
             autoCorrect={false}
-            maxFontSizeMultiplier={2}
-            style={styles.input}
+            maxFontSizeMultiplier={INPUT_MAX_FONT_SCALE}
+            style={[styles.input, inputMetrics]}
             testID="destination-search"
           />
           {query.length > 0 ? (
@@ -230,9 +243,9 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
-    minHeight: 48,
     paddingHorizontal: space[3],
-    fontSize: 16,
+    paddingVertical: INPUT_PAD_V,
+    fontSize: INPUT_FONT_SIZE,
     color: colors.text.primary,
   },
   clear: { width: minTarget, height: minTarget, alignItems: 'center', justifyContent: 'center' },
