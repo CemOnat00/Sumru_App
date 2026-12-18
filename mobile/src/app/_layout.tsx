@@ -5,15 +5,23 @@ import { useState } from 'react';
 
 import { AuthProvider } from '@/auth/AuthContext';
 import { createQueryClient } from '@/lib/query-client';
+import { useClearDraftOnSignOut } from '@/points/useClearDraftOnSignOut';
 import { ProfileProvider } from '@/profile/ProfileProvider';
 
 import '@/i18n';
+
+// Oturum kapanınca o kullanıcının nokta taslağını siler (uygulamanın her ekranından çıkış için).
+function DraftCleaner() {
+  useClearDraftOnSignOut();
+  return null;
+}
 
 export default function RootLayout() {
   const [queryClient] = useState(() => createQueryClient());
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
+        <DraftCleaner />
         <ProfileProvider>
           <StatusBar style="dark" />
           <Stack screenOptions={{ headerShown: false }}>

@@ -1,4 +1,5 @@
-import { ActivityIndicator, StyleSheet, Text } from 'react-native';
+import type { Ref } from 'react';
+import { ActivityIndicator, StyleSheet, Text, type HostInstance } from 'react-native';
 
 import { FocusPressable } from '@/components/FocusPressable';
 import { MaterialIcon } from '@/components/icons/MaterialIcon';
@@ -16,6 +17,8 @@ interface ActionButtonProps {
   // Yükleniyor: etiket korunur, tekrar basılamaz, ekran okuyucuya busy bildirilir.
   busy?: boolean;
   testID?: string;
+  /** Ekran okuyucu odağı verilebilsin diye (React 19: düz prop). */
+  ref?: Ref<HostInstance>;
 }
 
 // Düğme (Figma 6:65). En az 52 pt yüksek; büyük yazıda metin sarılır, kutu büyür.
@@ -29,6 +32,7 @@ export function ActionButton({
   disabled = false,
   busy = false,
   testID,
+  ref,
 }: ActionButtonProps) {
   const isPrimary = variant === 'primary';
   const isDisabled = disabled || busy;
@@ -36,6 +40,7 @@ export function ActionButton({
 
   return (
     <FocusPressable
+      ref={ref}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint={hint}

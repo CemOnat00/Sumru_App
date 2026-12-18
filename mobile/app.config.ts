@@ -60,6 +60,15 @@ const config: ExpoConfig = {
         isAndroidForegroundServiceEnabled: false,
       },
     ],
+    // Nokta ekleme fotoğraf seçimi (T-63); mikrofon izni kapalı.
+    [
+      'expo-image-picker',
+      {
+        cameraPermission: tr.permissions.camera,
+        photosPermission: tr.permissions.photos,
+        microphonePermission: false,
+      },
+    ],
   ],
   extra: {
     // `extra` içine yalnızca "anahtar var mı" bayrağı (boolean) yazılır; anahtarın kendisi buraya konmaz.
