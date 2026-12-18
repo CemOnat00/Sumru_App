@@ -157,10 +157,24 @@ export default function RouteStartScreen() {
           <StatusBanner
             variant="warning"
             message={bannerMessage}
-            actionLabel={t('map.location.openSettings')}
-            actionHint={t('map.location.openSettingsHint')}
-            onAction={() => void openAppSettings()}
-            actionTestID="start-open-settings"
+            actionLabel={
+              status === 'undetermined'
+                ? t('map.location.grantPermission')
+                : t('map.location.openSettings')
+            }
+            actionHint={
+              status === 'undetermined'
+                ? t('map.location.grantPermissionHint')
+                : t('map.location.openSettingsHint')
+            }
+            onAction={
+              status === 'undetermined'
+                ? () => push('/location-permission')
+                : () => void openAppSettings()
+            }
+            actionTestID={
+              status === 'undetermined' ? 'start-grant-permission' : 'start-open-settings'
+            }
             announceTick={0}
             testID="start-location-banner"
           />

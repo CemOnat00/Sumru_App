@@ -316,9 +316,28 @@ describe('başlangıç seçimi (C2, C3)', () => {
     await render(<RouteStartScreen />, { wrapper: createWrapper() });
 
     expect(await screen.findByText(tr.route.start.bannerUndetermined)).toBeTruthy();
-    expect(screen.getByTestId('start-open-settings')).toBeTruthy();
+    expect(screen.queryByTestId('start-open-settings')).toBeNull();
+    const grant = screen.getByTestId('start-grant-permission');
+    expect(grant.props.accessibilityRole).toBe('button');
+    expect(grant.props.accessibilityLabel).toBe(tr.map.location.grantPermission);
+    expect(grant.props.accessibilityHint).toBe(tr.map.location.grantPermissionHint);
     expect(screen.getByText(tr.route.start.hereUndeterminedReason)).toBeTruthy();
     expect(screen.getByTestId('start-option-here').props.accessibilityState.disabled).toBe(true);
+  });
+
+  it('izin sorulmamışken şerit düğmesi ayarlara değil F3 ekranına gider', async () => {
+    getPermission.mockResolvedValue({
+      granted: false,
+      status: 'undetermined',
+      canAskAgain: true,
+    } as never);
+    const openSettings = jest.spyOn(Linking, 'openSettings').mockResolvedValue();
+    openSettings.mockClear();
+    await render(<RouteStartScreen />, { wrapper: createWrapper() });
+
+    await fireEvent.press(await screen.findByTestId('start-grant-permission'));
+    expect(mockPush).toHaveBeenCalledWith('/location-permission');
+    expect(openSettings).not.toHaveBeenCalled();
   });
 
   it('konum servisi kapalıyken servis metni gösterilir', async () => {
