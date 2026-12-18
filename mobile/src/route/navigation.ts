@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 
 import { destinationParams, parseSelection, type RawParams } from './params';
 
-// Rota ekranlarından çıkış yolları. Geçmiş yığını büyümesin diye (TD-25): geri gidilebiliyorsa
+// Rota ekranlarından çıkış yolları. Geçmiş yığını büyümesin diye (TD-26): geri gidilebiliyorsa
 // yığındaki ekrana dönülür (dismissTo, yoksa ekler), gidilemiyorsa (derin bağlantı) replace.
 export function useRouteExits(params: RawParams) {
   const router = useRouter();

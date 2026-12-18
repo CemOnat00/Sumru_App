@@ -410,7 +410,7 @@ describe('rota sonucu (C4, C5, C7)', () => {
     expect(screen.getByText('Bu iki nokta arasında erişilebilir rota bulunamadı.')).toBeTruthy();
     expect(screen.queryByTestId('result-show-steps')).toBeNull();
     await fireEvent.press(screen.getByTestId('result-change-start'));
-    // TD-25: geçmiş büyümesin; yığındaki ekrana dönülür.
+    // TD-26: geçmiş büyümesin; yığındaki ekrana dönülür.
     expect(mockDismissTo).toHaveBeenCalledWith({
       pathname: '/route/start',
       params: expect.objectContaining({ dName: focus.name }),
