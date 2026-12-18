@@ -1,5 +1,7 @@
 import type { ExpoConfig } from 'expo/config';
 
+import tr from './src/i18n/locales/tr.json';
+
 // Harita anahtarları ortam değişkeninden okunur; yoksa derleme kırılmaz (Google sağlayıcısı kapalı kalır).
 // Bunlar Google Maps istemci anahtarlarıdır ve uygulamaya gömülür: react-native-maps eklentisinin props'u olarak
 // genel yapılandırma çıktısında (plugins) ve native dosyalarda (Android manifest, iOS Info.plist/AppDelegate) yer alır.
@@ -45,11 +47,11 @@ const config: ExpoConfig = {
       },
     ],
     // Yalnızca ön plan konumu; arka plan, "her zaman" izni ve hareket algılama kapalı.
+    // İzin metni çeviri dosyasından (tr.json) okunur (TD-9).
     [
       'expo-location',
       {
-        locationWhenInUsePermission:
-          'Sumru, bulunduğunuz yeri haritada göstermek için uygulama açıkken konumunuza erişir. Konumunuz cihazdan ayrılmaz ve arka planda kullanılmaz.',
+        locationWhenInUsePermission: tr.permissions.locationWhenInUse,
         locationAlwaysAndWhenInUsePermission: false,
         locationAlwaysPermission: false,
         motionUsagePermission: false,

@@ -11,7 +11,11 @@ import { RouteProfileLine } from '@/components/route/RouteProfileLine';
 import { RouteFixtureBanner } from '@/components/route/RouteFixtureBanner';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { StateMessage } from '@/components/StateMessage';
-import { useForegroundLocationStatus } from '@/location/useForegroundLocationStatus';
+import { StatusBanner } from '@/components/StatusBanner';
+import {
+  openAppSettings,
+  useForegroundLocationStatus,
+} from '@/location/useForegroundLocationStatus';
 import { useGuardedPush } from '@/navigation/useGuardedPush';
 import { useProfile } from '@/profile/ProfileProvider';
 import { errorMessageKey } from '@/points/errors';
@@ -51,11 +55,22 @@ export default function RouteStartScreen() {
       ? t('route.start.hereDeniedReason')
       : status === 'servicesDisabled'
         ? t('route.start.hereServicesReason')
-        : status === 'error'
-          ? t('route.start.hereErrorReason')
-          : status === 'pending'
-            ? t('route.start.herePendingReason')
-            : null;
+        : status === 'undetermined'
+          ? t('route.start.hereUndeterminedReason')
+          : status === 'error'
+            ? t('route.start.hereErrorReason')
+            : status === 'pending'
+              ? t('route.start.herePendingReason')
+              : null;
+
+  const bannerMessage =
+    status === 'denied'
+      ? t('route.start.bannerDenied')
+      : status === 'undetermined'
+        ? t('route.start.bannerUndetermined')
+        : status === 'servicesDisabled'
+          ? t('route.start.bannerServicesDisabled')
+          : null;
 
   // Hedefin kendisi başlangıç listesinde görünmez (aynı konuma rota anlamsız).
   const list = useMemo(
@@ -138,6 +153,32 @@ export default function RouteStartScreen() {
         </Text>
         <RouteProfileLine />
         <RouteFixtureBanner />
+        {bannerMessage ? (
+          <StatusBanner
+            variant="warning"
+            message={bannerMessage}
+            actionLabel={
+              status === 'undetermined'
+                ? t('map.location.grantPermission')
+                : t('map.location.openSettings')
+            }
+            actionHint={
+              status === 'undetermined'
+                ? t('map.location.grantPermissionHint')
+                : t('map.location.openSettingsHint')
+            }
+            onAction={
+              status === 'undetermined'
+                ? () => push('/location-permission')
+                : () => void openAppSettings()
+            }
+            actionTestID={
+              status === 'undetermined' ? 'start-grant-permission' : 'start-open-settings'
+            }
+            announceTick={0}
+            testID="start-location-banner"
+          />
+        ) : null}
         <Text accessibilityRole="header" maxFontSizeMultiplier={2} style={styles.section}>
           {t('route.start.radioGroup')}
         </Text>

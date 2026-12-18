@@ -1,5 +1,7 @@
 import type { ExpoConfig } from 'expo/config';
 
+import tr from '@/i18n/locales/tr.json';
+
 type PluginEntry = string | [string, Record<string, unknown>];
 
 function loadConfig(env: Record<string, string | undefined>): ExpoConfig {
@@ -60,10 +62,11 @@ describe('app.config', () => {
     expect(config.plugins).toContain('expo-secure-store');
   });
 
-  it('konum eklentisinde arka plan ve her zaman izinleri kapalıdır', () => {
+  it('konum eklentisinde arka plan ve her zaman izinleri kapalıdır ve izin metni tr.json kaynaklıdır', () => {
     const options = pluginOptions(loadConfig({}), 'expo-location');
 
     expect(options).toMatchObject({
+      locationWhenInUsePermission: tr.permissions.locationWhenInUse,
       locationAlwaysAndWhenInUsePermission: false,
       locationAlwaysPermission: false,
       motionUsagePermission: false,

@@ -10,10 +10,15 @@
     "attribution": "© OpenStreetMap katkıcıları",
     "noKey": "Harita sağlayıcı anahtarı tanımlı değil; harita altlığı görünmeyebilir.",
     "location": {
-      "denied": "Konum izni yok. Haritayı yine kullanabilirsiniz; konum için Ayarlar'dan izin verin.",
+      "denied": "Konum izni kapalı. Harita çalışır ama konumunuz gösterilmez.",
       "servicesDisabled": "Konum servisi kapalı. Açmak için cihaz ayarlarına gidin.",
       "error": "Konumunuz şu an alınamadı. Birazdan uygulamayı yeniden açmayı deneyin.",
-      "pending": "Konum izni bekleniyor."
+      "pending": "Konum izni bekleniyor.",
+      "undetermined": "Konum izni henüz verilmedi.",
+      "openSettings": "Ayarları aç",
+      "openSettingsHint": "Konum izni vermek için cihaz uygulama ayarlarını açar",
+      "grantPermission": "Konum iznini ver",
+      "grantPermissionHint": "Konum izni açıklama ekranını açar"
     },
     "controls": {
       "zoomIn": "Yakınlaştır",
@@ -187,12 +192,29 @@
       "unknown": "İşlem tamamlanamadı. Lütfen tekrar deneyin."
     }
   },
+  "location": {
+    "prePrompt": {
+      "title": "Konumunuzu kullanalım mı?",
+      "purpose": "Haritada nerede olduğunuzu göstermek ve rotayı bulunduğunuz yerden başlatmak için.",
+      "privacy": "Konumunuz yalnızca uygulama açıkken kullanılır ve cihazınızdan ayrılmaz.",
+      "fallback": "İzin vermezseniz harita yine çalışır; başlangıcı listeden seçersiniz.",
+      "grant": "Konum iznini ver",
+      "grantHint": "Sistem konum izni penceresini açar",
+      "notNow": "Şimdi değil",
+      "notNowHint": "Konum izni vermeden haritaya geçer",
+      "servicesDisabled": "Konum izni verildi ama cihazın konum servisi kapalı. Haritayı yine kullanabilirsiniz; konum için cihaz ayarlarından servisi açın.",
+      "error": "Konum izni şu an istenemedi. Haritayı yine kullanabilirsiniz; daha sonra tekrar deneyebilirsiniz."
+    }
+  },
+  "permissions": {
+    "locationWhenInUse": "Sumru, bulunduğunuz yeri haritada göstermek için uygulama açıkken konumunuza erişir. Konumunuz cihazdan ayrılmaz ve arka planda kullanılmaz."
+  },
   "common": {
-    "loading": "Yükleniyor",
     "back": "Geri",
     "backHint": "Önceki ekrana döner",
     "close": "Kapat",
     "closeHint": "Ekranı kapatır",
+    "loading": "Yükleniyor",
     "status": {
       "warning": "Uyarı:",
       "error": "Hata:",
@@ -384,6 +406,10 @@
       "hereServicesReason": "Konum servisi kapalı olduğu için kullanılamıyor. Listeden bir başlangıç seçin.",
       "herePendingReason": "Konum izni bekleniyor.",
       "hereErrorReason": "Konum şu an alınamıyor. Listeden bir başlangıç seçin.",
+      "hereUndeterminedReason": "Konum izni henüz verilmedi. Listeden bir başlangıç seçin.",
+      "bannerDenied": "Konum izni kapalı. Başlangıcı listeden seçebilirsiniz.",
+      "bannerUndetermined": "Konum izni henüz verilmedi. Başlangıcı listeden seçebilirsiniz.",
+      "bannerServicesDisabled": "Konum servisi kapalı. Başlangıcı listeden seçebilirsiniz.",
       "loading": "Başlangıç yerleri yükleniyor",
       "submit": "Rotayı göster",
       "submitHint": "Seçtiğiniz başlangıçtan hedefe rotayı hesaplar",

@@ -29,7 +29,12 @@ export type IconName =
   | 'visibility'
   | 'hearing'
   | 'lightbulb'
-  | 'directions_walk';
+  | 'directions_walk'
+  | 'add_location_alt'
+  | 'photo_camera'
+  | 'map'
+  | 'keyboard_arrow_up'
+  | 'keyboard_arrow_down';
 
 export const ICON_PATHS: Record<IconName, string> = {
   // Apache-2.0, Google LLC: accessible_forward
@@ -99,4 +104,16 @@ export const ICON_PATHS: Record<IconName, string> = {
   // Apache-2.0, Google LLC: directions_walk
   directions_walk:
     'm280-40 112-564-72 28v136h-80v-188l202-86q14-6 29.5-7t29.5 4q14 5 26.5 14t20.5 23l40 64q26 42 70.5 69T760-520v80q-70 0-125-29t-94-74l-25 123 84 80v300h-80v-260l-84-64-72 324h-84Zm260-700q-33 0-56.5-23.5T460-820q0-33 23.5-56.5T540-900q33 0 56.5 23.5T620-820q0 33-23.5 56.5T540-740Z',
+  // Apache-2.0, Google LLC: add_location_alt
+  add_location_alt:
+    'M480-80q-106-90-183-189t-104.5-182Q165-534 160-600q0-150 96.5-239T480-928q20 0 40 2.5t40 7.5v82q-19-6-39-9t-41-3q-104 0-172 67.5T240-600q0 56 26.5 123.5t77 140Q394-264 480-186q86-78 136.5-150.5t77-140Q720-544 720-600h80q0 66-27.5 149T668-269Q591-170 480-80Zm0-440q33 0 56.5-23.5T560-600q0-33-23.5-56.5T480-680q-33 0-56.5 23.5T400-600q0 33 23.5 56.5T480-520Zm200-120v-80h-80v-80h80v-80h80v80h80v80h-80v80h-80Z',
+  // Apache-2.0, Google LLC: photo_camera
+  photo_camera:
+    'M480-260q75 0 127.5-52.5T660-440q0-75-52.5-127.5T480-620q-75 0-127.5 52.5T300-440q0 75 52.5 127.5T480-260Zm0-80q-42 0-71-29t-29-71q0-42 29-71t71-29q42 0 71 29t29 71q0 42-29 71t-71 29ZM160-120q-33 0-56.5-23.5T80-200v-480q0-33 23.5-56.5T160-760h126l74-80h240l74 80h126q33 0 56.5 23.5T880-680v480q0 33-23.5 56.5T800-120H160Zm0-80h640v-480H638l-73-80H395l-73 80H160v480Zm320-240Z',
+  // Apache-2.0, Google LLC: map
+  map: 'm600-120-240-84-186 72q-20 8-37-4.5T120-170v-560q0-13 7.5-23t20.5-15l212-72 240 84 186-72q20-8 37 4.5t17 33.5v560q0 13-7.5 23T812-192l-212 72Zm-40-98v-468l-160-56v468l160 56Zm80 0 120-40v-474l-120 46v468Zm-440-10 120-46v-468l-120 40v474Zm440-458v468-468Zm-320-56v468-468Z',
+  // Apache-2.0, Google LLC: keyboard_arrow_up
+  keyboard_arrow_up: 'M480-528 296-344l-56-56 240-240 240 240-56 56-184-184Z',
+  // Apache-2.0, Google LLC: keyboard_arrow_down
+  keyboard_arrow_down: 'M480-344 240-584l56-56 184 184 184-184 56 56-240 240Z',
 };
