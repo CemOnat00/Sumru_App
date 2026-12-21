@@ -1,0 +1,3 @@
+building_code,label,lat,lng,is_main,is_accessible,description
+KTU-EEMBM,EEM/BM Ana ve Erişilebilir Giriş (Zemin Kat),40.9930420,39.7755420,evet,evet,"DOĞRULANACAK (OSM). Zemin kat. Basamak: ?. Rampa: ?, eğim %?. Kapı genişliği: ? cm. Otomatik kapı: ?."
+KTU-EEMBM,EEM/BM İkincil Giriş (3. Kat),40.9925190,39.7748010,hayır,hayır,"DOĞRULANACAK (OSM). 3. kat. Basamak: ?. Rampa: ?. Kapı genişliği: ? cm. Otomatik kapı: ?."
