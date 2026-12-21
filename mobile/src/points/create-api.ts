@@ -16,7 +16,7 @@ import {
   ERROR_KEY_PHOTO_UNREADABLE,
   PartialSubmitError,
   PointsApiError,
-  toPointsApiError,
+  toCreateApiError,
 } from './errors';
 import type {
   AccessibilityPointType,
@@ -148,7 +148,7 @@ export async function checkNearbyPoints(params: {
     if (error) throw error;
     return (data ?? []) as NearbyPointRow[];
   } catch (e) {
-    throw toPointsApiError(e);
+    throw toCreateApiError(e);
   }
 }
 
@@ -233,7 +233,7 @@ export async function createAccessibilityPoint(
     if (error) throw error;
     return data as CreatedPointRow;
   } catch (e) {
-    throw toPointsApiError(e);
+    throw toCreateApiError(e);
   }
 }
 
@@ -316,7 +316,7 @@ export async function uploadAndAttachPointPhoto(params: {
     if (attachError) throw attachError;
     return data as AttachedPhotoRow;
   } catch (e) {
-    throw toPointsApiError(e);
+    throw toCreateApiError(e);
   }
 }
 
@@ -344,7 +344,7 @@ export async function submitPointWithPhotos(params: {
   const existingPointId = params.existingPointId ?? null;
   const uploadedIds = params.photos.filter((p) => p.status === 'uploaded').map((p) => p.id);
   const wrap = (e: unknown): PointsApiError => {
-    const err = toPointsApiError(e);
+    const err = toCreateApiError(e);
     return existingPointId ? new PartialSubmitError(err, existingPointId, uploadedIds) : err;
   };
 
@@ -384,7 +384,7 @@ export async function submitPointWithPhotos(params: {
       params.onPhotoStatus?.(photo.id, 'uploaded');
     } catch (e) {
       params.onPhotoStatus?.(photo.id, 'error');
-      throw new PartialSubmitError(toPointsApiError(e), pointId, uploadedIds);
+      throw new PartialSubmitError(toCreateApiError(e), pointId, uploadedIds);
     }
   }
 

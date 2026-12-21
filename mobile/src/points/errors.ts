@@ -35,7 +35,24 @@ function detailText(e: ErrorLike): string {
     .join(' ');
 }
 
-export function pointsErrorKey(error: unknown): string {
+// Türkçe küçük/büyük harf ve noktalı/noktasız i farkına karşı güvenli karşılaştırma.
+function foldTr(text: string): string {
+  return text.toLocaleLowerCase('tr-TR').replace(/\u0307/g, '');
+}
+
+// Geçiş dönemi: canlı tetikleyici henüz DETAIL vermiyor, yalnızca Türkçe mesaj veriyor.
+// Ali'nin `point.error.outside_campus` DETAIL migration'ı canlıya çıkınca kaldırılabilir (TD-30).
+const OUTSIDE_CAMPUS_MESSAGE = 'kampüs sınırının dışında';
+
+function isOutsideCampus(e: ErrorLike): boolean {
+  if (typeof e.details === 'string' && e.details.includes('point.error.outside_campus')) {
+    return true;
+  }
+  return typeof e.message === 'string' && foldTr(e.message).includes(OUTSIDE_CAMPUS_MESSAGE);
+}
+
+// `context: 'create'` nokta ekleme akışıdır: nearby_duplicate dışındaki 23505 oy mesajı olmamalı.
+export function pointsErrorKey(error: unknown, context?: 'create'): string {
   const e = (error ?? {}) as ErrorLike;
   const code = typeof e.code === 'string' ? e.code : '';
   const detail = detailText(e);
@@ -47,7 +64,7 @@ export function pointsErrorKey(error: unknown): string {
     return ERROR_KEY_DAILY_LIMIT;
   }
   if (code === '23514') {
-    if (detail.includes('enforce_point_within_campus')) return ERROR_KEY_OUTSIDE_CAMPUS;
+    if (isOutsideCampus(e)) return ERROR_KEY_OUTSIDE_CAMPUS;
     if (detail.includes('point.error.description_required')) return ERROR_KEY_DESCRIPTION_REQUIRED;
     if (detail.includes('point.error.description_too_long')) return ERROR_KEY_DESCRIPTION_TOO_LONG;
     if (detail.includes('photo.error.max_photos_reached')) return ERROR_KEY_MAX_PHOTOS;
@@ -59,6 +76,7 @@ export function pointsErrorKey(error: unknown): string {
     }
   }
 
+  if (context === 'create' && code === '23505') return ERROR_KEY_SUBMIT_FAILED;
   if (code && CODE_KEYS[code]) return CODE_KEYS[code];
   // Ağ hatalarında PostgREST kodu yoktur (supabase-js boş kod + fetch hata iletisi verir).
   const message = typeof e.message === 'string' ? e.message : '';
@@ -77,6 +95,11 @@ export class PointsApiError extends Error {
 
 export function toPointsApiError(error: unknown): PointsApiError {
   return error instanceof PointsApiError ? error : new PointsApiError(pointsErrorKey(error));
+}
+
+// Nokta ekleme API'si için (create/attach): oy eşlemesine düşmez.
+export function toCreateApiError(error: unknown): PointsApiError {
+  return error instanceof PointsApiError ? error : new PointsApiError(pointsErrorKey(error, 'create'));
 }
 
 // Ekranda gösterilecek i18n anahtarı (herhangi bir hata değeri için).

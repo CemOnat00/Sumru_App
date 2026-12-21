@@ -37,6 +37,8 @@ import {
   isPartialSubmitError,
   PartialSubmitError,
   pointsErrorKey,
+  ERROR_KEY_SUBMIT_FAILED,
+  toCreateApiError,
 } from '@/points/errors';
 import { prepareImageForUpload } from '@/points/photo-processing';
 
@@ -60,7 +62,16 @@ describe('T-56 hata kodu eşlemesi (api_contract.md §5)', () => {
   it.each([
     [{ code: '23505', details: 'point.error.nearby_duplicate' }, ERROR_KEY_NEARBY_DUPLICATE],
     [{ code: 'P0001', message: 'point.error.daily_limit_exceeded' }, ERROR_KEY_DAILY_LIMIT],
-    [{ code: '23514', details: 'enforce_point_within_campus' }, ERROR_KEY_OUTSIDE_CAMPUS],
+    [{ code: '23514', details: 'point.error.outside_campus' }, ERROR_KEY_OUTSIDE_CAMPUS],
+    [
+      { code: '23514', message: 'Nokta konumu seçilen kampüs sınırının dışında' },
+      ERROR_KEY_OUTSIDE_CAMPUS,
+    ],
+    [
+      { code: '23514', message: 'NOKTA KONUMU SEÇİLEN KAMPÜS SINIRININ DIŞINDA' },
+      ERROR_KEY_OUTSIDE_CAMPUS,
+    ],
+    [{ code: '23514', message: 'başka bir kısıt ihlali' }, 'errors.invalidValue'],
     [
       { code: '23514', message: 'point.error.description_required' },
       ERROR_KEY_DESCRIPTION_REQUIRED,
@@ -77,6 +88,15 @@ describe('T-56 hata kodu eşlemesi (api_contract.md §5)', () => {
     [{ message: 'Network request failed' }, ERROR_KEY_NETWORK],
   ])('%o -> %s', (err, expected) => {
     expect(pointsErrorKey(err)).toBe(expected);
+  });
+
+  it('nokta akışında nearby_duplicate dışındaki 23505 oy mesajına düşmez; oy akışı korunur', () => {
+    expect(pointsErrorKey({ code: '23505', message: 'x' }, 'create')).toBe(ERROR_KEY_SUBMIT_FAILED);
+    expect(toCreateApiError({ code: '23505', message: 'x' }).i18nKey).toBe(ERROR_KEY_SUBMIT_FAILED);
+    expect(
+      toCreateApiError({ code: '23505', details: 'point.error.nearby_duplicate' }).i18nKey,
+    ).toBe(ERROR_KEY_NEARBY_DUPLICATE);
+    expect(pointsErrorKey({ code: '23505', message: 'x' })).toBe('errors.alreadyVoted');
   });
 
   it('ağ ve yakın yinelenen hata yardımcılarını doğru ayırt eder', () => {
