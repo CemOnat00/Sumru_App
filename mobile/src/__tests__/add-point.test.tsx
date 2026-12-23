@@ -1101,7 +1101,17 @@ describe('AddPointScreen — şerit kapsayıcıları (Android canlı bölge)', (
     ).toBe('polite');
     expect(screen.queryByTestId('add-point-location-notice')).toBeNull();
 
-    await advanceToDetails();
+    await fireEvent.press(screen.getByTestId('add-point-select-location'));
+    expect(screen.getByTestId('add-point-type-error-region').props.accessibilityLiveRegion).toBe(
+      'assertive',
+    );
+    expect(screen.queryByTestId('add-point-type-error')).toBeNull();
+    await fireEvent.press(screen.getByTestId('add-point-type-continue'));
+    expect(screen.getByTestId('add-point-type-error')).toHaveTextContent(
+      tr.points.add.type.required,
+    );
+    await fireEvent.press(screen.getByTestId('point-type-ramp'));
+    await fireEvent.press(screen.getByTestId('add-point-type-continue'));
     for (const [id, politeness] of [
       ['add-point-duplicate-banner', 'polite'],
       ['add-point-offline-banner', 'polite'],
@@ -1109,6 +1119,17 @@ describe('AddPointScreen — şerit kapsayıcıları (Android canlı bölge)', (
     ]) {
       expect(screen.getByTestId(`${id}-region`).props.accessibilityLiveRegion).toBe(politeness);
       expect(screen.queryByTestId(id)).toBeNull();
+    }
+    // Mesaj yokken eylem düğmeleri ne çizilir ne de ekran okuyucuya açılır.
+    for (const id of ['confirm-duplicate', 'offline-retry', 'partial-retry']) {
+      expect(screen.queryByTestId(`add-point-${id}`, { includeHiddenElements: true })).toBeNull();
+    }
+    for (const name of [
+      tr.points.add.duplicate.confirm,
+      tr.points.add.offline.retry,
+      tr.common.retry,
+    ]) {
+      expect(screen.queryByRole('button', { name, includeHiddenElements: true })).toBeNull();
     }
   });
 });

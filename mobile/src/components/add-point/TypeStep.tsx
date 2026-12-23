@@ -56,9 +56,8 @@ export function TypeStep({ value, onChange, onBack, onContinue, announce }: Type
         <Text maxFontSizeMultiplier={2} style={styles.sectionTitle}>
           {t('points.add.type.title')}
         </Text>
-        {typeError ? (
-          <StatusBanner variant="error" message={typeError} testID="add-point-type-error" />
-        ) : null}
+        {/* Hep bağlı: Android canlı bölgesi sonradan gelen metni okusun. iOS duyurusu handleContinue'da. */}
+        <StatusBanner variant="error" message={typeError} testID="add-point-type-error" />
         <PointTypeSelector
           value={value}
           onChange={(next) => {

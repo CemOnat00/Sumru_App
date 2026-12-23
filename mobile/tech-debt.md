@@ -35,6 +35,8 @@
 
 ## TD-11 ayrıntı
 
+- `LiveText` mesaj null iken bağlı değil; Android'de ilk duyuru sessiz kalabilir. Cihaz testinde (T-69) bakılacak.
+
 Android emülatör (Pixel 8, API 35, TalkBack; 7-8 Aralık):
 - Okuma sırası: elevation/zIndex'ten değil, Android erişilebilirlik ağacının geometrik sıralamasından (önce top, sonra left, büyük bottom önce) geliyor. Tam ekran harita hep ilk; TalkBack önce haritayı ("Google Map"), sonra başlığı okur.
 - Denenen ve işe yaramayan: elevation/zIndex kaldırma, JSX sırası, `experimental_accessibilityOrder`. Bu prop RN 0.88'de `enableAccessibilityOrder` bayrağına bağlı; bayrak varsayılan kapalı (yalnızca Canary'de açık), kapalıyken prop hiçbir şey yapmaz.
