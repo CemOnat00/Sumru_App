@@ -15,3 +15,7 @@ export const CAMPUS_BBOX: Bbox = {
 // "Haritada göster" sonrası en geniş görünür alan (derece); harita bundan genişse bu düzeye
 // yakınlaştırılır, daha yakınsa yakınlık korunur.
 export const FOCUS_MAX_DELTA = 0.004;
+
+// Rota ve yer RPC'lerine gönderilen kampüs kimliği (public.campuses.slug). Kaynak: supabase/seed.sql
+// ve routing/config/focus_buildings_ktu_kanuni.json (campus_slug). Başka kampüs eklenirse buradan seçilir.
+export const CAMPUS_SLUG = 'ktu-kanuni';

@@ -1,0 +1,11 @@
+{
+  "_comment": "Yalnızca fixture modu: bu koordinatlardan (başlangıç ya da hedef, 1 m içinde) ve listelenen profille istenen rota no_route (C7) hatası verir. Demo ve test içindir; gerçek rota verisini temsil etmez.",
+  "noRoute": [
+    {
+      "label": "Farabi Hastanesi Acil Giriş (merdivenli, erişilebilir değil)",
+      "lat": 40.993284,
+      "lng": 39.768323,
+      "profiles": ["hareket_kisitli"]
+    }
+  ]
+}

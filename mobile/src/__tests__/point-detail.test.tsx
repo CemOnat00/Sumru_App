@@ -183,7 +183,7 @@ describe('PointDetailScreen', () => {
     expect(screen.getByText('%8')).toBeTruthy();
   });
 
-  it('eylemler: Haritada göster, Giriş yap ve Geri; oy ve "Buraya rota" yok (T-65 bekliyor)', async () => {
+  it('eylemler: Buraya rota (birincil, ilk), Haritada göster, Giriş yap ve Geri; oy yok', async () => {
     fetchDetail.mockResolvedValue(DETAIL);
     await renderScreen();
 
@@ -192,9 +192,60 @@ describe('PointDetailScreen', () => {
       tr.common.back,
       tr.points.detail.photoPrev,
       tr.points.detail.photoNext,
+      tr.route.entry.toHere,
       tr.points.detail.showOnMap,
       tr.points.detail.login,
     ]);
+  });
+
+  it('"Buraya rota": hedef seçimi atlanır, koordinat ve tür etiketiyle başlangıç seçimine gider', async () => {
+    fetchDetail.mockResolvedValue(DETAIL);
+    await renderScreen();
+
+    fireEvent.press(await screen.findByTestId('route-here'));
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/route/start',
+      params: {
+        dLat: '40.5',
+        dLng: '39.5',
+        dName: `${tr.points.type.ramp}: ${DETAIL.description}`,
+        dKind: 'point',
+      },
+    });
+  });
+
+  it('"Buraya rota" hedef adı: açıklama 40 karaktere kısalır', async () => {
+    fetchDetail.mockResolvedValue({ ...DETAIL, description: 'a'.repeat(60) });
+    await renderScreen();
+    fireEvent.press(await screen.findByTestId('route-here'));
+    expect(mockPush.mock.calls.at(-1)?.[0].params.dName).toBe(
+      `${tr.points.type.ramp}: ${'a'.repeat(40)}…`,
+    );
+  });
+
+  it('"Buraya rota" hedef adı: açıklama boşsa yalnızca tür', async () => {
+    fetchDetail.mockResolvedValue({ ...DETAIL, description: '   ' });
+    await renderScreen();
+    fireEvent.press(await screen.findByTestId('route-here'));
+    expect(mockPush.mock.calls.at(-1)?.[0].params.dName).toBe(tr.points.type.ramp);
+  });
+
+  it('"Buraya rota" çift basışta bir kez gider (çift basma kilidi)', async () => {
+    fetchDetail.mockResolvedValue(DETAIL);
+    await renderScreen();
+    const before = mockPush.mock.calls.length;
+    const button = await screen.findByTestId('route-here');
+    await fireEvent.press(button);
+    await fireEvent.press(button);
+    expect(mockPush.mock.calls.length - before).toBe(1);
+  });
+
+  it('reddedilen noktada "Buraya rota" yok', async () => {
+    fetchDetail.mockResolvedValue({ ...DETAIL, status: 'rejected' });
+    await renderScreen();
+
+    await screen.findByTestId('point-detail');
+    expect(screen.queryByTestId('route-here')).toBeNull();
   });
 
   it('eylemler içerikten ayrı, sabit çubukta durur (kaydırılan ScrollView dışında)', async () => {

@@ -13,6 +13,8 @@ export type IconName =
   | 'my_location'
   | 'arrow_back'
   | 'close'
+  | 'expand_less'
+  | 'expand_more'
   | 'list'
   | 'chevron_right'
   | 'mail'
@@ -53,6 +55,10 @@ export const ICON_PATHS: Record<IconName, string> = {
   // Apache-2.0, Google LLC: close
   close:
     'm256-200-56-56 224-224-224-224 56-56 224 224 224-224 56 56-224 224 224 224-56 56-224-224-224 224Z',
+  // Apache-2.0, Google LLC: expand_less
+  expand_less: 'm296-345-56-56 240-240 240 240-56 56-184-184-184 184Z',
+  // Apache-2.0, Google LLC: expand_more
+  expand_more: 'M480-345 240-585l56-56 184 184 184-184 56 56-240 240Z',
   // Apache-2.0, Google LLC: list
   list: 'M280-600v-80h560v80H280Zm0 160v-80h560v80H280Zm0 160v-80h560v80H280ZM160-600q-17 0-28.5-11.5T120-640q0-17 11.5-28.5T160-680q17 0 28.5 11.5T200-640q0 17-11.5 28.5T160-600Zm0 160q-17 0-28.5-11.5T120-480q0-17 11.5-28.5T160-520q17 0 28.5 11.5T200-480q0 17-11.5 28.5T160-440Zm0 160q-17 0-28.5-11.5T120-320q0-17 11.5-28.5T160-360q17 0 28.5 11.5T200-320q0 17-11.5 28.5T160-280Z',
   // Apache-2.0, Google LLC: chevron_right

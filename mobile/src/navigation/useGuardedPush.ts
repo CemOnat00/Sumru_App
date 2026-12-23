@@ -4,11 +4,14 @@ import { useCallback, useRef } from 'react';
 // Çift basma koruması: art arda gelen dokunuşlar aynı ekranı iki kez açmasın.
 export const NAVIGATION_LOCK_MS = 800;
 
-export function useGuardedPush(): (href: string) => void {
+// href: yol dizgesi ya da parametreli yol nesnesi.
+export type GuardedHref = string | { pathname: string; params?: Record<string, string> };
+
+export function useGuardedPush(): (href: GuardedHref) => void {
   const router = useRouter();
   const lastPush = useRef(0);
   return useCallback(
-    (href: string) => {
+    (href: GuardedHref) => {
       const now = Date.now();
       if (now - lastPush.current < NAVIGATION_LOCK_MS) return;
       lastPush.current = now;

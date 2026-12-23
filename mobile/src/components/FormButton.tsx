@@ -5,22 +5,35 @@ import { colors, radius, size, space, typography } from '@/theme/tokens';
 
 interface FormButtonProps {
   label: string;
+  /** Ekran okuyucu etiketi; verilmezse label. Görünür metni içermelidir (WCAG 2.5.3). */
+  accessibilityLabel?: string;
   hint?: string;
   variant: 'primary' | 'text';
+  /** true ise basılamaz; nedeni ekranda yazıyla verilmelidir (renk tek başına bilgi taşımaz). */
+  disabled?: boolean;
   onPress: () => void;
   testID?: string;
 }
 
 // Form eylemi: dolu (birincil) veya yalnızca metin (ikincil) düğme. En az 52 pt yüksek.
-export function FormButton({ label, hint, variant, onPress, testID }: FormButtonProps) {
+export function FormButton({
+  label,
+  accessibilityLabel,
+  hint,
+  variant,
+  disabled,
+  onPress,
+  testID,
+}: FormButtonProps) {
   const [focused, setFocused] = useState(false);
   const primary = variant === 'primary';
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={accessibilityLabel ?? label}
       accessibilityHint={hint}
-      onPress={onPress}
+      accessibilityState={{ disabled: Boolean(disabled) }}
+      onPress={disabled ? undefined : onPress}
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
       testID={testID}
@@ -30,6 +43,7 @@ export function FormButton({ label, hint, variant, onPress, testID }: FormButton
         primary && pressed ? styles.primaryPressed : null,
         !primary && pressed ? styles.textPressed : null,
         focused ? styles.focused : null,
+        disabled ? styles.disabled : null,
       ]}
     >
       <Text
@@ -55,6 +69,12 @@ const styles = StyleSheet.create({
   primary: { backgroundColor: colors.action.primary },
   primaryPressed: { backgroundColor: colors.action.primaryPressed },
   textPressed: { backgroundColor: colors.border.subtle },
+  disabled: {
+    opacity: 0.6,
+    borderWidth: 2,
+    borderStyle: 'dashed',
+    borderColor: colors.border.default,
+  },
   focused: { outlineWidth: 4, outlineColor: colors.border.strong, outlineOffset: 2 },
   label: { ...typography.label, fontSize: 16, textAlign: 'center' },
 });
