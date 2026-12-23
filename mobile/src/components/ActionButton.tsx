@@ -60,8 +60,11 @@ const styles = StyleSheet.create({
     borderColor: colors.border.strong,
     backgroundColor: colors.bg.surface,
   },
+  // Devre dışı: soluk + kesikli çerçeve (yalnızca renk/saydamlıkla bilgi verilmez).
   buttonDisabled: {
     opacity: 0.6,
+    borderStyle: 'dashed',
+    borderColor: colors.border.default,
   },
   label: { ...typography.label, color: colors.text.primary, flexShrink: 1 },
 });

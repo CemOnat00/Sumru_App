@@ -44,3 +44,10 @@ Cihazda elle doğrulanacaklar (TalkBack ve iPhone'da VoiceOver):
 5. Açılışta `mapPadding` 0'dan ölçülen değere geçerken harita merkezi ve konum düğmesi zıplıyor mu; gerekirse başlangıç tahmini ver.
 6. 2x yazı ölçeği ve yatay modda üst kart (%40 sınır) haritayı ve konum düğmesini nasıl etkiliyor.
 7. iOS'ta `mapPadding` ile konum düğmesinin yeri.
+
+## T-58 notları
+- Nokta detayında Figma'daki "Konum" (ad) satırı yok: `get_point_detail` / `points_in_bbox` yanıtında ad alanı yok, açıklama ad yerine kullanılıyor. Ad alanı Ali'ye soruldu (KARAR GEREKİYOR: Ali). Gelince detaya "Konum" satırı eklenecek.
+- "Buraya rota" düğmesi rota ekranı (T-65) gelince `PointActions` çubuğunun en üstüne eklenecek.
+- Fixture modu (`EXPO_PUBLIC_DATA_SOURCE`, varsayılan `fixture`): canlıya geçiş Cem kararıyla; fixture koordinatları KTÜ Kanuni poligonu içinde, odak bina (Bilgisayar Mühendisliği) için henüz ayrı koordinat yok.
+- Cihazda kontrol (T-58): yazı ölçeği 2.0 ve yatay modda sabit eylem çubuğu (ekranın yarısıyla sınırlı, kendi içinde kayar) içeriği ne kadar daraltıyor; Hermes'te `Intl.DateTimeFormat` `dateStyle: 'long'` Türkçe çıktısı ("12 Kasım 2026") doğru mu (başarısızsa tarih satırı gizlenir).
+- DEVOPS: `mobile/eas.json` profillerinde `EXPO_PUBLIC_DATA_SOURCE` açıkça ayarlanmalı (varsayılan `fixture`; canlı yapı için `live`). Mobil ajan eas.json'a dokunmaz.

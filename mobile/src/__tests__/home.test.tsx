@@ -3,13 +3,18 @@ import * as Location from 'expo-location';
 import { AccessibilityInfo, Platform } from 'react-native';
 
 import HomeScreen from '@/app/index';
+import { ANNOUNCE_DELAY_MS } from '@/a11y/announce';
 import tr from '@/i18n/locales/tr.json';
 import { fetchPointsInBbox } from '@/points/api';
 import { SAMPLE_POINT_ROWS } from '@/points/sample-points';
 import { createWrapper } from '@/test/query-wrapper';
 
 const mockPush = jest.fn();
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
+let mockSearchParams: Record<string, string> = {};
+jest.mock('expo-router', () => ({
+  useRouter: () => ({ push: mockPush }),
+  useLocalSearchParams: () => mockSearchParams,
+}));
 jest.mock('@/points/api', () => ({ fetchPointsInBbox: jest.fn() }));
 const fetchPoints = jest.mocked(fetchPointsInBbox);
 
@@ -46,6 +51,7 @@ function findNode(root: unknown, pred: (n: Json) => boolean): Json | null {
 }
 
 beforeEach(() => {
+  mockSearchParams = {};
   getPermission.mockReset();
   requestPermission.mockReset();
   servicesEnabled.mockReset();
@@ -200,7 +206,9 @@ describe('HomeScreen', () => {
       const text = await screen.findByText(tr.map.location.denied);
       // Duyuru ekran geçişiyle çakışmasın diye gecikmeli gelir.
       expect(locationAnnounces()).toHaveLength(0);
-      await waitFor(() => expect(locationAnnounces()).toHaveLength(1));
+      await waitFor(() => expect(locationAnnounces()).toHaveLength(1), {
+        timeout: ANNOUNCE_DELAY_MS * 6,
+      });
       expect(announce).toHaveBeenCalledWith(tr.map.location.denied);
       expect(screen.queryByRole('alert', { name: tr.map.location.denied })).toBeNull();
       let node: typeof text.parent = text;
@@ -219,7 +227,9 @@ describe('HomeScreen', () => {
 
       expect(await screen.findByText(tr.map.location.servicesDisabled)).toBeTruthy();
       expect(screen.queryByText(tr.map.location.error)).toBeNull();
-      await waitFor(() => expect(announce).toHaveBeenCalledWith(tr.map.location.servicesDisabled));
+      await waitFor(() => expect(announce).toHaveBeenCalledWith(tr.map.location.servicesDisabled), {
+        timeout: ANNOUNCE_DELAY_MS * 6,
+      });
       expect(screen.getByTestId('mock-map-view').props.showsUserLocation).toBe(false);
     });
 
@@ -229,7 +239,9 @@ describe('HomeScreen', () => {
 
       expect(await screen.findByText(tr.map.location.error)).toBeTruthy();
       expect(screen.queryByText(tr.map.location.servicesDisabled)).toBeNull();
-      await waitFor(() => expect(announce).toHaveBeenCalledWith(tr.map.location.error));
+      await waitFor(() => expect(announce).toHaveBeenCalledWith(tr.map.location.error), {
+        timeout: ANNOUNCE_DELAY_MS * 6,
+      });
     });
   });
 

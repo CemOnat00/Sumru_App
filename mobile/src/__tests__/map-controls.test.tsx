@@ -12,7 +12,10 @@ import { mapMock } from '@/test/map-mock';
 // Not: harita ve expo-location taklittir; düğmelerin cihazda konumu ve ekran okuyucu
 // davranışı doğrulanmadı.
 
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
+jest.mock('expo-router', () => ({
+  useRouter: () => ({ push: jest.fn() }),
+  useLocalSearchParams: () => ({}),
+}));
 jest.mock('@/points/api', () => ({ fetchPointsInBbox: jest.fn(async () => []) }));
 
 const getPermission = jest.mocked(Location.getForegroundPermissionsAsync);
@@ -87,6 +90,10 @@ describe('harita düğmeleri', () => {
       ),
     );
 
+    // Harita hazır olmadan animasyon bekler; gerçek haritada onMapReady düğmeden önce gelir.
+    await act(async () => {
+      screen.getByTestId('mock-map-view').props.onMapReady();
+    });
     await fireEvent.press(button(tr.map.controls.locate));
 
     await waitFor(() =>

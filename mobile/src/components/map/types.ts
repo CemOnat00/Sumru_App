@@ -44,8 +44,11 @@ export interface MapMarkerData {
 export interface SumruMapHandle {
   zoomIn: () => void;
   zoomOut: () => void;
-  /** Yakınlaştırmayı koruyarak haritayı koordinata kaydırır. */
-  animateTo: (coordinate: MapCoordinate) => void;
+  /**
+   * Yakınlaştırmayı koruyarak haritayı koordinata kaydırır. `maxDelta` verilirse daha geniş
+   * görünüm bu değere indirilir. Harita hazır olmadan çağrılırsa hedef bekler, hazır olunca uygulanır.
+   */
+  animateTo: (coordinate: MapCoordinate, options?: { maxDelta?: number }) => void;
 }
 
 export interface SumruMapProps {

@@ -11,3 +11,7 @@ export const CAMPUS_BBOX: Bbox = {
   maxLng: 39.7789,
   maxLat: 41.0007,
 };
+
+// "Haritada göster" sonrası en geniş görünür alan (derece); harita bundan genişse bu düzeye
+// yakınlaştırılır, daha yakınsa yakınlık korunur.
+export const FOCUS_MAX_DELTA = 0.004;
