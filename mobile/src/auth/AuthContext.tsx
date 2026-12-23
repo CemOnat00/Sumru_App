@@ -130,7 +130,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Şifre sıfırlama e-postasındaki bağlantı (sumru://auth/reset-password?code=...).
   // Uygulama kapalıyken açılış bağlantısı, açıkken 'url' olayı ile gelir. URL loglanmaz.
   // Güvenlik (PR #27): adres birebir eşleşmeli, yalnızca PKCE kodu kabul edilir (URL'deki belirteçler
-  // asla setSession'a gitmez), kurtarma türü zorunlu ve cihazda oturum açıkken bağlantı işlenmez.
+  // asla setSession'a gitmez) ve cihazda oturum açıkken bağlantı işlenmez. URL'de `type` gelirse
+  // `recovery` olmalıdır, ama PKCE yönlendirmesi genellikle `type` taşımaz; kurtarma akışını asıl
+  // doğrulayan, exchangeCodeForSession'ın döndürdüğü `redirectType === 'recovery'` kontrolüdür.
+  // Bilinen sınırlar TD-29'da.
   useEffect(() => {
     if (!client) return;
     let active = true;
