@@ -1,0 +1,3 @@
+building_code,label,lat,lng,is_main,is_accessible,description
+KTU-EEMBM,EEM/BM Ana ve Erişilebilir Giriş (Zemin Kat),40.9930420,39.7755420,evet,evet,"Zemin kat. Basamak: 0. Rampa: var, eğim %6. Kapı genişliği: 120 cm. Otomatik kapı: hayır."
+KTU-EEMBM,EEM/BM İkincil Giriş (3. Kat),40.9925190,39.7748010,hayır,hayır,"3. kat. Basamak: 4. Rampa: yok. Kapı genişliği: 90 cm. Otomatik kapı: hayır."

@@ -84,3 +84,17 @@ jobs:
 
       - name: Run Python routing config, polygon sync & slope/curb unit tests
         run: python -m unittest discover -s routing/tests -p "test_*.py" -v
+
+      - name: Run seed script unit tests (T-61)
+        run: python -m unittest discover -s supabase/tests -p "test_*.py" -v
+
+      - name: Apply example field seed twice (entrance upsert + POI entrance link, idempotent)
+        run: |
+          python supabase/scripts/seed_field_data.py \
+            --entrances supabase/scripts/templates/entrances.example.csv \
+            --points supabase/scripts/templates/points.example.csv \
+            --pois supabase/scripts/templates/pois.example.csv \
+            --reset --sql-out /tmp/field_seed.sql
+          psql -v ON_ERROR_STOP=1 -f /tmp/field_seed.sql
+          psql -v ON_ERROR_STOP=1 -f /tmp/field_seed.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/seed_field_data.test.sql

@@ -5,6 +5,7 @@
 - **Tek kampüs (9 Kasım kararı):** Bölge/kampüs parametresi yoktur; yalnızca dosya adları parametre olarak verilir.
 - **Onay durumu:** Ekip tarafından toplanan başlangıç noktaları `status = 'approved'` ve `created_by = NULL` olarak kaydedilir.
 - **Demo için sıfırla + yükle:** `--reset` bayrağı başlangıç verilerini tek işlem (`BEGIN ... COMMIT`) içinde temizleyip yeniden yükler.
+- **Bina girişleri (`--entrances`):** Girişler bina kodu + etiketle güncellenir, yoksa eklenir (upsert). `--reset` girişleri silmez: rota grafındaki düğümler (`routing.outdoor_nodes.entrance_id`) girişlere bağlıdır. Yeni eklenen bir girişin rotada kullanılması için rota grafının yeniden içe aktarılması (Burak'ın `routing/` hattı) gerekir.
 
 ## Kullanım Örnekleri
 
@@ -19,6 +20,7 @@ python supabase/scripts/seed_field_data.py \
 ### 2. Tekrar çalıştırılabilir SQL dosyası üretme (`--sql-out`)
 ```bash
 python supabase/scripts/seed_field_data.py \
+  --entrances path/to/entrances.csv \
   --points path/to/field_points.csv \
   --pois path/to/pois.geojson \
   --reset \
@@ -42,5 +44,11 @@ python supabase/scripts/seed_field_data.py \
 - **Hedef noktalar (`--pois`, CSV veya GeoJSON Point FeatureCollection):**
   - Zorunlu: `name`, `category` (`academic | administrative | library | dining | social | health | sports | transit | parking | other`), `lat`, `lng`.
   - İsteğe bağlı: `building_code` (varsa `buildings.code` eşlenir ve o binanın erişilebilir girişi `default_entrance_id` olarak bağlanır).
+  - İsteğe bağlı: `entrance_label` (hedefe hangi girişten gidildiği; `building_code` ile birlikte verilir, o binadaki giriş etiketiyle birebir eşleşmeli, eşleşmezse yükleme hata verip geri alınır).
+  - Kampüs kapıları için ayrı kategori yoktur: `other` kullanılır ve adda "Kapı" geçer (ör. "Ana Kapı (Kanuni Bulvarı)"). Duraklar `transit`, otoparklar `parking`.
+  - Rota başlangıcı olacak POI'lerin koordinatı yürüme yolunun üstünden (yol kenarı, kapı önü) alınmalıdır; grafa çok uzak kalırsa rota `too_far_from_path` hatası verir.
+- **Bina girişleri (`--entrances`, CSV veya GeoJSON Point FeatureCollection):**
+  - Zorunlu: `building_code`, `label`, `lat`, `lng` (kapının tam önü), `is_main`, `is_accessible` (`evet/hayır`, `true/false`, `1/0`).
+  - İsteğe bağlı: `description` (en fazla 500 karakter). Önerilen biçim: `Kat. Basamak: N. Rampa: var/yok, eğim %X. Kapı genişliği: N cm. Otomatik kapı: evet/hayır.`
 
 Örnek şablon dosyalar: `supabase/scripts/templates/`.
