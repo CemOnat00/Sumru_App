@@ -107,6 +107,7 @@ function HomeContent() {
   const handleOpenAuth = useCallback(() => push('/auth/sign-in'), [push]);
   const handleOpenRoute = useCallback(() => push('/route/destination'), [push]);
   const handleOpenProfile = useCallback(() => push('/profile'), [push]);
+  const handleOpenAddPoint = useCallback(() => push('/add-point'), [push]);
 
   // "Tekrar dene" sonrası durum kutusu yeniden bağlanır; odak kaybolmasın diye ona verilir.
   const [retried, setRetried] = useState(false);
@@ -386,6 +387,13 @@ function HomeContent() {
               hint={t('home.profileOpenHint')}
               onPress={handleOpenProfile}
               testID="open-profile"
+            />
+            <ActionButton
+              icon="add_location_alt"
+              label={t('points.add.open')}
+              hint={t('points.add.openHint')}
+              onPress={handleOpenAddPoint}
+              testID="open-add-point"
             />
           </View>
         </ScrollView>

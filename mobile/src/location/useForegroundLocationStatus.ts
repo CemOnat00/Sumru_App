@@ -3,12 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Linking } from 'react-native';
 
 export type LocationStatus =
-  | 'pending'
-  | 'undetermined'
-  | 'granted'
-  | 'denied'
-  | 'servicesDisabled'
-  | 'error';
+  'pending' | 'undetermined' | 'granted' | 'denied' | 'servicesDisabled' | 'error';
 
 // Konum yokken gösterilecek i18n anahtarı (izin/servis durumu); sorun yoksa null.
 export function locationMessageKey(status: LocationStatus): string | null {

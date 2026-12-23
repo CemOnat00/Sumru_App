@@ -74,6 +74,13 @@ describe('app.config', () => {
       isAndroidBackgroundLocationEnabled: false,
       isAndroidForegroundServiceEnabled: false,
     });
+
+    const pickerOptions = pluginOptions(loadConfig({}), 'expo-image-picker');
+    expect(pickerOptions).toMatchObject({
+      cameraPermission: tr.permissions.camera,
+      photosPermission: tr.permissions.photos,
+      microphonePermission: false,
+    });
   });
 
   it('anahtar boşken bayraklar false olur ve harita eklentisi hatasız çalışır', () => {

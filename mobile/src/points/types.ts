@@ -1,4 +1,4 @@
-// Tipler supabase/docs/api_contract.md (points_in_bbox) ile birebir.
+// Tipler supabase/docs/api_contract.md (§1, §2, §3.1, §3.2, §3.3) ile birebir.
 
 export type AccessibilityPointType = 'ramp' | 'elevator' | 'accessible_wc' | 'accessible_parking';
 
@@ -42,4 +42,58 @@ export interface PointDetailRow {
   photos: PointPhotoItem[];
   approve_count: number;
   reject_count: number;
+}
+
+// check_nearby_points (api_contract.md §3.1) ile birebir.
+export interface NearbyPointRow {
+  id: string;
+  type: AccessibilityPointType;
+  lat: number;
+  lng: number;
+  description: string;
+  status: 'pending' | 'approved';
+  distance_m: number;
+}
+
+// create_accessibility_point (api_contract.md §3.2) girdi ve dönüşü.
+export interface CreatePointInput {
+  type: AccessibilityPointType;
+  lat: number;
+  lng: number;
+  description: string;
+  slopePct?: number | null;
+  widthCm?: number | null;
+  confirmDuplicate?: boolean;
+  duplicateRadiusM?: number;
+}
+
+export interface CreatedPointRow {
+  id: string;
+  campus_id: string;
+  type: AccessibilityPointType;
+  lat: number;
+  lng: number;
+  description: string;
+  status: AccessibilityPointStatus;
+  slope_pct: number | null;
+  width_cm: number | null;
+  created_at: string;
+  updated_at: string;
+}
+
+// attach_point_photo (api_contract.md §3.3) dönüşü.
+export interface AttachedPhotoRow {
+  id: string;
+  point_id: string;
+  storage_path: string;
+  created_at: string;
+}
+
+export type DraftPhotoStatus = 'ready' | 'uploading' | 'uploaded' | 'error';
+
+export interface DraftPhoto {
+  id: string;
+  uri: string;
+  mimeType: string;
+  status: DraftPhotoStatus;
 }
