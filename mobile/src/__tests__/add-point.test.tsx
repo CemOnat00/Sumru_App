@@ -345,6 +345,32 @@ describe('AddPointScreen — E1 konum', () => {
     expect(openSettings).toHaveBeenCalledTimes(1);
   });
 
+  it('izin sorulmamışsa "Bulunduğum yeri kullan" ön ekranı açar, "Ayarları aç" göstermez', async () => {
+    mockGetLocationPerm.mockResolvedValue({
+      granted: false,
+      status: 'undetermined',
+      canAskAgain: true,
+    } as never);
+    await openAddPoint();
+
+    await fireEvent.press(screen.getByTestId('add-point-use-current'));
+
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/location-permission'));
+    expect(screen.queryByTestId('add-point-open-settings')).toBeNull();
+    expect(mockGetCurrentPosition).not.toHaveBeenCalled();
+  });
+
+  it('konum servisleri kapalıysa nedeni yazar ve "Ayarları aç" sunar', async () => {
+    jest.mocked(Location.hasServicesEnabledAsync).mockResolvedValueOnce(false);
+    await openAddPoint();
+
+    await fireEvent.press(screen.getByTestId('add-point-use-current'));
+
+    expect(await screen.findByText(tr.points.add.location.servicesDisabled)).toBeTruthy();
+    expect(screen.getByTestId('add-point-open-settings')).toBeTruthy();
+    expect(mockGetCurrentPosition).not.toHaveBeenCalled();
+  });
+
   it('kaydırma düğmeleri konumu ayardaki adımla taşır ve yönü duyurur (WCAG 2.5.7)', async () => {
     await openAddPoint();
     const before = screen.getByTestId('add-point-coords').props.children as string;
@@ -1028,6 +1054,62 @@ describe('AddPointScreen — taslak sürdür / sil', () => {
     await screen.findByTestId('add-point-success-title');
     expect(mockSubmit.mock.calls[0][0]).toMatchObject({ existingPointId: 'point-5' });
     expect(mockCheckNearby).not.toHaveBeenCalled();
+  });
+});
+
+describe('AddPointScreen — örnek veri (fixture) modu', () => {
+  const NOTICE = tr.points.add.sampleData.notice;
+
+  it('her adımda "gönderilmez" uyarısı vardır; başarı ekranı "gönderildi" demez', async () => {
+    process.env.EXPO_PUBLIC_DATA_SOURCE = 'fixture';
+    mockSubmit.mockResolvedValueOnce(okResult());
+    await openAddPoint();
+    expect(screen.getByTestId('sample-data-notice')).toHaveTextContent(NOTICE);
+    await fireEvent.press(screen.getByTestId('add-point-select-location'));
+    expect(screen.getByTestId('sample-data-notice')).toHaveTextContent(NOTICE);
+    await fireEvent.press(screen.getByTestId('point-type-ramp'));
+    await fireEvent.press(screen.getByTestId('add-point-type-continue'));
+    expect(screen.getByTestId('sample-data-notice')).toHaveTextContent(NOTICE);
+    await fillValidForm();
+    await fireEvent.press(screen.getByTestId('add-point-submit'));
+
+    expect((await screen.findByTestId('add-point-success-title')).props.children).toBe(
+      tr.points.add.sampleData.successTitle,
+    );
+    expect(screen.getByTestId('add-point-success-body').props.children).toBe(
+      tr.points.add.sampleData.successBody,
+    );
+    expect(screen.getByTestId('sample-data-notice')).toHaveTextContent(NOTICE);
+    expect(screen.queryByText(tr.points.add.success.title)).toBeNull();
+    expect(screen.queryByText(/onay bekliyor/i)).toBeNull();
+  });
+
+  it('live modda uyarı yoktur', async () => {
+    await openAddPoint();
+    expect(screen.queryByTestId('sample-data-notice')).toBeNull();
+    await advanceToDetails();
+    expect(screen.queryByTestId('sample-data-notice')).toBeNull();
+  });
+});
+
+describe('AddPointScreen — şerit kapsayıcıları (Android canlı bölge)', () => {
+  it('mesaj yokken de bağlıdır', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    await openAddPoint();
+    expect(
+      screen.getByTestId('add-point-location-notice-region').props.accessibilityLiveRegion,
+    ).toBe('polite');
+    expect(screen.queryByTestId('add-point-location-notice')).toBeNull();
+
+    await advanceToDetails();
+    for (const [id, politeness] of [
+      ['add-point-duplicate-banner', 'polite'],
+      ['add-point-offline-banner', 'polite'],
+      ['add-point-error-banner', 'assertive'],
+    ]) {
+      expect(screen.getByTestId(`${id}-region`).props.accessibilityLiveRegion).toBe(politeness);
+      expect(screen.queryByTestId(id)).toBeNull();
+    }
   });
 });
 

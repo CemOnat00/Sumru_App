@@ -134,6 +134,7 @@
         "select": "Bu konumu seç",
         "selectHint": "Seçilen konumu onaylayıp tür seçimine geçer",
         "permissionDenied": "Konum izni kapalı. Haritayı kaydırarak konumu seçebilirsiniz.",
+        "servicesDisabled": "Konum servisleri kapalı. Haritayı kaydırarak konumu seçebilirsiniz.",
         "fetchFailed": "Konumunuz alınamadı. Haritayı kaydırarak konumu seçebilirsiniz.",
         "outsideCampus": "Seçilen konum kampüs sınırı dışında. Lütfen kampüs içinde bir konum seçin.",
         "coordinates": "Seçilen konum: {{lat}}, {{lng}}",
@@ -230,6 +231,11 @@
         "backToMapHint": "Ana harita ekranına döner",
         "addAnother": "Başka nokta ekle",
         "addAnotherHint": "Yeni bir nokta eklemek için ilk adıma döner"
+      },
+      "sampleData": {
+        "notice": "Örnek veri modu: nokta sunucuya gönderilmez.",
+        "successTitle": "Deneme tamamlandı, nokta gönderilmedi",
+        "successBody": "Nokta yalnızca bu cihazda, uygulama kapanana kadar örnek veri olarak tutulur. Sunucuya gitmez ve onaya sunulmaz."
       },
       "errors": {
         "nearbyDuplicate": "Bu konumun yakınında aynı türden bir nokta zaten kayıtlı.",

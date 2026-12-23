@@ -15,12 +15,17 @@ import {
   type MapRegion,
   type SumruMapHandle,
 } from '@/components/map';
+import { SampleDataNotice } from '@/components/SampleDataNotice';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { StatusBanner } from '@/components/StatusBanner';
 import { LARGE_FONT_SCALE, LOCATION_NUDGE_STEP_M } from '@/config/add-point';
 import { isWithinCampusBbox } from '@/config/campus';
 import { DEFAULT_REGION } from '@/config/default-region';
-import { openAppSettings } from '@/location/useForegroundLocationStatus';
+import {
+  checkForegroundLocationStatus,
+  openAppSettings,
+} from '@/location/useForegroundLocationStatus';
+import { useGuardedPush } from '@/navigation/useGuardedPush';
 import { offsetCoordinate, type NudgeDirection } from '@/points/nudge';
 import { colors, minTarget, radius, size, space, stroke, typography } from '@/theme/tokens';
 
@@ -50,6 +55,7 @@ export function LocationStep({
 }: LocationStepProps) {
   const { t } = useTranslation();
   const { fontScale } = useWindowDimensions();
+  const push = useGuardedPush();
   const mapRef = useRef<SumruMapHandle>(null);
 
   // Büyük yazıda alt sayfa genişlemiş açılır; "Bu konumu seç" altbilgide sabit olduğu için
@@ -75,9 +81,22 @@ export function LocationStep({
     setLocating(true);
     setNotice(null);
     try {
-      const perm = await Location.getForegroundPermissionsAsync();
-      if (!perm.granted) {
+      // route/start ile aynı ayrım: sorulmamış izin F3 ön ekranına, red ve kapalı servis Ayarlar'a.
+      const status = await checkForegroundLocationStatus();
+      if (status === 'undetermined') {
+        push('/location-permission');
+        return;
+      }
+      if (status === 'denied') {
         showNotice(t('points.add.location.permissionDenied'), true);
+        return;
+      }
+      if (status === 'servicesDisabled') {
+        showNotice(t('points.add.location.servicesDisabled'), true);
+        return;
+      }
+      if (status === 'error') {
+        showNotice(t('points.add.location.fetchFailed'));
         return;
       }
       const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
@@ -207,6 +226,7 @@ export function LocationStep({
             label={t('points.add.steps.location')}
             testID="add-point-step-1"
           />
+          <SampleDataNotice text={t('points.add.sampleData.notice')} />
           <Text maxFontSizeMultiplier={2} style={styles.bodyText}>
             {t('points.add.location.instruction')}
           </Text>
@@ -216,17 +236,16 @@ export function LocationStep({
               lng: coordinate.longitude.toFixed(5),
             })}
           </Text>
-          {notice ? (
-            <StatusBanner
-              variant="warning"
-              message={notice.message}
-              actionLabel={notice.showSettings ? t('map.location.openSettings') : undefined}
-              actionHint={notice.showSettings ? t('map.location.openSettingsHint') : undefined}
-              onAction={notice.showSettings ? () => void openAppSettings() : undefined}
-              actionTestID="add-point-open-settings"
-              testID="add-point-location-notice"
-            />
-          ) : null}
+          {/* Hep bağlı: Android canlı bölgesi sonradan gelen metni okusun. iOS duyurusu showNotice'ta. */}
+          <StatusBanner
+            variant="warning"
+            message={notice?.message ?? null}
+            actionLabel={notice?.showSettings ? t('map.location.openSettings') : undefined}
+            actionHint={notice?.showSettings ? t('map.location.openSettingsHint') : undefined}
+            onAction={notice?.showSettings ? () => void openAppSettings() : undefined}
+            actionTestID="add-point-open-settings"
+            testID="add-point-location-notice"
+          />
           <View accessibilityRole="toolbar" style={styles.nudgeGroup}>
             <Text maxFontSizeMultiplier={2} style={styles.nudgeTitle}>
               {t('points.add.location.nudgeTitle')}

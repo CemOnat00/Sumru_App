@@ -29,6 +29,8 @@ export default function RootLayout() {
             <Stack.Screen name="onboarding/profile" options={{ gestureEnabled: false }} />
             {/* Konum izni ön ekranı (F3) geri hareketiyle kapanmaz; Android geri tuşu "Şimdi değil" sayılır. */}
             <Stack.Screen name="location-permission" options={{ gestureEnabled: false }} />
+            {/* Nokta ekleme geri hareketiyle kapanmaz; kapatma onay soran düğme / Android geri tuşuyla. */}
+            <Stack.Screen name="add-point" options={{ gestureEnabled: false }} />
           </Stack>
         </ProfileProvider>
       </AuthProvider>

@@ -19,6 +19,7 @@ import { PhotoPickerGrid } from '@/components/add-point/PhotoPickerGrid';
 import { StepProgress } from '@/components/add-point/StepProgress';
 import { MaterialIcon } from '@/components/icons/MaterialIcon';
 import { LiveText } from '@/components/LiveText';
+import { SampleDataNotice } from '@/components/SampleDataNotice';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { StatusBanner } from '@/components/StatusBanner';
 import { DESCRIPTION_NEAR_LIMIT_REMAINING } from '@/config/add-point';
@@ -167,22 +168,26 @@ export function DetailsStep({
             testID={isStep4 ? 'add-point-step-4' : 'add-point-step-3'}
             autoFocus={!isStep4}
           />
+          <SampleDataNotice text={t('points.add.sampleData.notice')} />
 
-          {/* Yakın nokta uyarısı odak sırasında en üsttedir; görününce duyurulur (hook). */}
-          {firstNearby ? (
-            <StatusBanner
-              variant="warning"
-              message={t('points.add.duplicate.banner', {
-                distance: Math.round(firstNearby.distance_m),
-                description: firstNearby.description,
-              })}
-              actionLabel={t('points.add.duplicate.confirm')}
-              actionHint={t('points.add.duplicate.confirmHint')}
-              onAction={() => handleSubmit(true)}
-              actionTestID="add-point-confirm-duplicate"
-              testID="add-point-duplicate-banner"
-            />
-          ) : null}
+          {/* Yakın nokta uyarısı odak sırasında en üsttedir; görününce duyurulur (hook).
+              Şeritler hep bağlıdır (Android canlı bölgesi); iOS duyurusu çağırandadır. */}
+          <StatusBanner
+            variant="warning"
+            message={
+              firstNearby
+                ? t('points.add.duplicate.banner', {
+                    distance: Math.round(firstNearby.distance_m),
+                    description: firstNearby.description,
+                  })
+                : null
+            }
+            actionLabel={t('points.add.duplicate.confirm')}
+            actionHint={t('points.add.duplicate.confirmHint')}
+            onAction={() => handleSubmit(true)}
+            actionTestID="add-point-confirm-duplicate"
+            testID="add-point-duplicate-banner"
+          />
 
           {submitting ? (
             <View style={styles.submittingRow} testID="add-point-submitting">
@@ -195,27 +200,24 @@ export function DetailsStep({
             </View>
           ) : null}
 
-          {offlineSaved ? (
-            <StatusBanner
-              variant="warning"
-              message={t('points.add.offline.banner')}
-              actionLabel={t('points.add.offline.retry')}
-              actionHint={t('points.add.offline.retryHint')}
-              onAction={() => handleSubmit(false)}
-              actionTestID="add-point-offline-retry"
-              testID="add-point-offline-banner"
-            />
-          ) : errorBannerMessage ? (
-            <StatusBanner
-              variant="error"
-              message={errorBannerMessage}
-              actionLabel={pointId && submitError ? t('common.retry') : undefined}
-              actionHint={pointId && submitError ? t('common.retryHint') : undefined}
-              onAction={pointId && submitError ? () => handleSubmit(false) : undefined}
-              actionTestID="add-point-partial-retry"
-              testID="add-point-error-banner"
-            />
-          ) : null}
+          <StatusBanner
+            variant="warning"
+            message={offlineSaved ? t('points.add.offline.banner') : null}
+            actionLabel={t('points.add.offline.retry')}
+            actionHint={t('points.add.offline.retryHint')}
+            onAction={() => handleSubmit(false)}
+            actionTestID="add-point-offline-retry"
+            testID="add-point-offline-banner"
+          />
+          <StatusBanner
+            variant="error"
+            message={offlineSaved ? null : errorBannerMessage}
+            actionLabel={pointId && submitError ? t('common.retry') : undefined}
+            actionHint={pointId && submitError ? t('common.retryHint') : undefined}
+            onAction={pointId && submitError ? () => handleSubmit(false) : undefined}
+            actionTestID="add-point-partial-retry"
+            testID="add-point-error-banner"
+          />
 
           {droppedPhotos > 0 ? (
             <StatusBanner

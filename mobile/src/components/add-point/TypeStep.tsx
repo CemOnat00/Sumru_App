@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ActionButton } from '@/components/ActionButton';
 import { PointTypeSelector } from '@/components/add-point/PointTypeSelector';
 import { StepProgress } from '@/components/add-point/StepProgress';
+import { SampleDataNotice } from '@/components/SampleDataNotice';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { StatusBanner } from '@/components/StatusBanner';
 import type { AccessibilityPointType } from '@/points/types';
@@ -51,6 +52,7 @@ export function TypeStep({ value, onChange, onBack, onContinue, announce }: Type
           label={t('points.add.steps.type')}
           testID="add-point-step-2"
         />
+        <SampleDataNotice text={t('points.add.sampleData.notice')} />
         <Text maxFontSizeMultiplier={2} style={styles.sectionTitle}>
           {t('points.add.type.title')}
         </Text>

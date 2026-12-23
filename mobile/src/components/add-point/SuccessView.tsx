@@ -5,7 +5,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusOnMount } from '@/a11y/focus';
 import { ActionButton } from '@/components/ActionButton';
 import { MaterialIcon } from '@/components/icons/MaterialIcon';
+import { SampleDataNotice } from '@/components/SampleDataNotice';
 import { ScreenHeader } from '@/components/ScreenHeader';
+import { isFixtureSource } from '@/config/data-source';
 import { colors, space, stroke, typography } from '@/theme/tokens';
 
 interface SuccessViewProps {
@@ -17,6 +19,8 @@ interface SuccessViewProps {
 export function SuccessView({ onBackToMap, onAddAnother }: SuccessViewProps) {
   const { t } = useTranslation();
   const headingRef = useFocusOnMount();
+  // Örnek veri modunda hiçbir şey gönderilmez: "gönderildi" denmez, başarı ikonu gösterilmez.
+  const fixture = isFixtureSource();
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <ScreenHeader
@@ -27,7 +31,11 @@ export function SuccessView({ onBackToMap, onAddAnother }: SuccessViewProps) {
         autoFocus={false}
       />
       <ScrollView contentContainerStyle={styles.content}>
-        <MaterialIcon name="check_circle" size={56} color={colors.status.successBorder} />
+        <MaterialIcon
+          name={fixture ? 'info' : 'check_circle'}
+          size={56}
+          color={fixture ? colors.status.infoBorder : colors.status.successBorder}
+        />
         <Text
           ref={headingRef}
           accessibilityRole="header"
@@ -35,11 +43,14 @@ export function SuccessView({ onBackToMap, onAddAnother }: SuccessViewProps) {
           style={styles.heroTitle}
           testID="add-point-success-title"
         >
-          {t('points.add.success.title')}
+          {t(fixture ? 'points.add.sampleData.successTitle' : 'points.add.success.title')}
         </Text>
         <Text maxFontSizeMultiplier={2} style={styles.bodyText} testID="add-point-success-body">
-          {t('points.add.success.body', { status: t('points.status.pending') })}
+          {fixture
+            ? t('points.add.sampleData.successBody')
+            : t('points.add.success.body', { status: t('points.status.pending') })}
         </Text>
+        <SampleDataNotice text={t('points.add.sampleData.notice')} />
       </ScrollView>
       <View style={styles.footerActions}>
         <ActionButton
