@@ -1,9 +1,10 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { type HostInstance, Pressable, StyleSheet, Text, View } from 'react-native';
+import { type HostInstance, StyleSheet, Text, View } from 'react-native';
 
 import { FOCUS_DELAY_MS, focusNode } from '@/a11y/focus';
+import { FocusPressable } from '@/components/FocusPressable';
 import { MaterialIcon } from '@/components/icons/MaterialIcon';
 import { colors, minTarget, space } from '@/theme/tokens';
 
@@ -26,7 +27,7 @@ export function ScreenHeader({ title }: ScreenHeaderProps) {
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
   return (
     <View style={styles.row}>
-      <Pressable
+      <FocusPressable
         accessibilityRole="button"
         accessibilityLabel={t('common.back')}
         accessibilityHint={t('common.backHint')}
@@ -35,7 +36,7 @@ export function ScreenHeader({ title }: ScreenHeaderProps) {
         testID="screen-back"
       >
         <MaterialIcon name="arrow_back" size={24} color={colors.icon.primary} />
-      </Pressable>
+      </FocusPressable>
       <Text
         ref={titleRef}
         accessibilityRole="header"

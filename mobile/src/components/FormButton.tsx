@@ -1,0 +1,60 @@
+import { useState } from 'react';
+import { Pressable, StyleSheet, Text } from 'react-native';
+
+import { colors, radius, size, space, typography } from '@/theme/tokens';
+
+interface FormButtonProps {
+  label: string;
+  hint?: string;
+  variant: 'primary' | 'text';
+  onPress: () => void;
+  testID?: string;
+}
+
+// Form eylemi: dolu (birincil) veya yalnızca metin (ikincil) düğme. En az 52 pt yüksek.
+export function FormButton({ label, hint, variant, onPress, testID }: FormButtonProps) {
+  const [focused, setFocused] = useState(false);
+  const primary = variant === 'primary';
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityHint={hint}
+      onPress={onPress}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
+      testID={testID}
+      style={({ pressed }) => [
+        styles.button,
+        primary ? styles.primary : null,
+        primary && pressed ? styles.primaryPressed : null,
+        !primary && pressed ? styles.textPressed : null,
+        focused ? styles.focused : null,
+      ]}
+    >
+      <Text
+        maxFontSizeMultiplier={2}
+        style={[styles.label, { color: primary ? colors.icon.onAction : colors.action.primary }]}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  button: {
+    minHeight: size.control,
+    minWidth: size.control,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: space[4],
+    paddingVertical: space[2],
+    borderRadius: radius.md,
+  },
+  primary: { backgroundColor: colors.action.primary },
+  primaryPressed: { backgroundColor: colors.action.primaryPressed },
+  textPressed: { backgroundColor: colors.border.subtle },
+  focused: { outlineWidth: 4, outlineColor: colors.border.strong, outlineOffset: 2 },
+  label: { ...typography.label, fontSize: 16, textAlign: 'center' },
+});
