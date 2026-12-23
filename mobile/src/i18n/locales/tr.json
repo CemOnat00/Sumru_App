@@ -2,23 +2,33 @@
   "home": {
     "title": "Sumru",
     "subtitle": "Erişilebilir kampüs navigasyonu",
-    "mapLabel": "Harita. Erişilebilirlik noktaları gösteriliyor."
+    "mapLabel": "Harita. Erişilebilirlik noktaları gösteriliyor.",
+    "profileOpen": "Profil",
+    "profileOpenHint": "Rota profili ve ayarlar ekranını açar"
   },
   "map": {
     "attribution": "© OpenStreetMap katkıcıları",
     "noKey": "Harita sağlayıcı anahtarı tanımlı değil; harita altlığı görünmeyebilir.",
     "location": {
-      "denied": "Konum izni yok. Haritayı yine kullanabilirsiniz; konum için Ayarlar'dan izin verin.",
+      "denied": "Konum izni kapalı. Harita çalışır ama konumunuz gösterilmez.",
       "servicesDisabled": "Konum servisi kapalı. Açmak için cihaz ayarlarına gidin.",
       "error": "Konumunuz şu an alınamadı. Birazdan uygulamayı yeniden açmayı deneyin.",
-      "pending": "Konum izni bekleniyor."
+      "pending": "Konum izni bekleniyor.",
+      "undetermined": "Konum izni henüz verilmedi.",
+      "openSettings": "Ayarları aç",
+      "openSettingsHint": "Konum izni vermek için cihaz uygulama ayarlarını açar",
+      "grantPermission": "Konum iznini ver",
+      "grantPermissionHint": "Konum izni açıklama ekranını açar"
     },
     "controls": {
       "zoomIn": "Yakınlaştır",
       "zoomOut": "Uzaklaştır",
       "locate": "Konumuma git",
-      "locateUnavailableHint": "Konum izni yok. Dokunursanız nedeni gösterilir."
-    }
+      "locateUnavailableHint": "Konum izni yok. Dokunursanız nedeni gösterilir.",
+      "zoomInHint": "Haritayı bir kademe yakınlaştırır",
+      "zoomOutHint": "Haritayı bir kademe uzaklaştırır"
+    },
+    "focused": "Harita seçilen noktaya ortalandı"
   },
   "points": {
     "type": {
@@ -65,12 +75,197 @@
       "width": "Genişlik",
       "widthValue": "{{value}} cm",
       "notSpecified": "Belirtilmemiş",
-      "photos": "Fotoğraf sayısı",
       "approvals": "Onay oyu",
       "rejections": "Ret oyu",
       "row": "{{label}}: {{value}}",
       "slopeValueA11y": "yüzde {{value}}",
-      "widthValueA11y": "{{value}} santimetre"
+      "widthValueA11y": "{{value}} santimetre",
+      "createdAt": "Eklenme tarihi",
+      "statusBadge": {
+        "approved": "Onaylı",
+        "pending": "Henüz doğrulanmadı"
+      },
+      "pendingNotice": "Bu nokta henüz doğrulanmadı. Rota hesaplamada kullanılmaz.",
+      "photoLabel": "Fotoğraf {{index}} / {{total}}",
+      "photoCounterSwipe": "Fotoğraf {{index}} / {{total}}",
+      "photoError": "Fotoğraf yüklenemedi",
+      "photoErrorLabel": "Fotoğraf {{index}} / {{total}}, yüklenemedi",
+      "noPhotos": "Henüz fotoğraf yok",
+      "showOnMap": "Haritada göster",
+      "showOnMapHint": "Ana haritaya döner ve haritayı bu noktaya ortalar",
+      "loginPrompt": "Yeni nokta eklemek için giriş yapın.",
+      "login": "Giriş yap",
+      "loginHint": "Giriş yapma veya hesap oluşturma ekranını açar",
+      "photoPrev": "Önceki fotoğraf",
+      "photoNext": "Sonraki fotoğraf",
+      "photoPrevHint": "Galeride bir önceki fotoğrafa geçer",
+      "photoNextHint": "Galeride bir sonraki fotoğrafa geçer",
+      "photos": "Fotoğraf sayısı"
+    },
+    "sampleData": "Örnek veri: gösterilen noktalar gerçek değildir.",
+    "add": {
+      "open": "Nokta ekle",
+      "openHint": "Yeni erişilebilirlik noktası ekleme ekranını açar",
+      "title": "Nokta ekle",
+      "stepProgress": "Adım {{current}} / {{total}} · {{label}}",
+      "stepProgressA11y": "Adım {{current}} / {{total}}, {{label}}",
+      "steps": {
+        "location": "Konum",
+        "type": "Tür",
+        "details": "Fotoğraf ve açıklama",
+        "submit": "Gönderim"
+      },
+      "auth": {
+        "title": "Önce giriş yapın",
+        "body": "Eklenen noktaların kimden geldiğini bilmek, haritadaki bilginin güvenilir kalmasını sağlar. Giriş birkaç saniye sürer.",
+        "login": "Giriş yap",
+        "loginHint": "Nokta eklemek için oturum açar",
+        "cancel": "Vazgeç",
+        "cancelHint": "Nokta eklemekten vazgeçip haritaya döner"
+      },
+      "location": {
+        "title": "Nokta nerede?",
+        "instruction": "Haritayı kaydırarak iğneyi noktanın tam üstüne getirin ya da bulunduğunuz yeri kullanın.",
+        "mapLabel": "Konum seçme haritası. Haritayı kaydırarak iğneyi noktanın üstüne getirin.",
+        "expand": "Genişlet",
+        "collapse": "Daralt",
+        "useCurrent": "Bulunduğum yeri kullan",
+        "useCurrentHint": "Haritayı şu anki konumunuza ortalar",
+        "select": "Bu konumu seç",
+        "selectHint": "Seçilen konumu onaylayıp tür seçimine geçer",
+        "permissionDenied": "Konum izni kapalı. Haritayı kaydırarak konumu seçebilirsiniz.",
+        "servicesDisabled": "Konum servisleri kapalı. Haritayı kaydırarak konumu seçebilirsiniz.",
+        "fetchFailed": "Konumunuz alınamadı. Haritayı kaydırarak konumu seçebilirsiniz.",
+        "outsideCampus": "Seçilen konum kampüs sınırı dışında. Lütfen kampüs içinde bir konum seçin.",
+        "coordinates": "Seçilen konum: {{lat}}, {{lng}}",
+        "nudgeTitle": "Konumu ince ayarla",
+        "nudgeNorth": "Kuzeye {{meters}} m kaydır",
+        "nudgeSouth": "Güneye {{meters}} m kaydır",
+        "nudgeEast": "Doğuya {{meters}} m kaydır",
+        "nudgeWest": "Batıya {{meters}} m kaydır",
+        "nudgeHint": "Seçilen konumu {{meters}} metre kaydırır; sürükleme gerekmez",
+        "nudged": "Konum {{direction}} {{meters}} m kaydırıldı",
+        "directionNorth": "kuzeye",
+        "directionSouth": "güneye",
+        "directionEast": "doğuya",
+        "directionWest": "batıya"
+      },
+      "type": {
+        "title": "Ne tür bir nokta?",
+        "required": "Devam etmek için bir nokta türü seçin.",
+        "continue": "Devam",
+        "continueHint": "Fotoğraf ve açıklama adımına geçer",
+        "options": {
+          "ramp": {
+            "label": "Rampa",
+            "subtitle": "Basamak yerine eğimli geçiş"
+          },
+          "elevator": {
+            "label": "Asansör",
+            "subtitle": "Katlar arası erişim"
+          },
+          "accessible_wc": {
+            "label": "Engelli WC",
+            "subtitle": "Tekerlekli sandalyeyle girilebilen tuvalet"
+          },
+          "accessible_parking": {
+            "label": "Engelli parkı",
+            "subtitle": "İşaretli engelli park yeri"
+          }
+        }
+      },
+      "details": {
+        "photosLabel": "Fotoğraf (en az 1, zorunlu)",
+        "photosCount": "{{count}} / {{max}}",
+        "addPhoto": "Fotoğraf ekle",
+        "addPhotoHint": "Kamera veya galeriden fotoğraf seçmenizi sağlar",
+        "pickCamera": "Kamera ile çek",
+        "pickGallery": "Galeriden seç",
+        "cancelPicker": "İptal",
+        "removePhoto": "Fotoğraf {{index}}, kaldır",
+        "photoUploading": "Yükleniyor",
+        "photoRequired": "En az bir fotoğraf ekleyin.",
+        "cameraPermissionDenied": "Kamera izni verilmedi. Galeriden fotoğraf seçebilir veya Ayarlar'dan izin verebilirsiniz.",
+        "galleryPermissionDenied": "Galeri izni verilmedi. Kamerayla fotoğraf çekebilir veya Ayarlar'dan izin verebilirsiniz.",
+        "photoPickFailed": "Fotoğraf seçilemedi. Tekrar deneyin.",
+        "descriptionLabel": "Açıklama (zorunlu)",
+        "descriptionPlaceholder": "Açıklama yazın",
+        "descriptionHint": "Açıklama zorunlu. En fazla {{max}} karakter.",
+        "descriptionHelper": "Örnek: girişin sağında, korkuluklu.",
+        "descriptionRequiredError": "Açıklama boş olamaz. Örnek: girişin sağında, korkuluklu.",
+        "descriptionTooLongError": "Açıklama en fazla {{max}} karakter olabilir.",
+        "descriptionCounter": "{{count}} / {{max}}",
+        "summaryBothMissing": "Göndermek için 2 eksik var: en az bir fotoğraf ve açıklama.",
+        "summaryPhotoMissing": "Göndermek için 1 eksik var: en az bir fotoğraf.",
+        "summaryDescriptionMissing": "Göndermek için 1 eksik var: açıklama.",
+        "submit": "Gönder",
+        "submitMissingHint": "Açıklama zorunlu. Eksik alanları görmek için dokunun.",
+        "submitReadyHint": "Noktayı doğrulama için gönderir",
+        "photoImage": "Fotoğraf {{index}} / {{max}}",
+        "photoUploadingSlot": "Fotoğraf {{index}}, yükleniyor",
+        "photoUploaded": "Yüklendi",
+        "photoUploadedSlot": "Fotoğraf {{index}} / {{max}}, yüklendi",
+        "photoFailed": "Yüklenemedi",
+        "photoFailedSlot": "Fotoğraf {{index}} / {{max}}, yüklenemedi",
+        "photoAdded": "Fotoğraf eklendi, {{count}} / {{max}}",
+        "photoRemoved": "Fotoğraf kaldırıldı, {{count}} / {{max}}",
+        "descriptionNearLimit": "Karakter sınırına yaklaşıldı (en fazla {{max}})",
+        "addPhotoMenuHint": "Kamera veya galeri seçeneklerini açar",
+        "sourceMenuLabel": "Fotoğraf kaynağı",
+        "descriptionRemaining": "Sınıra {{count}} karakter kaldı"
+      },
+      "offline": {
+        "banner": "İnternet bağlantısı yok. Bilgileriniz bu cihazda saklandı; bağlantı gelince gönderebilirsiniz.",
+        "retry": "Tekrar dene",
+        "retryHint": "Kaydedilen bilgileri yeniden göndermeyi dener"
+      },
+      "duplicate": {
+        "banner": "Yakında ({{distance}} m) aynı türden bir nokta var: \"{{description}}\". Yine de yeni nokta olarak eklemek ister misiniz?",
+        "confirm": "Yine de ekle",
+        "confirmHint": "Yakın nokta uyarısına rağmen yeni noktayı gönderir"
+      },
+      "success": {
+        "title": "Nokta gönderildi, onay bekliyor",
+        "body": "Teşekkürler. Nokta doğrulanana kadar haritada \"{{status}}\" olarak görünecek ve rota hesabında kullanılmayacak.",
+        "backToMap": "Haritaya dön",
+        "backToMapHint": "Ana harita ekranına döner",
+        "addAnother": "Başka nokta ekle",
+        "addAnotherHint": "Yeni bir nokta eklemek için ilk adıma döner"
+      },
+      "sampleData": {
+        "notice": "Örnek veri modu: nokta sunucuya gönderilmez.",
+        "successTitle": "Deneme tamamlandı, nokta gönderilmedi",
+        "successBody": "Nokta yalnızca bu cihazda, uygulama kapanana kadar örnek veri olarak tutulur. Sunucuya gitmez ve onaya sunulmaz."
+      },
+      "errors": {
+        "nearbyDuplicate": "Bu konumun yakınında aynı türden bir nokta zaten kayıtlı.",
+        "dailyLimitExceeded": "Bugün için en fazla 20 nokta ekleyebilirsiniz. Yarın tekrar deneyin.",
+        "outsideCampus": "Seçilen konum kampüs sınırı dışında. Kampüs içinde bir konum seçin.",
+        "descriptionRequired": "Açıklama zorunludur.",
+        "descriptionTooLong": "Açıklama en fazla 500 karakter olabilir.",
+        "maxPhotosReached": "Bir noktaya en fazla 5 fotoğraf eklenebilir.",
+        "invalidPhoto": "Yalnızca JPEG, PNG veya WebP fotoğraf yüklenebilir.",
+        "submitFailed": "Nokta gönderilemedi. Tekrar deneyin.",
+        "photoTooLarge": "Fotoğraf 5 MB'tan büyük. Daha küçük bir fotoğraf seçin.",
+        "photoUnreadable": "Fotoğraf okunamadı, yeniden seçin.",
+        "partialUpload": "Nokta kaydedildi ama bazı fotoğraflar yüklenemedi. Tekrar denerseniz yalnızca eksik fotoğraflar yüklenir; nokta yeniden oluşturulmaz."
+      },
+      "submitting": "Nokta gönderiliyor, fotoğraflar yükleniyor",
+      "draft": {
+        "title": "Kaydedilmiş taslak var",
+        "body": "Önceki nokta bilgileriniz bu cihazda saklanıyor. Sürdürmek ister misiniz?",
+        "resume": "Sürdür",
+        "resumeHint": "Kaydedilmiş fotoğraf ve açıklamayla devam eder",
+        "discard": "Sil",
+        "discardHint": "Kaydedilmiş taslağı siler ve yeni nokta eklemeye başlar",
+        "photosDropped": "{{count}} fotoğraf cihazda artık bulunamadı ve çıkarıldı. Gerekirse yeniden ekleyin."
+      },
+      "confirmBack": {
+        "title": "Önceki adıma dönülsün mü?",
+        "message": "Bu adımdaki fotoğraf ve açıklama silinir.",
+        "confirm": "Geri dön",
+        "cancel": "Kal"
+      }
     }
   },
   "auth": {
@@ -164,11 +359,31 @@
       "unknown": "İşlem tamamlanamadı. Lütfen tekrar deneyin."
     }
   },
+  "location": {
+    "prePrompt": {
+      "title": "Konumunuzu kullanalım mı?",
+      "purpose": "Haritada nerede olduğunuzu göstermek ve rotayı bulunduğunuz yerden başlatmak için.",
+      "privacy": "Konumunuz yalnızca uygulama açıkken kullanılır ve cihazınızdan ayrılmaz.",
+      "fallback": "İzin vermezseniz harita yine çalışır; başlangıcı listeden seçersiniz.",
+      "grant": "Konum iznini ver",
+      "grantHint": "Sistem konum izni penceresini açar",
+      "notNow": "Şimdi değil",
+      "notNowHint": "Konum izni vermeden haritaya geçer",
+      "servicesDisabled": "Konum izni verildi ama cihazın konum servisi kapalı. Haritayı yine kullanabilirsiniz; konum için cihaz ayarlarından servisi açın.",
+      "error": "Konum izni şu an istenemedi. Haritayı yine kullanabilirsiniz; daha sonra tekrar deneyebilirsiniz."
+    }
+  },
+  "permissions": {
+    "locationWhenInUse": "Sumru, bulunduğunuz yeri haritada göstermek için uygulama açıkken konumunuza erişir. Konumunuz cihazdan ayrılmaz ve arka planda kullanılmaz.",
+    "camera": "Sumru, eklediğiniz erişilebilirlik noktasının fotoğrafını çekmek için kameranıza erişir.",
+    "photos": "Sumru, eklediğiniz erişilebilirlik noktasına fotoğraf seçmek için fotoğraf galerinize erişir."
+  },
   "common": {
     "back": "Geri",
     "backHint": "Önceki ekrana döner",
     "close": "Kapat",
     "closeHint": "Ekranı kapatır",
+    "loading": "Yükleniyor",
     "status": {
       "warning": "Uyarı:",
       "error": "Hata:",
@@ -185,5 +400,243 @@
     "alreadyVoted": "Bu noktaya daha önce oy verdiniz.",
     "notConfigured": "Şu an noktalar gösterilemiyor.",
     "unknown": "Noktalar yüklenemedi. Tekrar deneyin."
+  },
+  "profile": {
+    "title": "Profil ve ayarlar",
+    "routeProfile": "Rota profili",
+    "radioGroupLabel": "Rota profili seçimi",
+    "optionHint": "Rota profili olarak seçer",
+    "soon": "Yakında",
+    "soonA11y": "Yakında, henüz kullanılamıyor",
+    "inactiveNotice": "Bu profil henüz kullanılamıyor. Şimdilik rotalar hareket kısıtlı profiline göre hesaplanır.",
+    "storedNote": "Seçiminiz bu cihazda saklanır.",
+    "options": {
+      "hareket_kisitli": {
+        "name": "Hareket kısıtlı",
+        "description": "Merdivensiz, dik eğimden kaçınan rota"
+      },
+      "gorme_engelli": {
+        "name": "Görme engelli"
+      },
+      "isitme_engelli": {
+        "name": "İşitme engelli"
+      },
+      "basit_mod": {
+        "name": "Basit mod"
+      },
+      "standart": {
+        "name": "Standart"
+      }
+    },
+    "account": "Hesap",
+    "login": "Giriş yap",
+    "loginDescription": "Nokta eklemek için gerekir",
+    "loginHint": "Giriş yapma veya hesap oluşturma ekranını açar",
+    "accountRow": "Hesabım",
+    "accountHint": "Hesap bilgilerini ve çıkış seçeneğini açar",
+    "accountLoading": "Hesap bilgisi yükleniyor",
+    "onboarding": {
+      "title": "Sumru'ya hoş geldiniz",
+      "intro": "Rotaları size göre hazırlayalım. Size en uygun profil hangisi?",
+      "later": "Profili daha sonra ayarlardan değiştirebilirsiniz.",
+      "continue": "Devam",
+      "continueHint": "Seçili profili kaydeder ve haritayı açar",
+      "skip": "Daha sonra",
+      "skipHint": "Soruyu atlar; hareket kısıtlı profili kullanılır"
+    }
+  },
+  "route": {
+    "step": {
+      "start": "{{start}} yakınından başlayın, {{road}} boyunca yaklaşık {{distance}} ilerleyin.",
+      "straight": "{{road}} boyunca düz {{distance}} devam edin.",
+      "turn": "{{turn}} ve {{road}} boyunca {{distance}} ilerleyin.",
+      "arrive": "Hedefe ulaştınız: {{destination}}.",
+      "already_at_destination": "Zaten hedef noktasındasınız: {{destination}}.",
+      "unknown": "{{road}} boyunca {{distance}} ilerleyin.",
+      "ramp": "Erişilebilir rampadan {{distance}} ilerleyin.",
+      "rampNamed": "Erişilebilir rampadan ({{name}}) {{distance}} ilerleyin.",
+      "elevator": "Asansörü kullanın.",
+      "elevatorNamed": "Asansörü kullanın ({{name}}).",
+      "arriveEntrance": "Hedefe ulaştınız: {{destination}}, {{entrance}}.",
+      "arriveEntranceAccess": "Hedefe ulaştınız: {{destination}}, {{entrance}} ({{access}})."
+    },
+    "stairsWarning": "Uyarı: bu bölüm merdiven içerir.",
+    "roadWithName": "{{name}} ({{type}})",
+    "roadWithNameA11y": "{{name}}, {{type}}",
+    "turn": {
+      "straight": "Düz ilerleyin",
+      "slight_right": "Hafif sağa dönün",
+      "right": "Sağa dönün",
+      "sharp_right": "Keskin sağa dönün",
+      "slight_left": "Hafif sola dönün",
+      "left": "Sola dönün",
+      "sharp_left": "Keskin sola dönün",
+      "unknown": "Yönünüzü değiştirin"
+    },
+    "highway": {
+      "footway": "yaya yolu",
+      "pedestrian": "yaya yolu",
+      "path": "yaya yolu",
+      "steps": "merdiven",
+      "service": "servis yolu",
+      "residential": "araç yolu",
+      "living_street": "yaya yolu",
+      "unclassified": "yol",
+      "tertiary": "araç yolu",
+      "track": "servis yolu",
+      "cycleway": "yaya yolu",
+      "yol": "yol",
+      "ramp": "rampa",
+      "elevator": "asansör"
+    },
+    "label": {
+      "start": "Başlangıç noktası",
+      "destination": "Hedef noktası"
+    },
+    "duration": {
+      "lessThanMinute": "1 dakikadan kısa",
+      "minutes": "yaklaşık {{minutes}} dakika",
+      "hours": "yaklaşık {{hours}} saat",
+      "hoursMinutes": "yaklaşık {{hours}} saat {{minutes}} dakika"
+    },
+    "fixtureBanner": "Örnek rota (test verisi)",
+    "error": {
+      "invalid_profile": "Seçilen yürüme profili desteklenmiyor.",
+      "invalid_coordinates": "Başlangıç veya hedef konumu geçersiz.",
+      "campus_not_found": "Kampüs rota verisi şu an kullanılamıyor.",
+      "out_of_campus": "Başlangıç veya hedef kampüs sınırlarının dışında.",
+      "too_far_from_path": "Başlangıç veya hedef, en yakın yaya yoluna çok uzak.",
+      "no_route": "Bu iki nokta arasında erişilebilir rota bulunamadı.",
+      "building_not_found": "Seçilen bina bulunamadı.",
+      "notConfigured": "Şu an rota hesaplanamıyor.",
+      "generic": "Rota hesaplanamadı. Tekrar deneyin.",
+      "poi_not_found": "Seçilen yer bulunamadı."
+    },
+    "slope": "Eğim yüzde {{value}}.",
+    "entry": {
+      "where": "Nereye?",
+      "whereHint": "Rota için hedef listesini açar",
+      "toHere": "Buraya rota",
+      "toHereHint": "Bu noktaya rota için başlangıç seçimini açar",
+      "whereA11y": "Nereye? Rota bul",
+      "pointName": "{{type}}: {{description}}"
+    },
+    "profileLine": {
+      "label": "Profil: {{name}}",
+      "change": "Değiştir",
+      "changeHint": "Profil ekranını açar; seçiminizi buradan değiştirebilirsiniz",
+      "a11y": "Rota profili: {{name}}",
+      "changeA11y": "Profili değiştir",
+      "unsupported": "Seçtiğiniz profil henüz rota için desteklenmiyor; merdivensiz rota gösteriliyor."
+    },
+    "kind": {
+      "building": "Bina",
+      "entrance": "Giriş",
+      "entranceAccessible": "Erişilebilir giriş",
+      "poi": "Yer",
+      "point": "Erişilebilirlik noktası",
+      "location": "Konum"
+    },
+    "category": {
+      "academic": "Akademik",
+      "administrative": "İdari",
+      "library": "Kütüphane",
+      "dining": "Yemek",
+      "social": "Sosyal alanlar",
+      "health": "Sağlık",
+      "sports": "Spor",
+      "transit": "Ulaşım",
+      "parking": "Otopark",
+      "other": "Diğer"
+    },
+    "destination": {
+      "title": "Nereye gideceksiniz?",
+      "searchLabel": "Hedef ara",
+      "searchPlaceholder": "Bina veya yer adı yazın",
+      "searchHint": "Yazdıkça sonuçlar listelenir",
+      "clear": "Aramayı temizle",
+      "clearHint": "Arama kutusunu boşaltır ve tüm hedefleri gösterir",
+      "results": "{{count}} sonuç",
+      "noResults": "\"{{query}}\" için sonuç yok. Aramayı temizleyin ya da listeden bir hedef seçin.",
+      "empty": "Seçilebilecek hedef yok.",
+      "sectionBuildings": "Binalar",
+      "sectionPlaces": "Yerler",
+      "itemLabel": "{{name}}, {{kind}}",
+      "loading": "Hedefler yükleniyor",
+      "listed": "{{count}} hedef listelendi"
+    },
+    "start": {
+      "title": "Nereden başlayacaksınız?",
+      "destinationLine": "Hedef: {{name}}",
+      "radioGroup": "Başlangıç yeri",
+      "here": "Bulunduğum yer",
+      "hereDescription": "Konumunuz kullanılır",
+      "hereDeniedReason": "Konum izni verilmediği için kullanılamıyor. Listeden bir başlangıç seçin.",
+      "hereServicesReason": "Konum servisi kapalı olduğu için kullanılamıyor. Listeden bir başlangıç seçin.",
+      "herePendingReason": "Konum izni bekleniyor.",
+      "hereErrorReason": "Konum şu an alınamıyor. Listeden bir başlangıç seçin.",
+      "hereUndeterminedReason": "Konum izni henüz verilmedi. Listeden bir başlangıç seçin.",
+      "bannerDenied": "Konum izni kapalı. Başlangıcı listeden seçebilirsiniz.",
+      "bannerUndetermined": "Konum izni henüz verilmedi. Başlangıcı listeden seçebilirsiniz.",
+      "bannerServicesDisabled": "Konum servisi kapalı. Başlangıcı listeden seçebilirsiniz.",
+      "loading": "Başlangıç yerleri yükleniyor",
+      "submit": "Rotayı göster",
+      "submitHint": "Seçtiğiniz başlangıçtan hedefe rotayı hesaplar",
+      "submitNeedsSelection": "Önce bir başlangıç seçin",
+      "sameAsDestination": "Hedefle aynı",
+      "sectionTransit": "Duraklar",
+      "sectionParking": "Otoparklar"
+    },
+    "result": {
+      "title": "Rota",
+      "loading": "Rota hesaplanıyor",
+      "locating": "Konumunuz alınıyor",
+      "locateFailed": "Konumunuz alınamadı. Başka bir başlangıç seçin.",
+      "mapLabel": "Rota haritası. Başlangıçtan hedefe çizgi gösteriliyor.",
+      "startMarker": "Başlangıç: {{name}}",
+      "endMarker": "Hedef: {{name}}",
+      "summary": "{{distance}} · {{duration}} · {{steps}}",
+      "summaryA11y": "Toplam {{distance}}, {{duration}}, {{steps}}",
+      "stepCount": "{{count}} adım",
+      "fromTo": "Başlangıç: {{from}}. Bitiş: {{to}}.",
+      "firstStep": "İlk adım",
+      "showSteps": "Adımları göster",
+      "showStepsHint": "Rotanın yazılı adım listesini açar",
+      "changeStart": "Başka başlangıç seç",
+      "changeStartHint": "Başlangıç seçimine döner",
+      "changeDestination": "Hedefi değiştir",
+      "changeDestinationHint": "Hedef listesine döner",
+      "noRouteTitle": "Erişilebilir rota bulunamadı",
+      "errorTitle": "Rota hesaplanamadı",
+      "alreadyThere": "Zaten hedefin yanındasınız.",
+      "stairsNotice": "Bu rota merdiven içerir.",
+      "missing": "Rota için hedef ve başlangıç gerekli. Hedef listesinden başlayın.",
+      "mapLabelEmpty": "Rota haritası",
+      "ready": "Rota hazır: {{summary}}. İlk adım: {{step}}",
+      "readyNoStep": "Rota hazır: {{summary}}",
+      "toggleShow": "Ayrıntıları göster",
+      "toggleShowHint": "Rota ayrıntılarını ve diğer seçenekleri açar",
+      "toggleHide": "Ayrıntıları gizle",
+      "toggleHideHint": "Rota ayrıntılarını daraltır",
+      "alreadyThereSteps": "Zaten hedeftesiniz; gösterilecek adım yok."
+    },
+    "steps": {
+      "title": "Rota adımları",
+      "stepOf": "Adım {{n}}, toplam {{total}}: {{text}}",
+      "number": "Adım {{n}}",
+      "stairs": "Uyarı",
+      "stairsA11y": "Uyarı: merdiven",
+      "showOnMap": "Haritada göster",
+      "showOnMapHint": "Rota haritasına döner",
+      "listLabel": "Yazılı adımlar",
+      "summary": "{{distance}} · {{duration}} · {{steps}}",
+      "titleFor": "{{name}}: rota adımları"
+    },
+    "entranceAccessible": "erişilebilir giriş",
+    "entranceNotAccessible": "erişilebilir olmayan giriş",
+    "arriveFeature": {
+      "ramp": "Girişe rampayla ulaşılır.",
+      "elevator": "Girişe asansörle ulaşılır."
+    }
   }
 }

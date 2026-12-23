@@ -50,22 +50,41 @@ export const colors = {
     surface: '#ffffff',
     subtle: '#f5f7fa',
     inverse: '#121a2b',
+    selected: '#e3ecf9',
+    muted: '#f3f4f8',
   },
 } as const;
 
 export const stroke = { default: 1, strong: 2, focus: 3 } as const;
 
-export const radius = { md: 8 } as const;
+export const radius = { sm: 3, md: 8, lg: 16 } as const;
 
 export const size = {
   mapControl: 48,
   control: 52,
+  minAction: 44,
 } as const;
 
-export const space = { 1: 4, 2: 8, 3: 12, 4: 16 } as const;
+export const space = { 1: 4, 2: 8, 3: 12, 4: 16, 5: 24, 6: 48 } as const;
 
 export const typography = {
+  // Başlık/XL 28/34 700
+  headingXl: { fontSize: 28, lineHeight: 34, fontWeight: '700' },
+  // Başlık/M 20/26 600
+  headingM: { fontSize: 20, lineHeight: 26, fontWeight: '600' },
+  // Gövde/L 17/24 400
+  bodyL: { fontSize: 17, lineHeight: 24, fontWeight: '400' },
+  // Gövde/L vurgulu 17/24 600
+  bodyLStrong: { fontSize: 17, lineHeight: 24, fontWeight: '600' },
+  // Gövde/M 15/20 400
+  bodyM: { fontSize: 15, lineHeight: 20, fontWeight: '400' },
+  // Etiket/Düğme 17/22 600
+  button: { fontSize: 17, lineHeight: 22, fontWeight: '600' },
   // Etiket/Küçük 15/20 600
+  // Başlık 22/28 700
+  title: { fontSize: 22, lineHeight: 28, fontWeight: '700' },
+  // Gövde 16/22 400
+  body: { fontSize: 16, lineHeight: 22, fontWeight: '400' },
   label: { fontSize: 15, lineHeight: 20, fontWeight: '600' },
   // Not 14/18 400
   note: { fontSize: 14, lineHeight: 18, fontWeight: '400' },

@@ -1,11 +1,15 @@
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import * as Location from 'expo-location';
 import React, { StrictMode, type ReactNode } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Linking } from 'react-native';
 
-import { useForegroundLocationStatus } from '@/location/useForegroundLocationStatus';
+import {
+  openAppSettings,
+  requestForegroundLocationPermission,
+  useForegroundLocationStatus,
+} from '@/location/useForegroundLocationStatus';
 
-// Not: expo-location ve AppState taklittir; testler hook'un doğru çağrıları yaptığını ve
+// Not: expo-location, AppState ve Linking taklittir; testler hook'un doğru çağrıları yaptığını ve
 // durum eşlemesini sınar. Gerçek izin penceresi ve ayarlardan dönüş cihazda doğrulanmadı.
 
 const getPermission = jest.mocked(Location.getForegroundPermissionsAsync);
@@ -36,37 +40,32 @@ beforeEach(() => {
 const strict = ({ children }: { children: ReactNode }) => <StrictMode>{children}</StrictMode>;
 
 describe('useForegroundLocationStatus', () => {
-  it('izin hiç sorulmamışsa StrictMode çift effect altında da tek istek yapar', async () => {
-    getPermission.mockResolvedValue(permission('undetermined', false));
-    requestPermission.mockResolvedValue(permission('granted', true));
+  it('izin hiç sorulmamışsa kendiliğinden sistem penceresi açmaz, undetermined döner (StrictMode tek kontrol)', async () => {
+    getPermission.mockResolvedValue(permission('undetermined', false, true));
 
     const { result } = await renderHook(() => useForegroundLocationStatus(), { wrapper: strict });
 
-    await waitFor(() => expect(result.current).toBe('granted'));
-    expect(requestPermission).toHaveBeenCalledTimes(1);
-  });
-
-  it.each([
-    ['granted', true, true],
-    ['denied', false, true],
-    ['denied', false, false],
-    ['undetermined', false, false],
-  ])('durum %s (granted=%s, canAskAgain=%s) iken izin istemez', async (status, granted, can) => {
-    getPermission.mockResolvedValue(permission(status, granted, can));
-
-    const { result } = await renderHook(() => useForegroundLocationStatus());
-
-    await waitFor(() => expect(result.current).not.toBe('pending'));
+    await waitFor(() => expect(result.current).toBe('undetermined'));
+    expect(getPermission).toHaveBeenCalledTimes(1);
     expect(requestPermission).not.toHaveBeenCalled();
   });
 
-  it('izin reddedilmişse denied döner', async () => {
-    getPermission.mockResolvedValue(permission('denied', false, false));
+  it.each([
+    ['granted', true, true, 'granted'],
+    ['denied', false, true, 'denied'],
+    ['denied', false, false, 'denied'],
+    ['undetermined', false, false, 'denied'],
+  ] as const)(
+    'durum %s (granted=%s, canAskAgain=%s) iken %s döner ve izin istemez',
+    async (status, granted, can, expected) => {
+      getPermission.mockResolvedValue(permission(status, granted, can));
 
-    const { result } = await renderHook(() => useForegroundLocationStatus());
+      const { result } = await renderHook(() => useForegroundLocationStatus());
 
-    await waitFor(() => expect(result.current).toBe('denied'));
-  });
+      await waitFor(() => expect(result.current).toBe(expected));
+      expect(requestPermission).not.toHaveBeenCalled();
+    },
+  );
 
   it('konum servisi kapalıyken servicesDisabled, hata durumunda error döner (ayrı sonuçlar)', async () => {
     getPermission.mockResolvedValue(permission('granted', true));
@@ -77,6 +76,23 @@ describe('useForegroundLocationStatus', () => {
     getPermission.mockRejectedValue(new Error('hata'));
     const second = await renderHook(() => useForegroundLocationStatus());
     await waitFor(() => expect(second.result.current).toBe('error'));
+  });
+
+  it('requestForegroundLocationPermission çağrılınca dinleyen hook anında güncellenir', async () => {
+    getPermission.mockResolvedValue(permission('undetermined', false, true));
+    requestPermission.mockResolvedValue(permission('granted', true));
+
+    const { result } = await renderHook(() => useForegroundLocationStatus());
+    await waitFor(() => expect(result.current).toBe('undetermined'));
+
+    let next: string | undefined;
+    await act(async () => {
+      next = await requestForegroundLocationPermission();
+    });
+
+    expect(next).toBe('granted');
+    expect(result.current).toBe('granted');
+    expect(requestPermission).toHaveBeenCalledTimes(1);
   });
 
   it('uygulama tekrar aktif olunca durumu yeniden kontrol eder', async () => {
@@ -97,7 +113,6 @@ describe('useForegroundLocationStatus', () => {
   });
 
   it('unmount sonrası bekleyen sonuç durumu değiştirmez ve dinleyici kaldırılır', async () => {
-    // React unmount sonrası setState için uyarı vermez; bu yüzden useState ayarlayıcısı izlenir.
     const setterCalls: unknown[] = [];
     const realUseState = React.useState;
     jest.spyOn(React, 'useState').mockImplementation(((initial: unknown) => {
@@ -122,43 +137,34 @@ describe('useForegroundLocationStatus', () => {
     expect(removeListener).toHaveBeenCalledTimes(1);
   });
 
-  it('kontrol: unmount edilmezse aynı izleme düzeneği setState çağrısını yakalar', async () => {
-    const setterCalls: unknown[] = [];
-    const realUseState = React.useState;
-    jest.spyOn(React, 'useState').mockImplementation(((initial: unknown) => {
-      const [value, setter] = realUseState(initial);
-      const spied = (next: unknown) => {
-        setterCalls.push(next);
-        (setter as (v: unknown) => void)(next);
-      };
-      return [value, spied];
-    }) as never);
-    getPermission.mockResolvedValue(permission('granted', true));
+  it('kontrol sürerken AppState active gelirse toplam getPermission sayısı 1 kalır', async () => {
+    let resolveCheck: (p: Location.LocationPermissionResponse) => void = () => {};
+    getPermission.mockReturnValue(new Promise((r) => (resolveCheck = r)));
 
     const { result } = await renderHook(() => useForegroundLocationStatus());
-    await waitFor(() => expect(result.current).toBe('granted'));
-
-    expect(setterCalls).toContain('granted');
-  });
-
-  it('izin isteği beklerken AppState active gelirse toplam istek sayısı 1 kalır', async () => {
-    getPermission.mockResolvedValue(permission('undetermined', false));
-    let resolveRequest: (p: Location.LocationPermissionResponse) => void = () => {};
-    requestPermission.mockReturnValue(new Promise((r) => (resolveRequest = r)));
-
-    const { result } = await renderHook(() => useForegroundLocationStatus());
-    await waitFor(() => expect(requestPermission).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(getPermission).toHaveBeenCalledTimes(1));
 
     await act(async () => {
       appStateHandler?.('active');
     });
-    expect(requestPermission).toHaveBeenCalledTimes(1);
+    expect(getPermission).toHaveBeenCalledTimes(1);
     expect(result.current).toBe('pending');
 
     await act(async () => {
-      resolveRequest(permission('granted', true));
+      resolveCheck(permission('granted', true));
     });
     await waitFor(() => expect(result.current).toBe('granted'));
-    expect(requestPermission).toHaveBeenCalledTimes(1);
+    expect(getPermission).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('openAppSettings', () => {
+  it('Linking.openSettings çağırır ve hata durumunda false döner', async () => {
+    const spy = jest.spyOn(Linking, 'openSettings').mockResolvedValue();
+    expect(await openAppSettings()).toBe(true);
+    expect(spy).toHaveBeenCalledTimes(1);
+
+    spy.mockRejectedValueOnce(new Error('açılamadı'));
+    expect(await openAppSettings()).toBe(false);
   });
 });

@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useState, type Ref } from 'react';
 import {
   Pressable,
   StyleSheet,
   type PressableProps,
   type StyleProp,
+  type HostInstance,
   type ViewStyle,
 } from 'react-native';
 
@@ -11,6 +12,8 @@ import { colors } from '@/theme/tokens';
 
 interface FocusPressableProps extends Omit<PressableProps, 'style'> {
   style?: StyleProp<ViewStyle>;
+  /** React 19: ref düz prop olarak gelir ve Pressable'a iletilir (ekran okuyucu odağı için). */
+  ref?: Ref<HostInstance>;
 }
 
 // Pressable + basılı (zemin değişir) ve odaklı (kalın dış çizgi; klavye/anahtar kontrolü) durum

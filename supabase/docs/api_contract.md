@@ -240,7 +240,7 @@ Aşağıdaki tablolarda `lat` ve `lng` sütunları `DOUBLE PRECISION GENERATED A
 
 | Postgres `code` | `details` / Kaynak | İstemci Davranışı (i18n anahtarıyla gösterilir) |
 |---|---|---|
-| `23514` | `enforce_point_within_campus` tetikleyicisi | Seçilen konum kampüs sınırı dışında; kullanıcıya kampüs içi konum seçmesi bildirilir. |
+| `23514` | `point.error.outside_campus` (`enforce_point_within_campus` tetikleyicisi) | Seçilen konum kampüs sınırı dışında; kullanıcıya kampüs içi konum seçmesi bildirilir. Eşleme `details` anahtarıyla yapılır: tetikleyici adı yanıtta yer almaz. |
 | `23514` | `point.error.description_required` / `description_too_long` | Açıklama boş olamaz (1–500 karakter). |
 | `23514` | `photo.error.max_photos_reached` / `invalid_extension` / `invalid_folder` | Nokta başına en fazla 5 fotoğraf; yalnızca JPEG/PNG/WebP. |
 | `23514` | `prevent_verification_target_change` | Oy kaydında `point_id`/`user_id` değiştirilemez. |

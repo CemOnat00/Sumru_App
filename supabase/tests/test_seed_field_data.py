@@ -142,5 +142,89 @@ class SeedFieldDataTests(unittest.TestCase):
             self.assertEqual(content.count("INSERT INTO public.pois"), 5)
 
 
+    def test_load_entrances_template_and_bool_words(self) -> None:
+        entrances = sfd.load_entrances(SCRIPTS_DIR / "templates" / "entrances.example.csv")
+        self.assertEqual(len(entrances), 2)
+        self.assertEqual(entrances[0].building_code, "KTU-EEMBM")
+        self.assertTrue(entrances[0].is_main and entrances[0].is_accessible)
+        self.assertFalse(entrances[1].is_main or entrances[1].is_accessible)
+        for word, expected in [("Evet", True), ("1", True), ("true", True), ("hayır", False), ("", False)]:
+            self.assertIs(sfd._parse_bool(word, "is_main", "t"), expected)
+        with self.assertRaises(ValueError):
+            sfd._parse_bool("belki", "is_main", "t")
+
+    def test_rejects_bad_entrance_rows(self) -> None:
+        bad_rows = [
+            "KTU-EEMBM,,40.99,39.77,evet,evet,",  # etiket yok
+            ",Giriş,40.99,39.77,evet,evet,",  # bina kodu yok
+            "KTU-EEMBM,Giriş,abc,39.77,evet,evet,",  # koordinat bozuk
+            "KTU-EEMBM,Giriş,40.99,39.77,belki,evet,",  # boolean bozuk
+        ]
+        header = "building_code,label,lat,lng,is_main,is_accessible,description\n"
+        for row in bad_rows:
+            with tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "e.csv"
+                path.write_text(header + row + "\n", encoding="utf-8")
+                with self.assertRaises(ValueError, msg=row):
+                    sfd.load_entrances(path)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "dup.csv"
+            path.write_text(
+                header + "KTU-EEMBM,Giriş,40.99,39.77,evet,evet,\n" * 2, encoding="utf-8"
+            )
+            with self.assertRaisesRegex(ValueError, "aynı bina ve etiketle"):
+                sfd.load_entrances(path)
+
+    def test_poi_entrance_label_requires_building_code(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "p.csv"
+            path.write_text(
+                "name,category,lat,lng,building_code,entrance_label\n"
+                "Amfi 1,academic,40.99,39.77,,Ana Giriş\n",
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "building_code"):
+                sfd.load_pois(path)
+
+    def test_generate_sql_upserts_entrances_before_pois_and_links_named_entrance(self) -> None:
+        entrances = sfd.load_entrances(SCRIPTS_DIR / "templates" / "entrances.example.csv")
+        pois = [
+            sfd.SeedPoi(
+                name="Amfi D-1",
+                category="academic",
+                lat=40.9928,
+                lng=39.7751,
+                building_code="KTU-EEMBM",
+                entrance_label="EEM/BM İkincil Giriş (3. Kat)",
+            ),
+            sfd.SeedPoi(name="Ana Kapı", category="other", lat=40.995, lng=39.768),
+        ]
+        sql = sfd.generate_seed_sql([], pois, entrances=entrances, reset=True)
+
+        self.assertLess(sql.index("UPDATE public.building_entrances"), sql.index("INSERT INTO public.pois"))
+        self.assertEqual(sql.count("INSERT INTO public.building_entrances"), 2)
+        self.assertIn("RAISE EXCEPTION 'Bina bulunamadı: %', 'KTU-EEMBM';", sql)
+        self.assertIn("label = 'EEM/BM İkincil Giriş (3. Kat)';", sql)
+        self.assertIn("RAISE EXCEPTION 'Giriş bulunamadı: % / %'", sql)
+        # --reset girişleri silmez (rota düğümleri girişlere bağlı).
+        self.assertNotIn("DELETE FROM public.building_entrances", sql)
+
+    def test_cli_entrances_only(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out_sql = Path(tmp) / "e.sql"
+            rc = sfd.main(
+                [
+                    "--entrances",
+                    str(SCRIPTS_DIR / "templates" / "entrances.example.csv"),
+                    "--sql-out",
+                    str(out_sql),
+                ]
+            )
+            self.assertEqual(rc, 0)
+            self.assertEqual(
+                out_sql.read_text(encoding="utf-8").count("UPDATE public.building_entrances"), 2
+            )
+
 if __name__ == "__main__":
     unittest.main()

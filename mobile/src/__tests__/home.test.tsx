@@ -1,15 +1,20 @@
-import { act, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import * as Location from 'expo-location';
-import { AccessibilityInfo, Platform } from 'react-native';
+import { AccessibilityInfo, Dimensions, Platform } from 'react-native';
 
 import HomeScreen from '@/app/index';
+import { ANNOUNCE_DELAY_MS } from '@/a11y/announce';
 import tr from '@/i18n/locales/tr.json';
 import { fetchPointsInBbox } from '@/points/api';
 import { SAMPLE_POINT_ROWS } from '@/points/sample-points';
 import { createWrapper } from '@/test/query-wrapper';
 
 const mockPush = jest.fn();
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
+let mockSearchParams: Record<string, string> = {};
+jest.mock('expo-router', () => ({
+  useRouter: () => ({ push: mockPush }),
+  useLocalSearchParams: () => mockSearchParams,
+}));
 jest.mock('@/points/api', () => ({ fetchPointsInBbox: jest.fn() }));
 const fetchPoints = jest.mocked(fetchPointsInBbox);
 
@@ -46,6 +51,7 @@ function findNode(root: unknown, pred: (n: Json) => boolean): Json | null {
 }
 
 beforeEach(() => {
+  mockSearchParams = {};
   getPermission.mockReset();
   requestPermission.mockReset();
   servicesEnabled.mockReset();
@@ -110,16 +116,21 @@ describe('HomeScreen', () => {
     expect(labelIndex).toBeLessThan(mapIndex);
   });
 
-  it('mesaj yokken canlı bölge sarmalayıcısı bağlı ve boştur (Android)', async () => {
+  it('mesaj yokken şerit ve canlı bölge yoktur (Android)', async () => {
     jest.replaceProperty(Platform, 'OS', 'android');
     await render(<HomeScreen />, { wrapper: createWrapper() });
     await waitFor(() =>
       expect(screen.getByTestId('mock-map-view').props.showsUserLocation).toBe(true),
     );
 
-    const live = findNode(screen.toJSON(), (n) => n.props.accessibilityLiveRegion === 'polite');
-    expect(live).not.toBeNull();
-    expect(childNodes(live as Json)).toHaveLength(0);
+    expect(screen.queryByTestId('location-notice')).toBeNull();
+    // Odak duyurusu kapsayıcısı (T-58) Android'de hep bağlı kalır; mesaj yokken içi boştur.
+    expect(
+      findNode(
+        screen.toJSON(),
+        (n) => n.props.accessibilityLiveRegion != null && childNodes(n).length > 0,
+      ),
+    ).toBeNull();
   });
 
   it('üst kaplamada ScrollView dokunuşları engellemez (box-none)', async () => {
@@ -200,8 +211,12 @@ describe('HomeScreen', () => {
       const text = await screen.findByText(tr.map.location.denied);
       // Duyuru ekran geçişiyle çakışmasın diye gecikmeli gelir.
       expect(locationAnnounces()).toHaveLength(0);
-      await waitFor(() => expect(locationAnnounces()).toHaveLength(1));
-      expect(announce).toHaveBeenCalledWith(tr.map.location.denied);
+      await waitFor(() => expect(locationAnnounces()).toHaveLength(1), {
+        timeout: ANNOUNCE_DELAY_MS * 6,
+      });
+      expect(announce).toHaveBeenCalledWith(
+        `${tr.common.status.warning} ${tr.map.location.denied}`,
+      );
       expect(screen.queryByRole('alert', { name: tr.map.location.denied })).toBeNull();
       let node: typeof text.parent = text;
       while (node) {
@@ -219,7 +234,13 @@ describe('HomeScreen', () => {
 
       expect(await screen.findByText(tr.map.location.servicesDisabled)).toBeTruthy();
       expect(screen.queryByText(tr.map.location.error)).toBeNull();
-      await waitFor(() => expect(announce).toHaveBeenCalledWith(tr.map.location.servicesDisabled));
+      await waitFor(
+        () =>
+          expect(announce).toHaveBeenCalledWith(
+            `${tr.common.status.warning} ${tr.map.location.servicesDisabled}`,
+          ),
+        { timeout: ANNOUNCE_DELAY_MS * 6 },
+      );
       expect(screen.getByTestId('mock-map-view').props.showsUserLocation).toBe(false);
     });
 
@@ -229,32 +250,41 @@ describe('HomeScreen', () => {
 
       expect(await screen.findByText(tr.map.location.error)).toBeTruthy();
       expect(screen.queryByText(tr.map.location.servicesDisabled)).toBeNull();
-      await waitFor(() => expect(announce).toHaveBeenCalledWith(tr.map.location.error));
+      await waitFor(
+        () =>
+          expect(announce).toHaveBeenCalledWith(
+            `${tr.common.status.error} ${tr.map.location.error}`,
+          ),
+        { timeout: ANNOUNCE_DELAY_MS * 6 },
+      );
     });
   });
 
   describe('konum durumu (Android)', () => {
     beforeEach(() => jest.replaceProperty(Platform, 'OS', 'android'));
 
-    it('mesaj yalnızca accessibilityLiveRegion=polite içinde görünür; announce ve role=alert yok', async () => {
+    it('uyarı metni tek bir polite canlı bölgenin (StatusBanner kapsayıcısı) içindedir; announce ve role=alert yok', async () => {
       getPermission.mockResolvedValue(response(false, 'denied', false));
       await render(<HomeScreen />, { wrapper: createWrapper() });
 
       const text = await screen.findByText(tr.map.location.denied);
       expect(announce).not.toHaveBeenCalled();
       expect(screen.queryByRole('alert', { name: tr.map.location.denied })).toBeNull();
-      let node: typeof text.parent = text;
-      let inLive = false;
-      while (node) {
-        if (node.props.accessibilityLiveRegion === 'polite') inLive = true;
-        node = node.parent;
+      // Ortak StatusBanner: hep bağlı kapsayıcı polite canlı bölgedir; tek bir canlı bölge olmalı.
+      const liveRegions: unknown[] = [];
+      let parent: typeof text.parent = text.parent;
+      while (parent) {
+        if (parent.props.accessibilityLiveRegion !== undefined) {
+          liveRegions.push(parent.props.accessibilityLiveRegion);
+        }
+        parent = parent.parent;
       }
-      expect(inLive).toBe(true);
+      expect(liveRegions).toEqual(['polite']);
       expect(screen.getByTestId('mock-map-view').props.showsUserLocation).toBe(false);
     });
   });
 
-  it('üst kartlarda okuma sırası: başlık, "Listede gör", sonra durum kartları', async () => {
+  it('üst kartlarda okuma sırası: başlık, durum kartları (O1), sonra "Listede gör"', async () => {
     getPermission.mockResolvedValue(response(false, 'denied', false));
     await render(<HomeScreen />, { wrapper: createWrapper() });
 
@@ -263,8 +293,8 @@ describe('HomeScreen', () => {
     const title = texts.indexOf(tr.home.title);
     const list = texts.indexOf(tr.points.list.open);
     expect(title).toBeGreaterThanOrEqual(0);
-    expect(list).toBeGreaterThan(title);
-    expect(texts.indexOf(tr.map.location.denied)).toBeGreaterThan(list);
+    expect(texts.indexOf(tr.map.location.denied)).toBeGreaterThan(title);
+    expect(list).toBeGreaterThan(texts.indexOf(tr.map.location.denied));
   });
 
   it('"Listede gör" üst kaplamada durur, haritanın alt çocuklarında değildir', async () => {
@@ -279,5 +309,95 @@ describe('HomeScreen', () => {
     expect(button.props.accessibilityLabel).toBe(tr.points.list.open);
     // Düğme tek yerde (üst kaplama); haritanın alt alanında ikinci bir kopya yok.
     expect(screen.getAllByTestId('open-points-list')).toHaveLength(1);
+  });
+
+  it('"Profil" düğmesi üst kaplamada, "Listede gör"den sonra; basınca profil ekranını açar', async () => {
+    await render(<HomeScreen />, { wrapper: createWrapper() });
+
+    const overlay = findNode(screen.toJSON(), (n) => n.props.testID === 'home-overlay') as Json;
+    expect(findNode(overlay, (n) => n.props.testID === 'open-profile')).not.toBeNull();
+    const ids: string[] = [];
+    const walk = (n: unknown) => {
+      if (!n || typeof n === 'string') return;
+      const node = n as Json;
+      const id = node.props?.testID;
+      if (id === 'open-points-list' || id === 'open-profile') ids.push(id);
+      childNodes(node).forEach(walk);
+    };
+    walk(overlay);
+    expect(ids).toEqual(['open-points-list', 'open-profile']);
+    const button = screen.getByTestId('open-profile');
+    expect(button.props.accessibilityRole).toBe('button');
+    expect(button.props.accessibilityLabel).toBe(tr.home.profileOpen);
+    await fireEvent.press(button);
+    expect(mockPush).toHaveBeenCalledWith('/profile');
+  });
+
+  it('"Nereye?" birincil düğmesi başlıktan hemen sonra, "Listede gör"den önce; hedef listesini açar', async () => {
+    await render(<HomeScreen />, { wrapper: createWrapper() });
+
+    const overlay = findNode(screen.toJSON(), (n) => n.props.testID === 'home-overlay') as Json;
+    const ids: string[] = [];
+    const walk = (n: unknown) => {
+      if (!n || typeof n === 'string') return;
+      const node = n as Json;
+      const id = node.props?.testID;
+      if (id === 'open-route' || id === 'open-points-list' || id === 'open-profile') ids.push(id);
+      childNodes(node).forEach(walk);
+    };
+    walk(overlay);
+    expect(ids).toEqual(['open-route', 'open-points-list', 'open-profile']);
+    const button = screen.getByTestId('open-route');
+    expect(button.props.accessibilityRole).toBe('button');
+    expect(button.props.accessibilityLabel).toBe(tr.route.entry.whereA11y);
+    expect(button.props.accessibilityHint).toBe(tr.route.entry.whereHint);
+    await fireEvent.press(button);
+    expect(mockPush).toHaveBeenCalledWith('/route/destination');
+  });
+});
+
+describe('HomeScreen büyük yazı ve kart sırası (O1)', () => {
+  const original = Dimensions.get('window');
+  const setFontScale = (fontScale: number) =>
+    Dimensions.set({ window: { ...original, fontScale }, screen: Dimensions.get('screen') });
+  afterEach(() => setFontScale(original.fontScale));
+
+  const maxHeightOf = () => {
+    const scroll = findNode(screen.toJSON(), (n) => n.props.testID === 'home-overlay');
+    const inner = findNode(
+      childNodes(scroll as Json),
+      (n) => (n.props.style as { maxHeight?: number } | undefined)?.maxHeight !== undefined,
+    ) as Json;
+    return (inner.props.style as { maxHeight: number }).maxHeight;
+  };
+
+  it('fontScale 1,5 üstünde üst alan oranı 0,6; altında 0,4', async () => {
+    const height = Dimensions.get('window').height;
+    setFontScale(1);
+    fetchPoints.mockResolvedValue([...SAMPLE_POINT_ROWS]);
+    await render(<HomeScreen />, { wrapper: createWrapper() });
+    expect(maxHeightOf()).toBeCloseTo(height * 0.4);
+    await screen.unmount();
+
+    setFontScale(2);
+    await render(<HomeScreen />, { wrapper: createWrapper() });
+    expect(maxHeightOf()).toBeCloseTo(height * 0.6);
+  });
+
+  it('hata kartı düğmelerden önce gelir', async () => {
+    fetchPoints.mockRejectedValue(new Error('x'));
+    await render(<HomeScreen />, { wrapper: createWrapper() });
+    await screen.findByTestId('map-points-error');
+
+    const order: string[] = [];
+    const walk = (n: unknown) => {
+      if (!n || typeof n === 'string') return;
+      const node = n as Json;
+      const id = node.props?.testID;
+      if (id === 'map-points-error' || id === 'open-route') order.push(id as string);
+      childNodes(node).forEach(walk);
+    };
+    walk(findNode(screen.toJSON(), (n) => n.props.testID === 'home-overlay'));
+    expect(order).toEqual(['map-points-error', 'open-route']);
   });
 });

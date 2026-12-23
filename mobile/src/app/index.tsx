@@ -1,12 +1,13 @@
 import * as Location from 'expo-location';
+import { Redirect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ScrollView,
   type ScrollViewInstance,
   StyleSheet,
-  Platform,
   type LayoutChangeEvent,
+  Platform,
   Text,
   useWindowDimensions,
   View,
@@ -16,38 +17,86 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useDelayedAnnounce } from '@/a11y/announce';
 import { useAuth } from '@/auth/AuthContext';
 import { ActionButton } from '@/components/ActionButton';
+import { FormButton } from '@/components/FormButton';
 import { MapControls, SumruMap, type MapRegion, type SumruMapHandle } from '@/components/map';
+import { SampleDataNotice } from '@/components/SampleDataNotice';
 import { StateMessage } from '@/components/StateMessage';
+import { StatusBanner, type StatusBannerVariant } from '@/components/StatusBanner';
+import { FOCUS_MAX_DELTA } from '@/config/campus';
 import { DEFAULT_REGION } from '@/config/default-region';
-import { useForegroundLocationStatus } from '@/location/useForegroundLocationStatus';
-import type { LocationStatus } from '@/location/useForegroundLocationStatus';
+import { hasSeenLocationPrompt, onLocationPromptSeen } from '@/location/prompt-storage';
+import {
+  locationMessageKey,
+  openAppSettings,
+  useForegroundLocationStatus,
+} from '@/location/useForegroundLocationStatus';
+import { parseFocusParams } from '@/navigation/focus-params';
 import { useGuardedPush } from '@/navigation/useGuardedPush';
 import { errorMessageKey } from '@/points/errors';
 import { usePointsInBbox } from '@/points/hooks';
 import { toMapMarkers } from '@/points/to-map-markers';
-import { colors, space, stroke } from '@/theme/tokens';
+import { useProfile } from '@/profile/ProfileProvider';
+import { colors, space } from '@/theme/tokens';
 
 const OVERLAY_MAX_HEIGHT_RATIO = 0.4;
+// Büyük yazıda (fontScale > 1,5) üst alan 0,6'ya kadar büyür; harita yine görünür kalır.
+const LARGE_FONT_SCALE = 1.5;
+const OVERLAY_MAX_HEIGHT_RATIO_LARGE = 0.6;
 // WCAG 1.4.4: gövde metni %200'e kadar büyüyebilmeli; taşmayı ScrollView + maxHeight karşılar.
 const BODY_MAX_FONT_SCALE = 2;
 const TITLE_MAX_FONT_SCALE = 1.3;
-// "Konumuma git" bilgi kartı: vurgu süresi ve (izin beklerken) kartın ekranda kalma süresi.
+// "Konumuma git" bilgi kartı: vurgu süresi.
 const HIGHLIGHT_MS = 1500;
-const PENDING_NOTICE_MS = 4000;
 
-function locationMessageKey(status: LocationStatus) {
-  if (status === 'denied') return 'map.location.denied';
-  if (status === 'servicesDisabled') return 'map.location.servicesDisabled';
-  if (status === 'error') return 'map.location.error';
-  return null;
-}
-
+// İlk açılışta profil sorusu gösterilmediyse F2'ye yönlendirir. Saklama okunana kadar tema
+// renginde boş yükleniyor görünümü (expo-splash-screen kurulu değil; yeni bağımlılık eklenmedi).
 export default function HomeScreen() {
   const { t } = useTranslation();
-  const { height } = useWindowDimensions();
+  const { ready, profileAsked } = useProfile();
+  if (!ready) {
+    return (
+      <View
+        accessible
+        accessibilityLabel={t('common.loading')}
+        accessibilityRole="progressbar"
+        style={styles.loading}
+        testID="app-loading"
+      />
+    );
+  }
+  if (!profileAsked) return <Redirect href="/onboarding/profile" />;
+  return <HomeContent />;
+}
+
+function HomeContent() {
+  const { t } = useTranslation();
+  const { height, fontScale } = useWindowDimensions();
+  const overlayRatio =
+    fontScale > LARGE_FONT_SCALE ? OVERLAY_MAX_HEIGHT_RATIO_LARGE : OVERLAY_MAX_HEIGHT_RATIO;
   const locationStatus = useForegroundLocationStatus();
   const push = useGuardedPush();
   const { user, isLoading: authLoading } = useAuth();
+
+  // İzin hiç sorulmadıysa ve F3 ön ekranı henüz gösterilmediyse sistem penceresinden önce F3 açılır.
+  // promptSeen null iken (okunuyor) ve F3 yönlendirmesi sürerken "izin verilmedi" şeridi ve duyurusu
+  // gösterilmez; F3 kapanınca (görüldü bayrağı yazılınca) şerit çıkar.
+  const [promptSeen, setPromptSeen] = useState<boolean | null>(null);
+  const prePromptTriggered = useRef(false);
+  useEffect(() => onLocationPromptSeen(() => setPromptSeen(true)), []);
+  useEffect(() => {
+    if (locationStatus !== 'undetermined') return;
+    let active = true;
+    void hasSeenLocationPrompt().then((seen) => {
+      if (!active) return;
+      setPromptSeen((prev) => prev || seen);
+      if (seen || prePromptTriggered.current) return;
+      prePromptTriggered.current = true;
+      push('/location-permission');
+    });
+    return () => {
+      active = false;
+    };
+  }, [locationStatus, push]);
 
   // Haritanın son görünen bölgesi; değişince (debounce ile) nokta sorgusu yenilenir.
   const [region, setRegion] = useState<MapRegion>(DEFAULT_REGION);
@@ -56,6 +105,9 @@ export default function HomeScreen() {
   const handleMarkerPress = useCallback((id: string) => push(`/point/${id}`), [push]);
   const handleOpenList = useCallback(() => push('/points'), [push]);
   const handleOpenAuth = useCallback(() => push('/auth/sign-in'), [push]);
+  const handleOpenRoute = useCallback(() => push('/route/destination'), [push]);
+  const handleOpenProfile = useCallback(() => push('/profile'), [push]);
+  const handleOpenAddPoint = useCallback(() => push('/add-point'), [push]);
 
   // "Tekrar dene" sonrası durum kutusu yeniden bağlanır; odak kaybolmasın diye ona verilir.
   const [retried, setRetried] = useState(false);
@@ -65,6 +117,29 @@ export default function HomeScreen() {
   }, [points]);
 
   const mapRef = useRef<SumruMapHandle>(null);
+
+  // Nokta detayından "Haritada göster": haritayı noktaya ortalar. Geçersiz parametre yok sayılır.
+  const params = useLocalSearchParams<{
+    focusLat?: string | string[];
+    focusLng?: string | string[];
+    focusId?: string | string[];
+    focusTick?: string | string[];
+  }>();
+  const focus = parseFocusParams(params);
+  const focusNotice = focus ? t('map.focused') : null;
+  // Aynı noktaya yeniden basışta da yeniden duyurulsun: anahtardan sayı türetilir.
+  const focusTick = [...(focus?.key ?? '')].reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) | 0, 0);
+  useDelayedAnnounce(focusNotice, focusTick);
+  const focusKey = focus?.key;
+  useEffect(() => {
+    if (!focus) return;
+    mapRef.current?.animateTo(
+      { latitude: focus.latitude, longitude: focus.longitude },
+      { maxDelta: FOCUS_MAX_DELTA },
+    );
+    // Yalnızca anahtar değişince (yeni hedef ya da yeniden basış) çalışır.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusKey]);
   // "Konumuma git" konumu alamazsa görünen/duyurulan hata metni için.
   const [locateFailed, setLocateFailed] = useState(false);
   // "Konumuma git"e her basışta artar: mesaj yeniden duyurulur (iOS: effect, Android: kart
@@ -72,7 +147,7 @@ export default function HomeScreen() {
   const [noticeTick, setNoticeTick] = useState(0);
   // Basış sonrası mesaj kartı kısa süre kalın kenarlıkla vurgulanır (renkten bağımsız ipucu).
   const [highlight, setHighlight] = useState(false);
-  // İzin sorgusu sürerken basılırsa kısa "bekleniyor" mesajı.
+  // İzin sorgusu sürerken basılırsa "bekleniyor" mesajı; durum değişene kadar kalır.
   const [pendingNotice, setPendingNotice] = useState(false);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   useEffect(
@@ -82,15 +157,55 @@ export default function HomeScreen() {
     [],
   );
 
-  const messageKey =
-    locationMessageKey(locationStatus) ??
-    (locateFailed
-      ? 'map.location.error'
-      : locationStatus === 'pending' && pendingNotice
-        ? 'map.location.pending'
-        : null);
+  const awaitingPrePrompt = locationStatus === 'undetermined' && promptSeen !== true;
+  const messageKey = awaitingPrePrompt
+    ? null
+    : (locationMessageKey(locationStatus) ??
+      (locateFailed
+        ? 'map.location.error'
+        : locationStatus === 'pending' && pendingNotice
+          ? 'map.location.pending'
+          : null));
   const message = messageKey ? t(messageKey) : null;
   const scrollRef = useRef<ScrollViewInstance>(null);
+
+  const handleOpenSettings = useCallback(() => {
+    void openAppSettings();
+  }, []);
+  const handleOpenLocationPrePrompt = useCallback(() => {
+    push('/location-permission');
+  }, [push]);
+
+  const bannerAction = useMemo(() => {
+    if (locationStatus === 'denied' || locationStatus === 'servicesDisabled') {
+      return {
+        label: t('map.location.openSettings'),
+        hint: t('map.location.openSettingsHint'),
+        onPress: handleOpenSettings,
+        testID: 'location-open-settings',
+      };
+    }
+    if (locationStatus === 'undetermined') {
+      return {
+        label: t('map.location.grantPermission'),
+        hint: t('map.location.grantPermissionHint'),
+        onPress: handleOpenLocationPrePrompt,
+        testID: 'location-grant-permission',
+      };
+    }
+    return null;
+  }, [handleOpenLocationPrePrompt, handleOpenSettings, locationStatus, t]);
+
+  const bannerVariant: StatusBannerVariant =
+    locationStatus === 'error' || locateFailed
+      ? 'error'
+      : locationStatus === 'pending'
+        ? 'info'
+        : 'warning';
+
+  // Şerit üst alandaki kaydırmalı kartların dışında, haritanın üstünde sabittir (2.0 yazı ölçeğinde
+  // de görünür kalsın diye). Duyuru metni türü de söyler.
+  const announceText = message ? `${t(`common.status.${bannerVariant}`)} ${message}` : null;
 
   // Üst kartların kapladığı yükseklik kadar harita dolgusu: Google'ın konum düğmesi durum
   // çubuğunun ve kartların altına, görünür ve erişilebilir alana iner.
@@ -103,21 +218,19 @@ export default function HomeScreen() {
 
   // Tek duyuru kanalı: iOS'ta (gecikmeli) announceForAccessibility; Android'de aşağıdaki canlı
   // bölge. Metin ayrıca ekranda görünür (hiçbir bilgi yalnızca sesle verilmez).
-  useDelayedAnnounce(message, noticeTick);
+  useDelayedAnnounce(announceText, noticeTick);
 
   // Konum yalnızca basınca, tek seferlik okunur; saklanmaz ve loglanmaz.
   // Görünür geri bildirim: kart başa kaydırılır ve vurgulanır; duyuru tek kanaldan bir kez.
   const showNotice = useCallback(() => {
     setNoticeTick((n) => n + 1);
     setHighlight(true);
-    scrollRef.current?.scrollTo?.({ y: 0, animated: true });
     timers.current.push(setTimeout(() => setHighlight(false), HIGHLIGHT_MS));
   }, []);
 
   const handleLocate = useCallback(async () => {
     if (locationStatus === 'pending') {
       setPendingNotice(true);
-      timers.current.push(setTimeout(() => setPendingNotice(false), PENDING_NOTICE_MS));
       showNotice();
       return;
     }
@@ -158,8 +271,9 @@ export default function HomeScreen() {
       >
         <ScrollView
           ref={scrollRef}
+          testID="home-scroll"
           pointerEvents="box-none"
-          style={{ maxHeight: height * OVERLAY_MAX_HEIGHT_RATIO }}
+          style={{ maxHeight: height * overlayRatio }}
           // contentContainer için pointerEvents prop'u yoktur (RN API); kartlar arası boşluk
           // gap yerine kartların marginTop'u ile verilir.
           indicatorStyle="black"
@@ -178,43 +292,15 @@ export default function HomeScreen() {
               {t('home.subtitle')}
             </Text>
           </View>
-          {/* Okuma sırası (Android TalkBack geometrik sıralar): başlık, "Listede gör", giriş/hesap,
-              durum kartları. Düğmeler haritanın alt çocuklarında değil, üstteki kartlarda durur. */}
-          <View style={styles.actionRow} pointerEvents="box-none">
-            <ActionButton
-              icon="list"
-              label={t('points.list.open')}
-              hint={t('points.list.openHint')}
-              onPress={handleOpenList}
-              testID="open-points-list"
-            />
-            <ActionButton
-              icon="person"
-              label={user ? t('auth.homeButton.account') : t('auth.homeButton.signIn')}
-              hint={
-                authLoading
-                  ? t('auth.homeButton.loading')
-                  : user
-                    ? t('auth.homeButton.accountHint')
-                    : t('auth.homeButton.signInHint')
-              }
-              onPress={handleOpenAuth}
-              // Oturum okunurken "Giriş yap" bir an görünüp "Hesabım"a dönmesin diye beklenir.
-              busy={authLoading}
-              testID="open-auth"
-            />
+          <View style={styles.notice}>
+            <SampleDataNotice />
           </View>
-          {/* Android'de canlı bölge kapsayıcısı hep bağlı kalır (mesaj yokken yüksekliği 0). */}
+          {/* Odak duyurusu: iOS'ta announce, Android'de canlı bölge; metin ekranda da görünür. */}
           <View accessibilityLiveRegion={Platform.OS === 'android' ? 'polite' : undefined}>
-            {message ? (
-              <View
-                key={noticeTick}
-                style={[styles.card, highlight ? styles.cardHighlight : null]}
-                accessible
-                testID="location-notice"
-              >
+            {focusNotice ? (
+              <View key={focusTick} style={styles.card} accessible testID="focus-notice">
                 <Text maxFontSizeMultiplier={BODY_MAX_FONT_SCALE} style={styles.info}>
-                  {message}
+                  {focusNotice}
                 </Text>
               </View>
             ) : null}
@@ -246,6 +332,70 @@ export default function HomeScreen() {
               testID="map-points-empty"
             />
           ) : null}
+          {message ? (
+            <View style={styles.banner}>
+              <StatusBanner
+                key={noticeTick}
+                variant={bannerVariant}
+                message={message}
+                actionLabel={bannerAction?.label}
+                actionHint={bannerAction?.hint}
+                onAction={bannerAction?.onPress}
+                actionTestID={bannerAction?.testID}
+                highlight={highlight}
+                testID="location-notice"
+              />
+            </View>
+          ) : null}
+          {/* Okuma sırası: başlık, hata ve bildirim kartları, sonra düğmeler ("Nereye?", "Listede gör",
+              giriş/hesap, profil). Kart önce: büyük yazıda düğmeler kartları aşağı itip gizlemesin.
+              Düğmeler haritanın alt çocuklarında değil, üstteki kartlarda durur. */}
+          <View style={styles.actionRow} pointerEvents="box-none">
+            <FormButton
+              variant="primary"
+              label={t('route.entry.where')}
+              accessibilityLabel={t('route.entry.whereA11y')}
+              hint={t('route.entry.whereHint')}
+              onPress={handleOpenRoute}
+              testID="open-route"
+            />
+            <ActionButton
+              icon="list"
+              label={t('points.list.open')}
+              hint={t('points.list.openHint')}
+              onPress={handleOpenList}
+              testID="open-points-list"
+            />
+            <ActionButton
+              icon="person"
+              label={user ? t('auth.homeButton.account') : t('auth.homeButton.signIn')}
+              hint={
+                authLoading
+                  ? t('auth.homeButton.loading')
+                  : user
+                    ? t('auth.homeButton.accountHint')
+                    : t('auth.homeButton.signInHint')
+              }
+              onPress={handleOpenAuth}
+              // Oturum okunurken "Giriş yap" bir an görünüp "Hesabım"a dönmesin diye beklenir.
+              busy={authLoading}
+              testID="open-auth"
+            />
+            <ActionButton
+              icon="accessible"
+              label={t('home.profileOpen')}
+              hint={t('home.profileOpenHint')}
+              onPress={handleOpenProfile}
+              testID="open-profile"
+            />
+            <ActionButton
+              icon="add_location_alt"
+              label={t('points.add.open')}
+              hint={t('points.add.openHint')}
+              onPress={handleOpenAddPoint}
+              testID="open-add-point"
+            />
+          </View>
         </ScrollView>
       </SafeAreaView>
       <SumruMap
@@ -269,9 +419,10 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
+  loading: { flex: 1, backgroundColor: colors.bg.surface },
   container: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.bg.surface,
   },
   overlay: {
     position: 'absolute',
@@ -286,7 +437,10 @@ const styles = StyleSheet.create({
     marginTop: 8,
     padding: 12,
     borderRadius: 8,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.bg.surface,
+  },
+  notice: {
+    marginTop: 8,
   },
   actionRow: {
     marginTop: 8,
@@ -294,22 +448,21 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: space[2],
   },
-  cardHighlight: {
-    borderWidth: stroke.strong,
-    borderColor: colors.border.strong,
+  banner: {
+    marginTop: 8,
   },
   title: {
     fontSize: 24,
     fontWeight: '700',
-    color: '#111111',
+    color: colors.text.primary,
   },
   subtitle: {
     marginTop: 4,
     fontSize: 16,
-    color: '#333333',
+    color: colors.text.secondary,
   },
   info: {
     fontSize: 16,
-    color: '#111111',
+    color: colors.text.primary,
   },
 });
