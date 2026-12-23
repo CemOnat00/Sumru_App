@@ -363,7 +363,7 @@
     "prePrompt": {
       "title": "Konumunuzu kullanalım mı?",
       "purpose": "Haritada nerede olduğunuzu göstermek ve rotayı bulunduğunuz yerden başlatmak için.",
-      "privacy": "Konumunuz yalnızca uygulama açıkken kullanılır ve cihazınızdan ayrılmaz.",
+      "privacy": "Konumunuz yalnızca uygulama açıkken kullanılır. Rotayı bulunduğunuz yerden başlatırsanız ya da konumunuzla nokta eklerseniz sunucumuza gönderilir.",
       "fallback": "İzin vermezseniz harita yine çalışır; başlangıcı listeden seçersiniz.",
       "grant": "Konum iznini ver",
       "grantHint": "Sistem konum izni penceresini açar",
@@ -374,7 +374,7 @@
     }
   },
   "permissions": {
-    "locationWhenInUse": "Sumru, bulunduğunuz yeri haritada göstermek için uygulama açıkken konumunuza erişir. Konumunuz cihazdan ayrılmaz ve arka planda kullanılmaz.",
+    "locationWhenInUse": "Sumru, bulunduğunuz yeri haritada göstermek, rotayı oradan başlatmak ve nokta eklemek için uygulama açıkken konumunuza erişir. Rota hesaplarken ve nokta eklerken konum sunucumuza gönderilir. Konumunuz arka planda kullanılmaz.",
     "camera": "Sumru, eklediğiniz erişilebilirlik noktasının fotoğrafını çekmek için kameranıza erişir.",
     "photos": "Sumru, eklediğiniz erişilebilirlik noktasına fotoğraf seçmek için fotoğraf galerinize erişir."
   },
