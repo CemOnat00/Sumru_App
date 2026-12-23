@@ -273,7 +273,7 @@ describe('PointDetailScreen', () => {
     fetchDetail.mockResolvedValue(DETAIL);
     await renderScreen();
 
-    expect(await screen.findByText(tr.points.detail.loginPrompt)).toBeTruthy();
+    expect(await screen.findByText('Yeni nokta eklemek için giriş yapın.')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: tr.points.detail.login }));
     expect(mockPush).toHaveBeenCalledWith('/auth/sign-in');
     expect(mockNavigate).not.toHaveBeenCalled();

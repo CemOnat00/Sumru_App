@@ -41,7 +41,7 @@ function foldTr(text: string): string {
 }
 
 // Geçiş dönemi: canlı tetikleyici henüz DETAIL vermiyor, yalnızca Türkçe mesaj veriyor.
-// Ali'nin `point.error.outside_campus` DETAIL migration'ı canlıya çıkınca kaldırılabilir (TD-30).
+// Ali'nin `point.error.outside_campus` DETAIL migration'ı canlıya çıkınca kaldırılabilir (TD-32).
 const OUTSIDE_CAMPUS_MESSAGE = 'kampüs sınırının dışında';
 
 function isOutsideCampus(e: ErrorLike): boolean {
