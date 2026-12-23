@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import * as Location from 'expo-location';
-import { AccessibilityInfo, Platform, ScrollView, StyleSheet } from 'react-native';
+import { AccessibilityInfo, Platform, StyleSheet } from 'react-native';
 
 import HomeScreen from '@/app/index';
 import { createWrapper } from '@/test/query-wrapper';
@@ -188,11 +188,10 @@ describe('harita düğmeleri', () => {
   });
 
   describe('izinsiz konuma git geri bildirimi', () => {
-    const scrollTo = () => ScrollView.prototype.scrollTo as unknown as jest.Mock;
     const noticeBorder = () =>
       StyleSheet.flatten(screen.getByTestId('location-notice').props.style).borderWidth;
 
-    it('iOS: üst liste başa kaydırılır, kart vurgulanır (süre sonunda söner), duyuru bir kez okunur', async () => {
+    it('iOS: kart vurgulanır (süre sonunda söner), duyuru bir kez okunur', async () => {
       jest.useFakeTimers();
       jest.replaceProperty(Platform, 'OS', 'ios');
       const announce = jest
@@ -208,13 +207,11 @@ describe('harita düğmeleri', () => {
           jest.advanceTimersByTime(ANNOUNCE_DELAY_MS);
         });
         expect(locationAnnounces(announce)).toHaveLength(1);
-        expect(noticeBorder()).toBeUndefined();
-        scrollTo().mockClear();
+        expect(noticeBorder()).toBe(2);
 
         await fireEvent.press(button(tr.map.controls.locate));
 
-        expect(scrollTo()).toHaveBeenCalledWith({ y: 0, animated: true });
-        expect(noticeBorder()).toBe(2);
+        expect(noticeBorder()).toBe(4);
         await act(async () => {
           jest.advanceTimersByTime(ANNOUNCE_DELAY_MS);
         });
@@ -222,7 +219,7 @@ describe('harita düğmeleri', () => {
         await act(async () => {
           jest.advanceTimersByTime(2000);
         });
-        expect(noticeBorder()).toBeUndefined();
+        expect(noticeBorder()).toBe(2);
       } finally {
         jest.useRealTimers();
         jest.restoreAllMocks();
@@ -244,7 +241,7 @@ describe('harita düğmeleri', () => {
       jest.restoreAllMocks();
     });
 
-    it('izin sorgusu sürerken basılırsa kısa "bekleniyor" mesajı görünür ve söner', async () => {
+    it('izin sorgusu sürerken basılırsa "bekleniyor" mesajı durum değişene kadar kalır', async () => {
       jest.useFakeTimers();
       try {
         getPermission.mockReturnValue(new Promise(() => {}));
@@ -256,9 +253,9 @@ describe('harita düğmeleri', () => {
         expect(screen.getByText(tr.map.location.pending)).toBeTruthy();
         expect(getPosition).not.toHaveBeenCalled();
         await act(async () => {
-          jest.advanceTimersByTime(5000);
+          jest.advanceTimersByTime(60000);
         });
-        expect(screen.queryByText(tr.map.location.pending)).toBeNull();
+        expect(screen.getByText(tr.map.location.pending)).toBeTruthy();
       } finally {
         jest.useRealTimers();
       }
