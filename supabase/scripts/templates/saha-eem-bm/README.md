@@ -64,6 +64,25 @@ Başlangıç noktalarından EEM/BM erişilebilir girişine giden yollarda merdiv
 eğimi %8'i geçen bölümler ve kapalı yollar işaretlenir. Bunlar bu CSV'lere değil rota grafına
 (`routing/`) girer.
 
+## Aralık 2026 turunun notları
+
+- Ölçülen altı girişin hiçbirine sınırlar içinde basamaksız ulaşılamıyor. Ana girişin
+  `is_accessible=evet` değeri ve etiketi ekip kararına kadar değiştirilmedi.
+- Kayıtlı iki girişin koordinatı graf düğümüyle aynı kalsın diye OSM'deki gibi bırakıldı; öteki
+  dört giriş yeni. Rotada kullanılmaları için grafın yeniden içe aktarılması gerekir.
+- `slope_pct`: aynı rampadaki ölçümlerin ortalaması; art arda rampalarda en dik olanınki. F Kapısı
+  sol rampasında ölçülen eğim güvenilir olmadığı için yükseklik (27 cm) ve uzunluktan (74 cm)
+  hesaplandı.
+- **Bina içi asansör T-107 düzeltmesi main'e ve canlıya geçmeden yüklenmemeli.** Eski eşitleme
+  fonksiyonu asansörü dışarıdaki merdivenin geçişi sayıyor. Kampüs kapıları `other` kategorisinde
+  olduğu için uygulamanın başlangıç listesinde henüz görünmez (liste `transit` ve `parking` alıyor).
+- Kapı ve rampa koordinatları telefon GPS'i ya da haritadan; 5 m doğruluk hepsinde sağlanmadı.
+- **Makine kantini rampası bilerek girilmedi** (40.9935015, 39.7749291; %7, 164 cm). Eğimi uygun
+  olduğu için `sync_approved_accessibility_points` onu 13 m uzaktaki 10 basamaklı merdivenin
+  (kenar 204) geçişi sayar ve engelli rotasını yanlışlıkla açar.
+- Katlı otoparktaki asansör çalışmadığı için girilmedi. Otoparkların hiçbirinde işaretli engelli
+  park yeri görülmedi.
+
 ## Yükleme
 
 ```bash

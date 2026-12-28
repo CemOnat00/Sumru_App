@@ -1,6 +1,15 @@
 name,category,lat,lng,building_code,entrance_label
-Elektrik-Elektronik ve Bilgisayar Mühendisliği,academic,40.9927230,39.7750767,KTU-EEMBM,EEM/BM Ana ve Erişilebilir Giriş (Zemin Kat)
+Elektrik-Elektronik ve Bilgisayar Mühendisliği,academic,40.992723,39.7750767,KTU-EEMBM,EEM/BM Ana ve Erişilebilir Giriş (Zemin Kat)
 Bilgisayar Mühendisliği Bölüm Sekreterliği,administrative,40.9930420,39.7755420,KTU-EEMBM,EEM/BM Ana ve Erişilebilir Giriş (Zemin Kat)
 Bilgisayar Mühendisliği Amfi ve Derslikler,academic,40.9930420,39.7755420,KTU-EEMBM,EEM/BM Ana ve Erişilebilir Giriş (Zemin Kat)
 EEM/BM Kantini,dining,40.9930420,39.7755420,KTU-EEMBM,EEM/BM Ana ve Erişilebilir Giriş (Zemin Kat)
-EEM/BM Engelli WC,other,40.9930420,39.7755420,KTU-EEMBM,EEM/BM Ana ve Erişilebilir Giriş (Zemin Kat)
+EEM/BM Engelli WC,other,40.9932133,39.7749636,KTU-EEMBM,EEM/BM Kuzeybatı Girişi (Zemin Kat)
+KTÜ C Kapısı,other,40.9952290,39.7766260,,
+KTÜ D Kapısı,other,40.9914140,39.7767820,,
+KTÜ F Kapısı,other,40.9925600,39.7717000,,
+KTÜ Son Durağı (dolmuş),transit,40.9935000,39.7756720,,
+KTÜ İlk Durağı,transit,40.9934260,39.7759320,,
+Durak Yanı Otoparkı,parking,40.9936660,39.7758460,,
+EEM/BM Batı Otoparkı,parking,40.9930460,39.7745020,,
+EEM/BM Güneybatı Otoparkı,parking,40.9922410,39.7747690,,
+Katlı Otopark,parking,40.9915820,39.7761440,,
