@@ -7,6 +7,7 @@ import { AccessibilityInfo, AppState, Platform, StyleSheet } from 'react-native'
 import PointsScreen from '@/app/points';
 import { CAMPUS_BBOX } from '@/config/campus';
 import { DEFAULT_REGION } from '@/config/default-region';
+import { ANNOUNCE_DELAY_MS } from '@/a11y/announce';
 import tr from '@/i18n/locales/tr.json';
 import { fetchPointsInBbox } from '@/points/api';
 import { PointsApiError } from '@/points/errors';
@@ -90,6 +91,16 @@ const rowIds = () =>
   screen.getAllByTestId(/^point-row-/).map((n) => n.props.testID.replace('point-row-', ''));
 
 describe('PointsScreen', () => {
+  it('fixture modunda "Örnek veri" şeridi görünür; canlıda yok', async () => {
+    process.env.EXPO_PUBLIC_DATA_SOURCE = 'fixture';
+    const { unmount } = await renderScreen();
+    expect(screen.getByTestId('sample-data-notice')).toBeTruthy();
+    await unmount();
+    process.env.EXPO_PUBLIC_DATA_SOURCE = 'live';
+    await renderScreen();
+    expect(screen.queryByTestId('sample-data-notice')).toBeNull();
+  });
+
   it('başlık başlık rolünde, kampüsün tamamını (CAMPUS_BBOX) kapsayan kutuyla sorgulanır', async () => {
     fetchPoints.mockResolvedValue([NEAR]);
     await renderScreen();
@@ -260,7 +271,9 @@ describe('PointsScreen', () => {
     expect(screen.getByText(tr.points.loading)).toBeTruthy();
     // Ekran geçişiyle çakışmasın diye duyuru gecikmeli; unmount'ta iptal edilir.
     expect(announce).not.toHaveBeenCalled();
-    await waitFor(() => expect(announce).toHaveBeenCalledWith(tr.points.loading));
+    await waitFor(() => expect(announce).toHaveBeenCalledWith(tr.points.loading), {
+      timeout: ANNOUNCE_DELAY_MS * 6,
+    });
   });
 
   it('yükleniyor duyurusu gecikmeden önce unmount olursa gönderilmez', async () => {
@@ -293,7 +306,9 @@ describe('PointsScreen', () => {
     await renderScreen();
 
     expect(await screen.findByText(tr.errors.network)).toBeTruthy();
-    await waitFor(() => expect(announce).toHaveBeenCalledWith(tr.errors.network));
+    await waitFor(() => expect(announce).toHaveBeenCalledWith(tr.errors.network), {
+      timeout: ANNOUNCE_DELAY_MS * 6,
+    });
 
     fetchPoints.mockResolvedValue([NEAR]);
     await fireEvent.press(screen.getByRole('button', { name: tr.common.retry }));

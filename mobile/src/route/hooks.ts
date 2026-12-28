@@ -1,0 +1,68 @@
+import { skipToken, useQuery } from '@tanstack/react-query';
+
+import { getDataSource } from '@/config/data-source';
+
+import { calculateRoute, calculateRouteBetweenBuildings } from './api';
+import { roundCoord } from './here-position';
+import { fetchPlaces, type Place, toDestinations, toStartPlaces } from './places';
+import type { RouteProfile, RouteResponse } from './types';
+
+export interface UseRouteInput {
+  start: Place | null | undefined;
+  end: Place | null | undefined;
+  profile: RouteProfile;
+}
+
+// Anahtarda koordinat 5 ondalığa yuvarlanır (GPS titreşimi aynı rotayı yeniden yüklemesin).
+const placeKey = (p: Place) => [p.buildingCode, roundCoord(p.lat), roundCoord(p.lng), p.name];
+
+const isBuilding = (p: Place) => p.kind === 'building' && Boolean(p.buildingCode);
+
+// Rota sorgusu yalnızca başlangıç ve hedef seçiliyken çalışır. Placeholder yok: yeni rota
+// gelene kadar eski rota gösterilmez. Yeniden deneme query-client'ın ağ kuralıyla (en çok 1).
+export function useRoute({ start, end, profile }: UseRouteInput) {
+  const betweenBuildings = Boolean(start && end && isBuilding(start) && isBuilding(end));
+  return useQuery<RouteResponse>({
+    queryKey: [
+      'route',
+      getDataSource(),
+      profile,
+      betweenBuildings ? 'buildings' : 'coordinates',
+      start ? placeKey(start) : null,
+      end ? placeKey(end) : null,
+    ],
+    queryFn:
+      start && end
+        ? () =>
+            betweenBuildings
+              ? calculateRouteBetweenBuildings({
+                  startCode: start.buildingCode as string,
+                  endCode: end.buildingCode as string,
+                  profile,
+                })
+              : calculateRoute({
+                  start: { lat: start.lat, lng: start.lng, name: start.name },
+                  end: { lat: end.lat, lng: end.lng, name: end.name },
+                  profile,
+                })
+        : skipToken,
+  });
+}
+
+function usePlaces<T>(select: (data: Awaited<ReturnType<typeof fetchPlaces>>) => T) {
+  return useQuery({
+    queryKey: ['places', getDataSource()],
+    queryFn: fetchPlaces,
+    select,
+    staleTime: 5 * 60_000,
+  });
+}
+
+// Profil, bina noktasının hangi girişle (erişilebilir/ana) verileceğini belirler.
+export function useDestinations(profile: RouteProfile = 'hareket_kisitli') {
+  return usePlaces((d) => toDestinations(d, profile));
+}
+
+export function useStartPlaces(profile: RouteProfile = 'hareket_kisitli') {
+  return usePlaces((d) => toStartPlaces(d, profile));
+}

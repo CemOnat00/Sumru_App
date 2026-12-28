@@ -9,6 +9,7 @@ import { FocusPressable } from '@/components/FocusPressable';
 import { MaterialIcon } from '@/components/icons/MaterialIcon';
 import type { IconName } from '@/components/icons/paths';
 import type { MapCoordinate } from '@/components/map/types';
+import { SampleDataNotice } from '@/components/SampleDataNotice';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { StateMessage } from '@/components/StateMessage';
 import { CAMPUS_BBOX } from '@/config/campus';
@@ -169,12 +170,16 @@ export default function PointsScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <ScreenHeader title={t('points.list.title')} />
+      <View style={styles.sample}>
+        <SampleDataNotice />
+      </View>
       {body}
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  sample: { marginHorizontal: space[3] },
   container: { flex: 1, backgroundColor: colors.bg.surface },
   sortNote: {
     paddingHorizontal: space[4],

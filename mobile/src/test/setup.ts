@@ -1,6 +1,57 @@
 // Tüm testlerde i18n başlatılmış olsun.
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
 import '@/i18n';
+import { clearHerePosition } from '@/route/here-position';
 import { mapMock } from './map-mock';
+
+jest.mock('@react-native-async-storage/async-storage', () =>
+  jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
+);
+
+jest.mock('expo-image-manipulator', () => {
+  const makeRef = (width: number, height: number) => ({
+    width,
+    height,
+    saveAsync: jest.fn(async () => ({ uri: 'file:///processed.jpg', width, height })),
+  });
+  const manipulate = jest.fn(() => {
+    let w = 3200;
+    let h = 2400;
+    const ctx: { resize: jest.Mock; renderAsync: jest.Mock } = {
+      resize: jest.fn((size: { width?: number; height?: number }) => {
+        if (size.width) {
+          h = Math.round((h * size.width) / w);
+          w = size.width;
+        } else if (size.height) {
+          w = Math.round((w * size.height) / h);
+          h = size.height;
+        }
+        return ctx;
+      }),
+      renderAsync: jest.fn(async () => makeRef(w, h)),
+    };
+    return ctx;
+  });
+  return {
+    ImageManipulator: { manipulate },
+    SaveFormat: { JPEG: 'jpeg', PNG: 'png', WEBP: 'webp' },
+  };
+});
+
+// Testler varsayılan olarak canlı veri yolunu (taklit Supabase) kullanır; fixture testleri kendisi ayarlar.
+process.env.EXPO_PUBLIC_DATA_SOURCE = 'live';
+// Her testten sonra env varsayılana döner; testlerde elle geri alma yapılmaz.
+afterEach(() => {
+  process.env.EXPO_PUBLIC_DATA_SOURCE = 'live';
+});
+
+jest.mock('expo-image-picker', () => ({
+  requestCameraPermissionsAsync: jest.fn(async () => ({ granted: true, status: 'granted' })),
+  requestMediaLibraryPermissionsAsync: jest.fn(async () => ({ granted: true, status: 'granted' })),
+  launchCameraAsync: jest.fn(async () => ({ canceled: true, assets: [] })),
+  launchImageLibraryAsync: jest.fn(async () => ({ canceled: true, assets: [] })),
+}));
 
 // Native modüller testlerde taklit edilir; cihazda çizim burada doğrulanmaz.
 jest.mock('react-native-maps', () => {
@@ -18,6 +69,7 @@ jest.mock('react-native-maps', () => {
     useImperativeHandle(ref as never, () => ({
       animateToRegion: mapMock.animateToRegion,
       getMapBoundaries: mapMock.getMapBoundaries,
+      fitToCoordinates: mapMock.fitToCoordinates,
     }));
     return createElement(View, { testID: 'mock-map-view', ...props });
   };
@@ -62,9 +114,25 @@ jest.mock('expo-secure-store', () => {
   };
 });
 
-beforeEach(() => {
+// Varsayılan: profil sorusu daha önce gösterilmiş (ana ekran testleri onboarding'e yönlenmesin).
+// Onboarding testleri anahtarı kendisi siler.
+// Önceki testten kalan mockXOnce kuyrukları sıfırlanır; başlangıç implementasyonu korunur.
+const storageMocks = (['getItem', 'setItem'] as const).map((name) => {
+  const mock = jest.mocked(AsyncStorage[name]) as jest.Mock;
+  return { mock, impl: mock.getMockImplementation() };
+});
+
+beforeEach(async () => {
+  clearHerePosition();
+  storageMocks.forEach(({ mock, impl }) => {
+    mock.mockReset();
+    if (impl) mock.mockImplementation(impl);
+  });
+  await AsyncStorage.clear();
+  await AsyncStorage.setItem('sumru.onboarding.profileAsked.v1', 'true');
   mapMock.animateToRegion.mockClear();
   mapMock.getMapBoundaries.mockReset();
+  mapMock.fitToCoordinates.mockClear();
   mapMock.getMapBoundaries.mockRejectedValue(new Error('yok'));
   // eslint-disable-next-line @typescript-eslint/no-require-imports -- test arası güvenli depo sıfırlama
   const secureStore = require('expo-secure-store') as {

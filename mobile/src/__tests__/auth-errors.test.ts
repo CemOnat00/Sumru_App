@@ -37,6 +37,24 @@ describe('authErrorMessageKey', () => {
 });
 
 describe('auth validation', () => {
+  it('AuthRetryableFetchError: yalnızca bağlantı hatası network, 5xx bilinmeyen hata', () => {
+    expect(authErrorMessageKey({ name: 'AuthRetryableFetchError', status: 0 })).toBe(
+      'auth.errors.network',
+    );
+    for (const status of [500, 502, 503, 504]) {
+      expect(authErrorMessageKey({ name: 'AuthRetryableFetchError', status })).toBe(
+        'auth.errors.unknown',
+      );
+    }
+  });
+
+  it('yeni şifre eskisiyle aynıysa samePassword anahtarına eşler', () => {
+    expect(authErrorMessageKey({ code: 'same_password' })).toBe('auth.errors.samePassword');
+    expect(
+      authErrorMessageKey({ message: 'New password should be different from the old password.' }),
+    ).toBe('auth.errors.samePassword');
+  });
+
   it('e-posta boşluklarını temizler ve biçimi doğrular', () => {
     expect(normalizeEmail('  ali@ornek.com  ')).toBe('ali@ornek.com');
     expect(validateEmail('ali@ornek.com')).toBeNull();

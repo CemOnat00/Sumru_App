@@ -9,9 +9,17 @@ jest.mock('@/lib/supabase', () => ({ getSupabase: () => mockClient }));
 
 const BBOX = { minLng: 39.76, minLat: 40.99, maxLng: 39.78, maxLat: 41.0 };
 
+const savedDataSource = process.env.EXPO_PUBLIC_DATA_SOURCE;
+
 beforeEach(() => {
+  process.env.EXPO_PUBLIC_DATA_SOURCE = 'live';
   mockRpc.mockReset();
   mockClient = { rpc: mockRpc };
+});
+
+afterEach(() => {
+  if (savedDataSource === undefined) delete process.env.EXPO_PUBLIC_DATA_SOURCE;
+  else process.env.EXPO_PUBLIC_DATA_SOURCE = savedDataSource;
 });
 
 describe('fetchPointsInBbox', () => {

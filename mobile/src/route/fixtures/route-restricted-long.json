@@ -1,0 +1,302 @@
+{
+  "campus_slug": "ktu-kanuni",
+  "profile": "hareket_kisitli",
+  "voice_guidance": false,
+  "already_at_destination": false,
+  "start": {
+    "latitude": 40.9922,
+    "longitude": 39.7715,
+    "edge_id": 2001,
+    "edge_fraction": 0.5,
+    "snap_distance_m": 2.4,
+    "snapped_point": {
+      "latitude": 40.9922,
+      "longitude": 39.7715
+    }
+  },
+  "end": {
+    "latitude": 40.993042,
+    "longitude": 39.775542,
+    "edge_id": 2008,
+    "edge_fraction": 0.5,
+    "snap_distance_m": 2.4,
+    "snapped_point": {
+      "latitude": 40.993042,
+      "longitude": 39.775542
+    }
+  },
+  "summary": {
+    "total_distance_m": 631.6,
+    "estimated_duration_min": 12.6,
+    "segment_count": 5,
+    "written_step_count": 6,
+    "steps_segments_count": 0,
+    "polyline_points_count": 7
+  },
+  "written_steps": [
+    {
+      "step_no": 1,
+      "turn": "start",
+      "instruction_key": "route.step.start",
+      "instruction_params": {
+        "start_label": null,
+        "turn": "start",
+        "highway_key": "footway",
+        "road_name": null,
+        "distance_m": 92.5,
+        "is_steps": false
+      },
+      "instruction": "(ekranda kullanılmaz; Türkçe yedek metin)",
+      "distance_m": 92.5,
+      "highway": "footway",
+      "highway_key": "footway",
+      "road_name": null,
+      "is_steps": false,
+      "location": {
+        "latitude": 40.9922,
+        "longitude": 39.7715
+      }
+    },
+    {
+      "step_no": 2,
+      "turn": "slight_right",
+      "instruction_key": "route.step.turn",
+      "instruction_params": {
+        "start_label": null,
+        "turn": "slight_right",
+        "highway_key": "path",
+        "road_name": null,
+        "distance_m": 278.3,
+        "is_steps": false
+      },
+      "instruction": "(ekranda kullanılmaz; Türkçe yedek metin)",
+      "distance_m": 278.3,
+      "highway": "path",
+      "highway_key": "path",
+      "road_name": null,
+      "is_steps": false,
+      "location": {
+        "latitude": 40.993,
+        "longitude": 39.7712
+      }
+    },
+    {
+      "step_no": 3,
+      "turn": "slight_right",
+      "instruction_key": "route.step.turn",
+      "instruction_params": {
+        "start_label": null,
+        "turn": "slight_right",
+        "highway_key": "living_street",
+        "road_name": "Kampüs Ana Caddesi",
+        "distance_m": 115,
+        "is_steps": false
+      },
+      "instruction": "(ekranda kullanılmaz; Türkçe yedek metin)",
+      "distance_m": 115,
+      "highway": "living_street",
+      "highway_key": "living_street",
+      "road_name": "Kampüs Ana Caddesi",
+      "is_steps": false,
+      "location": {
+        "latitude": 40.9946,
+        "longitude": 39.7736
+      }
+    },
+    {
+      "step_no": 4,
+      "turn": "straight",
+      "instruction_key": "route.step.straight",
+      "instruction_params": {
+        "start_label": null,
+        "turn": "straight",
+        "highway_key": "cycleway",
+        "road_name": null,
+        "distance_m": 94.7,
+        "is_steps": false
+      },
+      "instruction": "(ekranda kullanılmaz; Türkçe yedek metin)",
+      "distance_m": 94.7,
+      "highway": "cycleway",
+      "highway_key": "cycleway",
+      "road_name": null,
+      "is_steps": false,
+      "location": {
+        "latitude": 40.9941,
+        "longitude": 39.7748
+      }
+    },
+    {
+      "step_no": 5,
+      "turn": "slight_right",
+      "instruction_key": "route.step.turn",
+      "instruction_params": {
+        "start_label": null,
+        "turn": "slight_right",
+        "highway_key": "footway",
+        "road_name": null,
+        "distance_m": 51.2,
+        "is_steps": false
+      },
+      "instruction": "(ekranda kullanılmaz; Türkçe yedek metin)",
+      "distance_m": 51.2,
+      "highway": "footway",
+      "highway_key": "footway",
+      "road_name": null,
+      "is_steps": false,
+      "location": {
+        "latitude": 40.9935,
+        "longitude": 39.7756
+      }
+    },
+    {
+      "step_no": 6,
+      "turn": "arrive",
+      "instruction_key": "route.step.arrive",
+      "instruction_params": {
+        "destination": null
+      },
+      "instruction": "(ekranda kullanılmaz; Türkçe yedek metin)",
+      "distance_m": 0,
+      "highway": null,
+      "highway_key": null,
+      "road_name": null,
+      "is_steps": false,
+      "location": {
+        "latitude": 40.993042,
+        "longitude": 39.775542
+      }
+    }
+  ],
+  "polyline": [
+    {
+      "latitude": 40.9922,
+      "longitude": 39.7715
+    },
+    {
+      "latitude": 40.993,
+      "longitude": 39.7712
+    },
+    {
+      "latitude": 40.9941,
+      "longitude": 39.7722
+    },
+    {
+      "latitude": 40.9946,
+      "longitude": 39.7736
+    },
+    {
+      "latitude": 40.9941,
+      "longitude": 39.7748
+    },
+    {
+      "latitude": 40.9935,
+      "longitude": 39.7756
+    },
+    {
+      "latitude": 40.993042,
+      "longitude": 39.775542
+    }
+  ],
+  "geojson": {
+    "type": "FeatureCollection",
+    "features": [
+      {
+        "type": "Feature",
+        "properties": {
+          "seq": 1,
+          "edge_id": 1000,
+          "name": null,
+          "highway": "footway",
+          "is_steps": false,
+          "length_m": 92.5,
+          "profile": "hareket_kisitli"
+        },
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [39.7715, 40.9922],
+            [39.7712, 40.993]
+          ]
+        }
+      },
+      {
+        "type": "Feature",
+        "properties": {
+          "seq": 2,
+          "edge_id": 1001,
+          "name": null,
+          "highway": "path",
+          "is_steps": false,
+          "length_m": 278.3,
+          "profile": "hareket_kisitli"
+        },
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [39.7712, 40.993],
+            [39.7722, 40.9941],
+            [39.7736, 40.9946]
+          ]
+        }
+      },
+      {
+        "type": "Feature",
+        "properties": {
+          "seq": 3,
+          "edge_id": 1002,
+          "name": "Kampüs Ana Caddesi",
+          "highway": "living_street",
+          "is_steps": false,
+          "length_m": 115,
+          "profile": "hareket_kisitli"
+        },
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [39.7736, 40.9946],
+            [39.7748, 40.9941]
+          ]
+        }
+      },
+      {
+        "type": "Feature",
+        "properties": {
+          "seq": 4,
+          "edge_id": 1003,
+          "name": null,
+          "highway": "cycleway",
+          "is_steps": false,
+          "length_m": 94.7,
+          "profile": "hareket_kisitli"
+        },
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [39.7748, 40.9941],
+            [39.7756, 40.9935]
+          ]
+        }
+      },
+      {
+        "type": "Feature",
+        "properties": {
+          "seq": 5,
+          "edge_id": 1004,
+          "name": null,
+          "highway": "footway",
+          "is_steps": false,
+          "length_m": 51.2,
+          "profile": "hareket_kisitli"
+        },
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [39.7756, 40.9935],
+            [39.775542, 40.993042]
+          ]
+        }
+      }
+    ]
+  }
+}

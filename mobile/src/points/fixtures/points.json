@@ -1,0 +1,318 @@
+[
+  {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "campus_id": "00000000-0000-4000-8000-000000000000",
+    "type": "ramp",
+    "lat": 40.9962,
+    "lng": 39.77,
+    "description": "Ön girişte iki yanı korkuluklu rampa. Zemin düz ve kaymaz. (örnek veri)",
+    "status": "approved",
+    "slope_pct": 6.0,
+    "width_cm": 140,
+    "created_by": null,
+    "created_at": "2026-11-12T12:00:00Z",
+    "updated_at": "2026-11-12T12:00:00Z",
+    "photos": [
+      {
+        "id": "10000000-0000-4000-8000-000000000010",
+        "storage_path": "fixture/photo-1.png",
+        "created_at": "2026-11-12T12:00:00Z"
+      },
+      {
+        "id": "10000000-0000-4000-8000-000000000011",
+        "storage_path": "fixture/photo-2.png",
+        "created_at": "2026-11-12T12:00:00Z"
+      },
+      {
+        "id": "10000000-0000-4000-8000-000000000012",
+        "storage_path": "fixture/photo-3.png",
+        "created_at": "2026-11-12T12:00:00Z"
+      }
+    ],
+    "approve_count": 5,
+    "reject_count": 0
+  },
+  {
+    "id": "00000000-0000-4000-8000-000000000002",
+    "campus_id": "00000000-0000-4000-8000-000000000000",
+    "type": "ramp",
+    "lat": 40.9951,
+    "lng": 39.7728,
+    "description": "Yan kapıda kısa rampa; eğimi ölçülmedi. (örnek veri)",
+    "status": "pending",
+    "slope_pct": null,
+    "width_cm": null,
+    "created_by": null,
+    "created_at": "2026-12-01T12:00:00Z",
+    "updated_at": "2026-12-01T12:00:00Z",
+    "photos": [
+      {
+        "id": "10000000-0000-4000-8000-000000000020",
+        "storage_path": "fixture/photo-1.png",
+        "created_at": "2026-12-01T12:00:00Z"
+      }
+    ],
+    "approve_count": 0,
+    "reject_count": 0
+  },
+  {
+    "id": "00000000-0000-4000-8000-000000000003",
+    "campus_id": "00000000-0000-4000-8000-000000000000",
+    "type": "ramp",
+    "lat": 40.9944,
+    "lng": 39.7752,
+    "description": "Bina arkasında geniş rampa. (örnek veri)",
+    "status": "approved",
+    "slope_pct": 5.0,
+    "width_cm": 150,
+    "created_by": null,
+    "created_at": "2026-11-15T12:00:00Z",
+    "updated_at": "2026-11-15T12:00:00Z",
+    "photos": [],
+    "approve_count": 3,
+    "reject_count": 1
+  },
+  {
+    "id": "00000000-0000-4000-8000-000000000004",
+    "campus_id": "00000000-0000-4000-8000-000000000000",
+    "type": "ramp",
+    "lat": 40.997,
+    "lng": 39.7745,
+    "description": "Bahçe yolundan binaya inen rampa. (örnek veri)",
+    "status": "pending",
+    "slope_pct": 8.0,
+    "width_cm": 110,
+    "created_by": null,
+    "created_at": "2026-12-03T12:00:00Z",
+    "updated_at": "2026-12-03T12:00:00Z",
+    "photos": [],
+    "approve_count": 1,
+    "reject_count": 0
+  },
+  {
+    "id": "00000000-0000-4000-8000-000000000005",
+    "campus_id": "00000000-0000-4000-8000-000000000000",
+    "type": "elevator",
+    "lat": 40.9957,
+    "lng": 39.7712,
+    "description": "Ana binada zemin kattan üst katlara asansör. (örnek veri)",
+    "status": "approved",
+    "slope_pct": null,
+    "width_cm": 110,
+    "created_by": null,
+    "created_at": "2026-11-10T12:00:00Z",
+    "updated_at": "2026-11-10T12:00:00Z",
+    "photos": [
+      {
+        "id": "10000000-0000-4000-8000-000000000050",
+        "storage_path": "fixture/photo-1.png",
+        "created_at": "2026-11-10T12:00:00Z"
+      }
+    ],
+    "approve_count": 6,
+    "reject_count": 0
+  },
+  {
+    "id": "00000000-0000-4000-8000-000000000006",
+    "campus_id": "00000000-0000-4000-8000-000000000000",
+    "type": "elevator",
+    "lat": 40.9948,
+    "lng": 39.7738,
+    "description": "Kütüphane girişinde asansör. (örnek veri)",
+    "status": "approved",
+    "slope_pct": null,
+    "width_cm": 120,
+    "created_by": null,
+    "created_at": "2026-11-18T12:00:00Z",
+    "updated_at": "2026-11-18T12:00:00Z",
+    "photos": [
+      {
+        "id": "10000000-0000-4000-8000-000000000060",
+        "storage_path": "fixture/photo-1.png",
+        "created_at": "2026-11-18T12:00:00Z"
+      },
+      {
+        "id": "10000000-0000-4000-8000-000000000061",
+        "storage_path": "fixture/photo-2.png",
+        "created_at": "2026-11-18T12:00:00Z"
+      },
+      {
+        "id": "10000000-0000-4000-8000-000000000062",
+        "storage_path": "fixture/photo-3.png",
+        "created_at": "2026-11-18T12:00:00Z"
+      }
+    ],
+    "approve_count": 4,
+    "reject_count": 0
+  },
+  {
+    "id": "00000000-0000-4000-8000-000000000007",
+    "campus_id": "00000000-0000-4000-8000-000000000000",
+    "type": "elevator",
+    "lat": 40.9966,
+    "lng": 39.769,
+    "description": "Yeni eklenen binada asansör. (örnek veri)",
+    "status": "pending",
+    "slope_pct": null,
+    "width_cm": null,
+    "created_by": null,
+    "created_at": "2026-12-05T12:00:00Z",
+    "updated_at": "2026-12-05T12:00:00Z",
+    "photos": [],
+    "approve_count": 0,
+    "reject_count": 0
+  },
+  {
+    "id": "00000000-0000-4000-8000-000000000008",
+    "campus_id": "00000000-0000-4000-8000-000000000000",
+    "type": "accessible_wc",
+    "lat": 40.9959,
+    "lng": 39.7722,
+    "description": "Zemin katta engelli tuvaleti, kapı geniş. (örnek veri)",
+    "status": "approved",
+    "slope_pct": null,
+    "width_cm": 100,
+    "created_by": null,
+    "created_at": "2026-11-11T12:00:00Z",
+    "updated_at": "2026-11-11T12:00:00Z",
+    "photos": [
+      {
+        "id": "10000000-0000-4000-8000-000000000080",
+        "storage_path": "fixture/photo-1.png",
+        "created_at": "2026-11-11T12:00:00Z"
+      }
+    ],
+    "approve_count": 5,
+    "reject_count": 1
+  },
+  {
+    "id": "00000000-0000-4000-8000-000000000009",
+    "campus_id": "00000000-0000-4000-8000-000000000000",
+    "type": "accessible_wc",
+    "lat": 40.9941,
+    "lng": 39.7716,
+    "description": "Yemekhane yanında engelli tuvaleti. (örnek veri)",
+    "status": "approved",
+    "slope_pct": null,
+    "width_cm": 95,
+    "created_by": null,
+    "created_at": "2026-11-20T12:00:00Z",
+    "updated_at": "2026-11-20T12:00:00Z",
+    "photos": [],
+    "approve_count": 2,
+    "reject_count": 0
+  },
+  {
+    "id": "00000000-0000-4000-8000-000000000010",
+    "campus_id": "00000000-0000-4000-8000-000000000000",
+    "type": "accessible_wc",
+    "lat": 40.9972,
+    "lng": 39.7716,
+    "description": "Spor alanı yanında engelli tuvaleti. (örnek veri)",
+    "status": "pending",
+    "slope_pct": null,
+    "width_cm": null,
+    "created_by": null,
+    "created_at": "2026-12-08T12:00:00Z",
+    "updated_at": "2026-12-08T12:00:00Z",
+    "photos": [
+      {
+        "id": "10000000-0000-4000-8000-0000000000100",
+        "storage_path": "fixture/photo-1.png",
+        "created_at": "2026-12-08T12:00:00Z"
+      },
+      {
+        "id": "10000000-0000-4000-8000-0000000000101",
+        "storage_path": "fixture/photo-2.png",
+        "created_at": "2026-12-08T12:00:00Z"
+      },
+      {
+        "id": "10000000-0000-4000-8000-0000000000102",
+        "storage_path": "fixture/photo-3.png",
+        "created_at": "2026-12-08T12:00:00Z"
+      }
+    ],
+    "approve_count": 1,
+    "reject_count": 0
+  },
+  {
+    "id": "00000000-0000-4000-8000-000000000011",
+    "campus_id": "00000000-0000-4000-8000-000000000000",
+    "type": "accessible_parking",
+    "lat": 40.9968,
+    "lng": 39.7734,
+    "description": "Ana kapıya yakın iki engelli park yeri. (örnek veri)",
+    "status": "approved",
+    "slope_pct": null,
+    "width_cm": 350,
+    "created_by": null,
+    "created_at": "2026-11-09T12:00:00Z",
+    "updated_at": "2026-11-09T12:00:00Z",
+    "photos": [
+      {
+        "id": "10000000-0000-4000-8000-0000000000110",
+        "storage_path": "fixture/photo-1.png",
+        "created_at": "2026-11-09T12:00:00Z"
+      }
+    ],
+    "approve_count": 7,
+    "reject_count": 0
+  },
+  {
+    "id": "00000000-0000-4000-8000-000000000012",
+    "campus_id": "00000000-0000-4000-8000-000000000000",
+    "type": "accessible_parking",
+    "lat": 40.9946,
+    "lng": 39.77,
+    "description": "Güney kapısı yanında engelli park yeri. (örnek veri)",
+    "status": "approved",
+    "slope_pct": null,
+    "width_cm": 350,
+    "created_by": null,
+    "created_at": "2026-11-22T12:00:00Z",
+    "updated_at": "2026-11-22T12:00:00Z",
+    "photos": [],
+    "approve_count": 3,
+    "reject_count": 0
+  },
+  {
+    "id": "00000000-0000-4000-8000-000000000013",
+    "campus_id": "00000000-0000-4000-8000-000000000000",
+    "type": "accessible_parking",
+    "lat": 40.9955,
+    "lng": 39.776,
+    "description": "Doğu otoparkında engelli park yeri. (örnek veri)",
+    "status": "pending",
+    "slope_pct": null,
+    "width_cm": null,
+    "created_by": null,
+    "created_at": "2026-12-10T12:00:00Z",
+    "updated_at": "2026-12-10T12:00:00Z",
+    "photos": [],
+    "approve_count": 0,
+    "reject_count": 0
+  },
+  {
+    "id": "00000000-0000-4000-8000-000000000014",
+    "campus_id": "00000000-0000-4000-8000-000000000000",
+    "type": "accessible_parking",
+    "lat": 40.9975,
+    "lng": 39.7705,
+    "description": "Kuzey otoparkında engelli park yeri. (örnek veri)",
+    "status": "approved",
+    "slope_pct": null,
+    "width_cm": 330,
+    "created_by": null,
+    "created_at": "2026-11-25T12:00:00Z",
+    "updated_at": "2026-11-25T12:00:00Z",
+    "photos": [
+      {
+        "id": "10000000-0000-4000-8000-0000000000140",
+        "storage_path": "fixture/photo-1.png",
+        "created_at": "2026-11-25T12:00:00Z"
+      }
+    ],
+    "approve_count": 2,
+    "reject_count": 0
+  }
+]

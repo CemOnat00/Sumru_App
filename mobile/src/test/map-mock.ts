@@ -2,4 +2,5 @@
 export const mapMock = {
   animateToRegion: jest.fn(),
   getMapBoundaries: jest.fn(),
+  fitToCoordinates: jest.fn(),
 };

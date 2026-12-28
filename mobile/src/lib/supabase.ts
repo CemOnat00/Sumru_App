@@ -23,8 +23,14 @@ export function getSupabase(): SupabaseClient | null {
     auth: {
       storage: secureStorageAdapter,
       persistSession: true,
+      // Yenileme AuthProvider'da AppState ile ön planda başlatılır, arka planda durdurulur.
       autoRefreshToken: true,
+      // RN'de URL yok; şifre sıfırlama bağlantısı AuthProvider'da expo-linking ile işlenir.
       detectSessionInUrl: false,
+      // PKCE: e-posta bağlantısı yalnızca tek kullanımlık kod taşır; kod, isteği yapan cihazda
+      // saklanan code_verifier olmadan oturuma çevrilemez. Dışarıdan üretilen bir bağlantı bu
+      // yüzden oturum kuramaz (PR #27 incelemesi, architecture.md §7).
+      flowType: 'pkce',
     },
   });
   return client;

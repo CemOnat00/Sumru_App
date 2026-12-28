@@ -13,7 +13,7 @@ interface PrimaryButtonProps {
   testID?: string;
 }
 
-// Figma birincil dolu mavi düğme (D1-D4): 8.2:1 kontrast, 52 pt yükseklik, klavye odak çizgisi.
+// Figma birincil dolu mavi düğme (D1-D4): 7.95:1 kontrast (#ffffff / #0b4fa0), 52 pt yükseklik, klavye odak çizgisi.
 export function PrimaryButton({
   label,
   hint,
@@ -111,6 +111,7 @@ const styles = StyleSheet.create({
   },
   link: {
     minHeight: minTarget,
+    minWidth: minTarget,
     justifyContent: 'center',
     paddingVertical: space[2],
     paddingHorizontal: space[2],

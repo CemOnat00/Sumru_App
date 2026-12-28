@@ -1,17 +1,42 @@
 import { memo, useCallback, useEffect, useImperativeHandle, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AccessibilityInfo, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import {
+  AccessibilityInfo,
+  PixelRatio,
+  Platform,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import MapView, { Polyline, PROVIDER_GOOGLE } from 'react-native-maps';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { DEFAULT_REGION } from '@/config/default-region';
 import { isGoogleMapsConfigured } from '@/config/maps';
+import { colors } from '@/theme/tokens';
 
 import { MapPointMarker } from './MapPointMarker';
+import { RouteEndMarker } from './RouteEndMarker';
 import type { MapCoordinate, MapRegion, SumruMapProps } from './types';
 
-const ROUTE_COLOR = '#0B4FA0';
+const ROUTE_COLOR = colors.action.primary;
 const ROUTE_WIDTH = 6;
+// Beyaz kenarlık: çizgi altlıktan renge bağlı kalmadan ayrılır.
+const ROUTE_CASING_COLOR = colors.border.onMap;
+const ROUTE_CASING_WIDTH = 10;
+const ROUTE_FIT_PADDING_POINTS = 56;
+
+// fitToCoordinates edgePadding: iOS point, Android'de (Google Maps) piksel olarak yorumlanır.
+// Android'de yoğunlukla çarpılmazsa kenar boşluğu fiziksel olarak çok küçük kalır ve
+// işaretçiler harita kenarına yapışır.
+function routeFitPadding() {
+  const v =
+    Platform.OS === 'android'
+      ? ROUTE_FIT_PADDING_POINTS * PixelRatio.get()
+      : ROUTE_FIT_PADDING_POINTS;
+  return { top: v, right: v, bottom: v, left: v };
+}
 // WCAG 1.4.4: metin %200'e kadar büyüyebilmeli.
 const OVERLAY_MAX_FONT_SCALE = 2;
 const ZOOM_ANIMATION_MS = 250;
@@ -28,6 +53,7 @@ function SumruMapComponent({
   accessibilityHint,
   initialRegion = DEFAULT_REGION,
   polyline,
+  routeLine,
   markers,
   children,
   ref,
@@ -44,6 +70,10 @@ function SumruMapComponent({
   // Hedef bölge; art arda basışlar animasyon bitmeden de doğru birikir.
   const regionRef = useRef<MapRegion>(initialRegion);
   const ignoreRegionEventsUntil = useRef(0);
+  // Harita hazır olmadan gelen odak hedefi kaybolmasın: hazır olunca uygulanır.
+  const mapReady = useRef(false);
+  const applyPending = useRef<() => void>(() => {});
+  const pendingTarget = useRef<{ c: MapCoordinate; maxDelta?: number } | null>(null);
 
   // Hareketi azalt açıksa animasyon süresi 0 (WCAG 2.3.3).
   const reduceMotion = useRef(false);
@@ -63,13 +93,27 @@ function SumruMapComponent({
     };
   }, []);
 
+  // Hedef bölgeye animasyon; hedef bölge hemen kaydedilir, animasyon ortası olaylar yok sayılır.
+  const go = useCallback((region: MapRegion) => {
+    const duration = reduceMotion.current ? 0 : ZOOM_ANIMATION_MS;
+    regionRef.current = region;
+    ignoreRegionEventsUntil.current = Date.now() + duration + REGION_EVENT_GRACE_MS;
+    mapRef.current?.animateToRegion(region, duration);
+  }, []);
+
+  // Koordinatların hepsini görünür yapar. Hedef bölge önceden bilinmediği için olay yok sayma
+  // penceresi kapatılır: sığdırma bitince gelen onRegionChangeComplete bölge durumunu günceller
+  // (yakınlaştır/uzaklaştır sığdırılmış görünümden devam eder).
+  const applyFit = useCallback((coordinates: readonly MapCoordinate[]) => {
+    if (coordinates.length < 2) return;
+    ignoreRegionEventsUntil.current = 0;
+    mapRef.current?.fitToCoordinates(
+      coordinates.map((c) => ({ latitude: c.latitude, longitude: c.longitude })),
+      { edgePadding: routeFitPadding(), animated: !reduceMotion.current },
+    );
+  }, []);
+
   useImperativeHandle(ref, () => {
-    const go = (region: MapRegion) => {
-      const duration = reduceMotion.current ? 0 : ZOOM_ANIMATION_MS;
-      regionRef.current = region;
-      ignoreRegionEventsUntil.current = Date.now() + duration + REGION_EVENT_GRACE_MS;
-      mapRef.current?.animateToRegion(region, duration);
-    };
     const zoomBy = (factor: number) => {
       const r = regionRef.current;
       go({
@@ -78,13 +122,33 @@ function SumruMapComponent({
         longitudeDelta: Math.min(MAX_DELTA, Math.max(MIN_DELTA, r.longitudeDelta * factor)),
       });
     };
+    const applyTarget = (c: MapCoordinate, maxDelta?: number) => {
+      const r = regionRef.current;
+      go({
+        ...r,
+        latitude: c.latitude,
+        longitude: c.longitude,
+        latitudeDelta: maxDelta ? Math.min(r.latitudeDelta, maxDelta) : r.latitudeDelta,
+        longitudeDelta: maxDelta ? Math.min(r.longitudeDelta, maxDelta) : r.longitudeDelta,
+      });
+    };
+    applyPending.current = () => {
+      const p = pendingTarget.current;
+      pendingTarget.current = null;
+      if (p) applyTarget(p.c, p.maxDelta);
+    };
     return {
       zoomIn: () => zoomBy(0.5),
       zoomOut: () => zoomBy(2),
-      animateTo: (c: MapCoordinate) =>
-        go({ ...regionRef.current, latitude: c.latitude, longitude: c.longitude }),
+      animateTo: (c: MapCoordinate, options?: { maxDelta?: number }) => {
+        if (!mapReady.current) {
+          pendingTarget.current = { c, maxDelta: options?.maxDelta };
+          return;
+        }
+        applyTarget(c, options?.maxDelta);
+      },
     };
-  }, []);
+  }, [go]);
 
   const handleRegionChangeComplete = useCallback(
     (region: {
@@ -105,6 +169,24 @@ function SumruMapComponent({
     [onRegionChange],
   );
 
+  const routeCoordinates = useMemo(
+    () =>
+      routeLine && routeLine.coordinates.length >= 2
+        ? routeLine.coordinates.map((c) => ({ latitude: c.latitude, longitude: c.longitude }))
+        : null,
+    [routeLine],
+  );
+
+  const routeCoordinatesRef = useRef(routeCoordinates);
+  useEffect(() => {
+    routeCoordinatesRef.current = routeCoordinates;
+  }, [routeCoordinates]);
+  // Rota değişince çizgiye sığdırılır (harita hazırsa); ilk sığdırma haritanın hazır olmasından
+  // ve görünür alanın okunmasından sonra handleMapReady'de yapılır.
+  useEffect(() => {
+    if (mapReady.current && routeCoordinates) applyFit(routeCoordinates);
+  }, [routeCoordinates, applyFit]);
+
   // Harita hazır olunca ilk görünür alan gerçek sınırlardan okunur (başlangıç bölgesi yalnızca
   // tahmindir; mapPadding ve ekran oranı görünür alanı değiştirir). Okunamazsa başlangıç bölgesi kalır.
   const mounted = useRef(true);
@@ -115,6 +197,7 @@ function SumruMapComponent({
     };
   }, []);
   const handleMapReady = useCallback(() => {
+    mapReady.current = true;
     void mapRef.current
       ?.getMapBoundaries()
       .then(({ northEast, southWest }) => {
@@ -128,8 +211,14 @@ function SumruMapComponent({
           longitudeDelta: lngDelta,
         });
       })
-      .catch(() => {});
-  }, [handleRegionChangeComplete]);
+      .catch(() => {})
+      .then(() => {
+        if (!mounted.current) return;
+        applyPending.current();
+        // Sığdırma, görünür alan okunduktan sonra: okuma sığdırma animasyonunun ortasına denk gelmesin.
+        if (routeCoordinatesRef.current) applyFit(routeCoordinatesRef.current);
+      });
+  }, [handleRegionChangeComplete, applyFit]);
 
   const polylineCoordinates = useMemo(
     () =>
@@ -237,6 +326,34 @@ function SumruMapComponent({
         onMapReady={handleMapReady}
         onRegionChangeComplete={handleRegionChangeComplete}
       >
+        {routeCoordinates ? (
+          <>
+            <Polyline
+              coordinates={routeCoordinates}
+              strokeColor={ROUTE_CASING_COLOR}
+              strokeWidth={ROUTE_CASING_WIDTH}
+              zIndex={1}
+              testID="route-casing"
+            />
+            <Polyline
+              coordinates={routeCoordinates}
+              strokeColor={ROUTE_COLOR}
+              strokeWidth={ROUTE_WIDTH}
+              zIndex={2}
+              testID="route-line"
+            />
+            <RouteEndMarker
+              kind="start"
+              coordinate={routeCoordinates[0]}
+              accessibilityLabel={routeLine?.startLabel ?? ''}
+            />
+            <RouteEndMarker
+              kind="end"
+              coordinate={routeCoordinates[routeCoordinates.length - 1]}
+              accessibilityLabel={routeLine?.endLabel ?? ''}
+            />
+          </>
+        ) : null}
         {polylineCoordinates ? (
           <Polyline
             coordinates={polylineCoordinates}
@@ -273,24 +390,24 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     padding: 6,
     borderRadius: 6,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.bg.surface,
   },
   noKey: {
     alignSelf: 'stretch',
     marginTop: 8,
     padding: 8,
     borderRadius: 6,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.bg.surface,
   },
   attribution: {
     alignSelf: 'flex-end',
     marginTop: 8,
     paddingHorizontal: 6,
     paddingVertical: 2,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.bg.surface,
   },
   overlayText: {
     fontSize: 14,
-    color: '#111111',
+    color: colors.text.primary,
   },
 });

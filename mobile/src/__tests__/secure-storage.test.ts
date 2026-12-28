@@ -90,6 +90,37 @@ describe('secureStorageAdapter', () => {
   it('SecureStore için geçersiz karakter içeren anahtarları güvenli hale getirir', async () => {
     await secureStorageAdapter.setItem('auth:session/1', 'ok');
     expect(await secureStorageAdapter.getItem('auth:session/1')).toBe('ok');
-    expect(await SecureStore.getItemAsync('auth_session_1')).toBe('ok');
+    expect(await SecureStore.getItemAsync('auth_x3a_session_x2f_1')).toBe('ok');
+  });
+
+  it("':' ve '/' farklı anahtarlara kodlanır (çakışmaz)", async () => {
+    await secureStorageAdapter.setItem('a:b', 'iki-nokta');
+    await secureStorageAdapter.setItem('a/b', 'egik-cizgi');
+
+    expect(await secureStorageAdapter.getItem('a:b')).toBe('iki-nokta');
+    expect(await secureStorageAdapter.getItem('a/b')).toBe('egik-cizgi');
+  });
+
+  it('SecureStore okuma hatası fırlatırsa (ör. KeyStore şifre çözme) null döner ve kaydı temizler', async () => {
+    const key = 'sb-broken-token';
+    await secureStorageAdapter.setItem(key, 'w'.repeat(4000));
+    (SecureStore.getItemAsync as jest.Mock).mockRejectedValueOnce(new Error('decrypt failed'));
+
+    expect(await secureStorageAdapter.getItem(key)).toBeNull();
+    expect(await SecureStore.getItemAsync(`${key}__chunks`)).toBeNull();
+    expect(await SecureStore.getItemAsync(`${key}__chunk_0`)).toBeNull();
+  });
+
+  it('SecureStore yazma hatası fırlatırsa çökmez ve yarım kaydı bırakmaz', async () => {
+    const key = 'sb-write-fail';
+    (SecureStore.setItemAsync as jest.Mock).mockRejectedValueOnce(new Error('keystore'));
+
+    await expect(secureStorageAdapter.setItem(key, 'v'.repeat(4000))).resolves.toBeUndefined();
+    expect(await secureStorageAdapter.getItem(key)).toBeNull();
+  });
+
+  it('removeItem silme hatasında çökmez', async () => {
+    (SecureStore.deleteItemAsync as jest.Mock).mockRejectedValueOnce(new Error('keystore'));
+    await expect(secureStorageAdapter.removeItem('sb-any')).resolves.toBeUndefined();
   });
 });

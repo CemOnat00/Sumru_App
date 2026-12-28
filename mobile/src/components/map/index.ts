@@ -6,6 +6,7 @@ export type {
   MapMarkerKind,
   MapMarkerStatus,
   MapRegion,
+  MapRouteLine,
   SumruMapHandle,
   SumruMapProps,
 } from './types';

@@ -10,6 +10,11 @@ işlemsel (transactional) SQL üretir veya doğrudan PostgreSQL/Supabase'e yükl
 - Ekip tarafından toplanan saha noktaları 'approved' durumunda ve created_by = NULL
   olarak yüklenir.
 - --reset ile demo öncesi başlangıç verileri sıfırlanıp yeniden yüklenebilir.
+- --entrances ile bina girişleri (building_entrances) bina kodu + etiket anahtarıyla
+  güncellenir ya da eklenir (upsert); --reset girişleri silmez, çünkü rota grafındaki
+  düğümler (routing.outdoor_nodes.entrance_id) girişlere bağlıdır.
+- POI dosyasında isteğe bağlı entrance_label sütunu, hedefin hangi girişten gidildiğini
+  belirtir; boşsa binanın erişilebilir (yoksa ana) girişi kullanılır.
 """
 
 from __future__ import annotations
@@ -63,6 +68,40 @@ class SeedPoi:
     lat: float
     lng: float
     building_code: str | None = None
+    entrance_label: str | None = None
+
+
+@dataclass(frozen=True)
+class SeedEntrance:
+    building_code: str
+    label: str
+    lat: float
+    lng: float
+    is_main: bool
+    is_accessible: bool
+    description: str | None = None
+
+
+_TRUE_WORDS = frozenset({"true", "1", "evet", "e", "yes", "y", "var"})
+_FALSE_WORDS = frozenset({"false", "0", "hayır", "hayir", "h", "no", "n", "yok", ""})
+
+
+def _parse_bool(raw: object, field: str, row_label: str) -> bool:
+    if isinstance(raw, bool):
+        return raw
+    text = "" if raw is None else str(raw).strip().lower()
+    if text in _TRUE_WORDS:
+        return True
+    if text in _FALSE_WORDS:
+        return False
+    raise ValueError(
+        f"{row_label}: '{field}' evet/hayır (true/false, 1/0) olmalıdır (gelen: {raw!r})"
+    )
+
+
+def _opt_text(raw: object) -> str | None:
+    text = str(raw).strip() if raw is not None else ""
+    return text or None
 
 
 def _parse_optional_float(raw: object, field: str, row_label: str) -> float | None:
@@ -146,14 +185,44 @@ def _normalize_poi(record: dict[str, object], row_label: str) -> SeedPoi:
     lng = _parse_required_float(record.get("lng"), "lng", row_label)
     _validate_coords(lat, lng, row_label)
 
-    bcode_raw = record.get("building_code")
-    building_code = str(bcode_raw).strip() if bcode_raw is not None else ""
+    building_code = _opt_text(record.get("building_code"))
+    entrance_label = _opt_text(record.get("entrance_label"))
+    if entrance_label and not building_code:
+        raise ValueError(f"{row_label}: 'entrance_label' için 'building_code' de verilmelidir")
     return SeedPoi(
         name=name,
         category=category,
         lat=lat,
         lng=lng,
-        building_code=building_code or None,
+        building_code=building_code,
+        entrance_label=entrance_label,
+    )
+
+
+def _normalize_entrance(record: dict[str, object], row_label: str) -> SeedEntrance:
+    building_code = _opt_text(record.get("building_code"))
+    if not building_code:
+        raise ValueError(f"{row_label}: 'building_code' zorunludur")
+    label = _opt_text(record.get("label"))
+    if not label:
+        raise ValueError(f"{row_label}: 'label' zorunludur")
+
+    lat = _parse_required_float(record.get("lat"), "lat", row_label)
+    lng = _parse_required_float(record.get("lng"), "lng", row_label)
+    _validate_coords(lat, lng, row_label)
+
+    description = _opt_text(record.get("description"))
+    if description is not None and len(description) > 500:
+        raise ValueError(f"{row_label}: 'description' en fazla 500 karakter olabilir")
+
+    return SeedEntrance(
+        building_code=building_code,
+        label=label,
+        lat=lat,
+        lng=lng,
+        is_main=_parse_bool(record.get("is_main"), "is_main", row_label),
+        is_accessible=_parse_bool(record.get("is_accessible"), "is_accessible", row_label),
+        description=description,
     )
 
 
@@ -210,6 +279,19 @@ def load_pois(path: Path) -> list[SeedPoi]:
     return [_normalize_poi(rec, label) for label, rec in _read_records(path)]
 
 
+def load_entrances(path: Path) -> list[SeedEntrance]:
+    entrances = [_normalize_entrance(rec, label) for label, rec in _read_records(path)]
+    seen: set[tuple[str, str]] = set()
+    for ent in entrances:
+        key = (ent.building_code, ent.label)
+        if key in seen:
+            raise ValueError(
+                f"{path.name}: aynı bina ve etiketle iki giriş var ({ent.building_code}, {ent.label!r})"
+            )
+        seen.add(key)
+    return entrances
+
+
 def _sql_str(value: str) -> str:
     return "'" + value.replace("'", "''") + "'"
 
@@ -226,11 +308,13 @@ def generate_seed_sql(
     points: Iterable[SeedPoint],
     pois: Iterable[SeedPoi],
     *,
+    entrances: Iterable[SeedEntrance] = (),
     reset: bool = False,
     reset_all_points: bool = False,
 ) -> str:
     points_list = list(points)
     pois_list = list(pois)
+    entrances_list = list(entrances)
 
     lines: list[str] = [
         "-- T-61: seed_field_data.py tarafından üretilen tekrar çalıştırılabilir KTÜ başlangıç verisi",
@@ -263,6 +347,30 @@ def generate_seed_sql(
             lines.append("  DELETE FROM public.pois WHERE campus_id = v_campus_id;")
         lines.append("")
 
+    # Girişler POI'lerden ÖNCE yazılır (POI'ler girişe bağlanır). Anahtar: bina kodu + etiket.
+    for ent in entrances_list:
+        lines.extend(
+            [
+                "  v_building_id := NULL;",
+                f"  SELECT id INTO v_building_id FROM public.buildings WHERE code = {_sql_str(ent.building_code)} LIMIT 1;",
+                "  IF v_building_id IS NULL THEN",
+                f"    RAISE EXCEPTION 'Bina bulunamadı: %', {_sql_str(ent.building_code)};",
+                "  END IF;",
+                "  UPDATE public.building_entrances SET",
+                f"    location = extensions.ST_SetSRID(extensions.ST_MakePoint({ent.lng:.7f}, {ent.lat:.7f}), 4326),",
+                f"    is_main = {'TRUE' if ent.is_main else 'FALSE'}, is_accessible = {'TRUE' if ent.is_accessible else 'FALSE'},",
+                f"    description = {_sql_opt_str(ent.description)}, updated_at = NOW()",
+                f"  WHERE building_id = v_building_id AND label = {_sql_str(ent.label)};",
+                "  IF NOT FOUND THEN",
+                "    INSERT INTO public.building_entrances (building_id, label, location, is_main, is_accessible, description)",
+                f"    VALUES (v_building_id, {_sql_str(ent.label)},",
+                f"      extensions.ST_SetSRID(extensions.ST_MakePoint({ent.lng:.7f}, {ent.lat:.7f}), 4326),",
+                f"      {'TRUE' if ent.is_main else 'FALSE'}, {'TRUE' if ent.is_accessible else 'FALSE'}, {_sql_opt_str(ent.description)});",
+                "  END IF;",
+                "",
+            ]
+        )
+
     for pt in points_list:
         lines.extend(
             [
@@ -290,15 +398,33 @@ def generate_seed_sql(
                     "  v_building_id := NULL;",
                     "  v_entrance_id := NULL;",
                     f"  SELECT id INTO v_building_id FROM public.buildings WHERE code = {_sql_str(poi.building_code)} LIMIT 1;",
-                    "  IF v_building_id IS NOT NULL THEN",
-                    "    SELECT id INTO v_entrance_id",
-                    "    FROM public.building_entrances",
-                    "    WHERE building_id = v_building_id",
-                    "    ORDER BY is_accessible DESC, is_main DESC",
-                    "    LIMIT 1;",
-                    "  END IF;",
                 ]
             )
+            if poi.entrance_label:
+                lines.extend(
+                    [
+                        "  IF v_building_id IS NULL THEN",
+                        f"    RAISE EXCEPTION 'Bina bulunamadı: %', {_sql_str(poi.building_code)};",
+                        "  END IF;",
+                        "  SELECT id INTO v_entrance_id FROM public.building_entrances",
+                        f"  WHERE building_id = v_building_id AND label = {_sql_str(poi.entrance_label)};",
+                        "  IF v_entrance_id IS NULL THEN",
+                        f"    RAISE EXCEPTION 'Giriş bulunamadı: % / %', {_sql_str(poi.building_code)}, {_sql_str(poi.entrance_label)};",
+                        "  END IF;",
+                    ]
+                )
+            else:
+                lines.extend(
+                    [
+                        "  IF v_building_id IS NOT NULL THEN",
+                        "    SELECT id INTO v_entrance_id",
+                        "    FROM public.building_entrances",
+                        "    WHERE building_id = v_building_id",
+                        "    ORDER BY is_accessible DESC, is_main DESC",
+                        "    LIMIT 1;",
+                        "  END IF;",
+                    ]
+                )
         else:
             lines.append("  v_building_id := NULL; v_entrance_id := NULL;")
 
@@ -363,6 +489,11 @@ def build_arg_parser() -> argparse.ArgumentParser:
         help="Hedef noktalar (POI) dosyası (.csv veya .geojson)",
     )
     parser.add_argument(
+        "--entrances",
+        type=Path,
+        help="Bina girişleri dosyası (.csv veya .geojson); bina kodu + etiketle upsert edilir.",
+    )
+    parser.add_argument(
         "--reset",
         action="store_true",
         help="Yüklemeden önce başlangıç verilerini sıfırlar (demo için tekrar çalıştırılabilir).",
@@ -394,14 +525,18 @@ def main(argv: list[str] | None = None) -> int:
     parser = build_arg_parser()
     args = parser.parse_args(argv)
 
-    if not args.points and not args.pois:
-        parser.error("En az bir veri dosyası vermelisiniz: --points ve/veya --pois")
+    if not args.points and not args.pois and not args.entrances:
+        parser.error(
+            "En az bir veri dosyası vermelisiniz: --points, --pois ve/veya --entrances"
+        )
 
     points = load_points(args.points) if args.points else []
     pois = load_pois(args.pois) if args.pois else []
+    entrances = load_entrances(args.entrances) if args.entrances else []
 
     print(
-        f"Doğrulama başarılı: {len(points)} erişilebilirlik noktası, {len(pois)} POI hazır."
+        f"Doğrulama başarılı: {len(points)} erişilebilirlik noktası, {len(pois)} POI, "
+        f"{len(entrances)} bina girişi hazır."
     )
 
     if args.dry_run:
@@ -410,6 +545,7 @@ def main(argv: list[str] | None = None) -> int:
     sql = generate_seed_sql(
         points,
         pois,
+        entrances=entrances,
         reset=args.reset,
         reset_all_points=args.reset_all_points,
     )

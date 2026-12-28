@@ -19,6 +19,7 @@ DECLARE
   v_lng   DOUBLE PRECISION;
   v_blocked BOOLEAN;
   v_detail RECORD;
+  v_err_detail TEXT;
   v_bucket RECORD;
   v_created RECORD;
   v_photo_rec RECORD;
@@ -302,7 +303,8 @@ BEGIN
     RAISE EXCEPTION 'FAIL [3e]: kullanıcı başkası adına point_photos kaydı ekleyebildi';
   END IF;
 
-  -- 3f. Kampüs sınırı dışına nokta ekleyememeli (ör. İstanbul koordinatı)
+  -- 3f. Kampüs sınırı dışına nokta ekleyememeli (ör. İstanbul koordinatı); istemci hatayı
+  -- DETAIL anahtarıyla ayırt eder (api_contract.md §5)
   v_blocked := FALSE;
   BEGIN
     INSERT INTO public.accessibility_points (campus_id, type, location, description, status, created_by)
@@ -312,6 +314,10 @@ BEGIN
       'Kampüs dışı nokta denemesi', 'pending', v_user_a
     );
   EXCEPTION WHEN check_violation THEN
+    GET STACKED DIAGNOSTICS v_err_detail = PG_EXCEPTION_DETAIL;
+    IF v_err_detail IS DISTINCT FROM 'point.error.outside_campus' THEN
+      RAISE EXCEPTION 'FAIL [3f]: kampüs dışı hatasının DETAIL anahtarı yanlış: %', v_err_detail;
+    END IF;
     v_blocked := TRUE;
   END;
   IF NOT v_blocked THEN
