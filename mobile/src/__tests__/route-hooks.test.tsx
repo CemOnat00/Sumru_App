@@ -211,7 +211,30 @@ describe('yer listeleri', () => {
     expect(groups.parking.map((p) => p.name)).toEqual(['Otopark A']);
   });
 
-  it("fixture'da POI yoksa durak ve otopark grupları boş", () => {
+  it('binaya bağlı olmayan other POI kapıdır; binaya bağlı other başlangıç adayı değil', () => {
+    const list = toStartPlaces({
+      ...base,
+      pois: [
+        poi('g1', 'Kapı Z', 'other'),
+        { ...poi('w1', 'Engelli WC', 'other'), building_id: 'b1' },
+        poi('g2', 'Kapı A', 'other'),
+      ],
+    });
+    expect(list.map((p) => p.name)).toEqual(['Bina', 'Kapı A', 'Kapı Z']);
+    const groups = groupStartPlaces(list);
+    expect(groups.gates.map((p) => p.name)).toEqual(['Kapı A', 'Kapı Z']);
+    expect(groups.places.map((p) => p.name)).toEqual(['Bina']);
+    expect(groups.transit).toEqual([]);
+    expect(groups.parking).toEqual([]);
+  });
+
+  it("fixture'daki kapı kapı grubunda, hedef listesinde yok", () => {
+    const groups = groupStartPlaces(toStartPlaces(places as never));
+    expect(groups.gates.map((p) => p.name)).toEqual(['KTÜ F Kapısı']);
+    expect(toDestinations(places as never).some((p) => p.isGate)).toBe(false);
+  });
+
+  it("fixture'da durak ve otopark POI'si yok: grupları boş", () => {
     const groups = groupStartPlaces(toStartPlaces(places as never));
     expect(groups.transit).toEqual([]);
     expect(groups.parking).toEqual([]);
@@ -303,6 +326,8 @@ describe('yer listeleri', () => {
     });
     await waitFor(() => expect(result.current.d.isSuccess).toBe(true));
     expect(result.current.d.data).toHaveLength(places.destinationBuildingIds.length);
-    expect(result.current.s.data?.length).toBe(places.buildings.length + places.entrances.length);
+    expect(result.current.s.data?.length).toBe(
+      places.buildings.length + places.entrances.length + places.pois.length,
+    );
   });
 });

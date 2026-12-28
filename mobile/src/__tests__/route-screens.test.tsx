@@ -1097,6 +1097,34 @@ describe('başlangıç ve hedef ekranı: erişilebilirlik', () => {
     });
   });
 
+  it('başlangıç: kapılar "Kapılar" grubunda ve "Kampüs kapısı" diye okunur; binaya bağlı other yok', async () => {
+    mockParams = { ...DEST };
+    const data = JSON.parse(JSON.stringify(places));
+    const other = { default_entrance_id: null, category: 'other', lat: 40.995, lng: 39.77 };
+    data.pois = [
+      { ...other, id: 'p-gate', building_id: null, name: 'Kapı X' },
+      { ...other, id: 'p-wc', building_id: focus.id, name: 'Engelli WC' },
+    ];
+    placesMock.mockResolvedValue(data);
+    await render(<RouteStartScreen />, { wrapper: createWrapper() });
+
+    expect(await screen.findByRole('header', { name: tr.route.start.sectionGates })).toBeTruthy();
+    expect(screen.getByTestId('start-option-p-gate').props.accessibilityLabel).toBe(
+      `Kapı X, ${tr.route.kind.gate}`,
+    );
+    expect(screen.getByText(tr.route.kind.gate)).toBeTruthy();
+    expect(screen.queryByTestId('start-option-p-wc')).toBeNull();
+  });
+
+  it('başlangıç: kapı yoksa "Kapılar" başlığı yok', async () => {
+    mockParams = { ...DEST };
+    placesMock.mockResolvedValue({ ...JSON.parse(JSON.stringify(places)), pois: [] });
+    await render(<RouteStartScreen />, { wrapper: createWrapper() });
+
+    await screen.findByTestId(`start-option-${rekEntrance.id}`);
+    expect(screen.queryByText(tr.route.start.sectionGates)).toBeNull();
+  });
+
   it('başlangıç gönderilince paylaşılan konum silinir (yeni rota yeniden okur)', async () => {
     const { setHerePosition, getHerePosition } =
       jest.requireActual<typeof import('@/route/here-position')>('@/route/here-position');

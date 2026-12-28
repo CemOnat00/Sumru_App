@@ -62,6 +62,8 @@ export interface Place {
   buildingCode: string | null;
   isAccessible?: boolean;
   category?: string;
+  // Kampüs kapısı: binaya bağlı olmayan `other` POI (saha formu kuralı).
+  isGate?: boolean;
 }
 
 const byName = (a: Place, b: Place) => a.name.localeCompare(b.name, 'tr');
@@ -98,7 +100,10 @@ const poiPlace = (p: PoiRow, codeOf: Map<string, string | null>): Place => ({
   lng: p.lng,
   buildingCode: p.building_id ? (codeOf.get(p.building_id) ?? null) : null,
   category: p.category,
+  ...(isGatePoi(p) ? { isGate: true } : {}),
 });
+
+const isGatePoi = (p: PoiRow) => p.category === 'other' && !p.building_id;
 
 const codeMap = (data: PlacesData) => new Map(data.buildings.map((b) => [b.id, b.code]));
 
@@ -120,7 +125,7 @@ export function toDestinations(
 // Başlangıç adayı olan POI kategorileri (C2 "Durak" ve "Otopark" grupları).
 export const START_POI_CATEGORIES = ['transit', 'parking'] as const;
 
-// Başlangıç listesi: bina girişleri + binalar + durak/otopark POI'leri. Giriş adı etikettir;
+// Başlangıç listesi: bina girişleri + binalar + kapı/durak/otopark POI'leri. Giriş adı etikettir;
 // erişilebilir giriş işaretlidir.
 export function toStartPlaces(
   data: PlacesData,
@@ -137,7 +142,7 @@ export function toStartPlaces(
     isAccessible: e.is_accessible,
   }));
   const pois = data.pois
-    .filter((p) => (START_POI_CATEGORIES as readonly string[]).includes(p.category))
+    .filter((p) => isGatePoi(p) || (START_POI_CATEGORIES as readonly string[]).includes(p.category))
     .map((p) => poiPlace(p, codeOf));
   return [
     ...data.buildings.map((b) => buildingPlace(data, b, profile)),
@@ -147,11 +152,12 @@ export function toStartPlaces(
 }
 
 // Başlangıç ekranı grupları (her grup kendi içinde ada göre sıralı kalır): binalar ve girişler,
-// duraklar, otoparklar. Boş grup boş dizidir.
+// kapılar, duraklar, otoparklar. Boş grup boş dizidir.
 export function groupStartPlaces(places: Place[]) {
   const isPoi = (p: Place, category: string) => p.kind === 'poi' && p.category === category;
   return {
     places: places.filter((p) => p.kind !== 'poi'),
+    gates: places.filter((p) => p.isGate),
     transit: places.filter((p) => isPoi(p, 'transit')),
     parking: places.filter((p) => isPoi(p, 'parking')),
   };

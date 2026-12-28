@@ -535,7 +535,8 @@
       "entranceAccessible": "Erişilebilir giriş",
       "poi": "Yer",
       "point": "Erişilebilirlik noktası",
-      "location": "Konum"
+      "location": "Konum",
+      "gate": "Kampüs kapısı"
     },
     "category": {
       "academic": "Akademik",
@@ -584,6 +585,7 @@
       "submitHint": "Seçtiğiniz başlangıçtan hedefe rotayı hesaplar",
       "submitNeedsSelection": "Önce bir başlangıç seçin",
       "sameAsDestination": "Hedefle aynı",
+      "sectionGates": "Kapılar",
       "sectionTransit": "Duraklar",
       "sectionParking": "Otoparklar"
     },
