@@ -59,8 +59,8 @@ BEGIN
   IF v_focus <> 5 THEN
     RAISE EXCEPTION 'FAIL [0]: Expected 5 focus buildings in seed.sql (got %)', v_focus;
   END IF;
-  IF v_entrances <> 10 THEN
-    RAISE EXCEPTION 'FAIL [0]: Expected 10 focus building entrances in seed.sql (got %)', v_entrances;
+  IF v_entrances < 10 THEN
+    RAISE EXCEPTION 'FAIL [0]: Expected at least 10 focus building entrances in seed.sql (got %)', v_entrances;
   END IF;
   IF v_outside_entrances <> 0 THEN
     RAISE EXCEPTION 'FAIL [0]: % seeded entrances lie outside ktu-kanuni boundary', v_outside_entrances;

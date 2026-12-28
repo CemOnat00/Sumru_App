@@ -42,23 +42,31 @@ Veri kaynağı: `routing/data/ktu-kanuni/{ways,buildings,entrances}.geojson` (13
 
 ---
 
-## 2. `supabase/scripts/templates/saha-eem-bm/pois.csv` Ön Dolumu
+## 2. `supabase/scripts/templates/saha-eem-bm/pois.csv` Birleştirilmiş Liste (14 POI)
 
-Ali'nin `saha-eem-bm/README.md` §3 kurallarına birebir uygun olarak, `KTU-EEMBM` binası içindeki temel hedef noktalar `pois.csv` dosyasına eklenmiş ve tamamı `EEM/BM Ana ve Erişilebilir Giriş (Zemin Kat)` girişine bağlanmıştır (bina içi yönlendirme 1. dönemde olmadığı için rota doğrudan bu erişilebilir girişe gider):
+`main` dalındaki `T-59` saha ölçüm başlangıç noktaları (9 adet) ile EEM/BM iç hedef noktaları (5 adet) tek listede birleştirilmiştir:
 
-- `Elektrik-Elektronik ve Bilgisayar Mühendisliği` (`academic`)
-- `Bilgisayar Mühendisliği Bölüm Sekreterliği` (`administrative`)
-- `Bilgisayar Mühendisliği Amfi ve Derslikler` (`academic`)
-- `EEM/BM Kantini` (`dining`)
-- `EEM/BM Engelli WC` (`other`)
+- **EEM/BM hedef noktaları (5 adet):**
+  - `Elektrik-Elektronik ve Bilgisayar Mühendisliği` (`academic`) → `EEM/BM Ana ve Erişilebilir Giriş (Zemin Kat)`
+  - `Bilgisayar Mühendisliği Bölüm Sekreterliği` (`administrative`) → `EEM/BM Ana ve Erişilebilir Giriş (Zemin Kat)`
+  - `Bilgisayar Mühendisliği Amfi ve Derslikler` (`academic`) → `EEM/BM Ana ve Erişilebilir Giriş (Zemin Kat)`
+  - `EEM/BM Kantini` (`dining`) → `EEM/BM Ana ve Erişilebilir Giriş (Zemin Kat)`
+  - `EEM/BM Engelli WC` (`other`, `40.9932133, 39.7749636`) → **`EEM/BM Kuzeybatı Girişi (Zemin Kat)`**
+- **Saha ölçümlü dış başlangıç noktaları (9 adet):** `KTÜ C Kapısı`, `KTÜ D Kapısı`, `KTÜ F Kapısı`, `KTÜ Son Durağı (dolmuş)`, `KTÜ İlk Durağı`, `Durak Yanı Otoparkı`, `EEM/BM Batı Otoparkı`, `EEM/BM Güneybatı Otoparkı`, `Katlı Otopark`.
 
-### Sahada GPS'i Alınıp `pois.csv`'ye Eklenecek Dış Başlangıç Noktaları (Kontrol Listesi)
+---
 
-Koordinat uydurulmaması için aşağıdaki dış başlangıç noktaları sahada (`< 5 m` GPS doğruluğuyla, yaya yolu üzerinden) alınıp `pois.csv`'ye eklenecektir (`building_code` ve `entrance_label` boş bırakılır):
+## 3. EEM/BM Çevresi OSM Yaya Ağı İzolasyon İncelemesi (28 Aralık 2026)
 
-| Planlanan Ad | `category` | Sahada Alınacak Konum Notu |
-|---|---|---|
-| `Ana Kapı (A Kapısı)` | `other` | Kampüs ana yaya giriş yolu üzeri |
-| `EEM/BM Yakın Otobüs Durağı (otobüs)` | `transit` | Milli Egemenlik Cd. üzerindeki en yakın durak |
-| `EEM/BM Yakın Dolmuş Durağı (dolmuş)` | `transit` | Kampüs içi en yakın dolmuş iniş noktası |
-| `EEM/BM Otoparkı` | `parking` | Bina zemin girişine en yakın otopark yaya bağlantısı |
+Aralık 2026 `T-59` saha ölçümünde EEM/BM ana zemin girişinin (`40.993042, 39.775542`) basamaklı ve tüm yaklaşımların merdivenli olduğu saptanmıştır. OSM grafı (`ways.geojson`) incelendiğinde:
+
+| OSM Way ID | Tür (`highway`) | Açıklama | `main_wheelchair_component_id` İçinde mi? |
+|---|---|---|---|
+| `732302606` | `footway` | Ana giriş önündeki yol (`0 m`) | **Hayır** (`0/4` düğüm, 13 düğümlü merdivenle izole ada) |
+| `1536478263` | `footway` | Ana giriş merdiven ön bağlantısı (`6,2 m`) | **Hayır** (`0/3` düğüm, aynı izole ada) |
+| `1536478273` | `steps` | Ana giriş önündeki merdiven (`9,3 m`) | Merdiven (geçilemez — OSM'de **mevcut**) |
+| `1536478274` | `footway` | Merdiven ötesi kaldırım (`16,3 m`) | **Evet** (`2/2` düğüm — RPC hedefi buraya snap'lemişti) |
+| `1536478262` | `footway` | Kuzeybatı girişi önü yolu | **Hayır** (`0/2` düğüm, 2 düğümlü merdivenle izole ada) |
+| `1546354805` | `footway` | `-1.` kat yan girişi yolu (`3,5 cm` eşikli) | **Evet** (`2/2` düğüm — dışa açık tek kapı, ama üst katlar merdivenli) |
+
+**Kök neden özeti:** OSM yaya ağında ana giriş ve kuzeybatı girişi için merdiven eksik değildir; ikisi de merdivenlerle ana tekerlekli sandalye bileşeninden zaten izoledir. `T-68` ön raporunun bu girişe "merdivensiz" rota dönmesinin nedeni, RPC'nin hedefi doğrudan `main_wheelchair_component_id` içindeki en yakın kenara (`max_snap_distance_m = 100 m` içinde, kapıdan `16,3 m` uzaktaki merdiven ötesi `osm=1536478274` kenarına) bağlayıp kalan `16,3 m`'yi düz polyline ile kapıya tamamlamasıdır.

@@ -20,7 +20,7 @@
 **Sumru'nun Özgün Katkısı:**
 - **Ulusal ve uluslararası standart temeli:** Fiziksel rotalama eşikleri **TS 9111** ve **ISO 21542:2021** ölçütlerinden, mobil arayüz ve ekran okuyucu uyumu **W3C WCAG 2.2 AA** ve **W3C COGA** rehberlerinden türetilmiştir.
 - **Dinamik ve profil parametreli rotalama:** PostgreSQL + PostGIS + pgRouting tabanlı mimari sayesinde grafı yeniden derlemeden yönlü (yokuş yukarı ≠ yokuş aşağı) eğim cezası, genişlik/bordür eşikleri ve moderatör onaylı dış rampaların anlık baypas entegrasyonu sağlanmaktadır.
-- **Ön deneysel kanıt:** KTÜ Kanuni Kampüsü'nde Bilgisayar Mühendisliği binası (`KTU-EEMBM`) odaklı **14 test senaryosunda**, standart en kısa rotaların tamamı (`14/14`) 1–4 merdiven içerirken Sumru'nun `hareket_kisitli` profili **%100 (14/14) merdivensiz** rota üretmiş; uzayan rotalarda ortalama **+%22,3** mesafe farkı ile **12,0 ms** ortanca hesaplama süresine ulaşılmıştır.
+- **Ön saha ve doğrulama bulgusu:** Aralık 2026'da KTÜ Bilgisayar Mühendisliği (`KTU-EEMBM`) binası ve yaklaşım yollarında yapılan ilk saha ölçümünde (`T-59`), OSM'de `wheelchair=yes` olarak işaretli zemin kat ana girişinin önünde `15,5 cm` basamak bulunduğu ve çevrede ölçülen **8 rampanın tamamının `%14,4–%49,9` eğimle TS 9111 `%8,0` üst sınırını aştığı** tespit edilmiştir. Ayrıca sentetik deterministik test kampüsünde tüm erişilebilirlik kuralları (merdiven engeli, yönlü eğim cezası, TS 9111 üstü rampa reddi, bina içi asansör izolasyonu, ±%20 eşik duyarlılığı) otomatik CI testleriyle doğrulanmıştır; saha doğrulamalı tam rota kıyaslama ölçümü (`T-68`) izole giriş kuralının netleştirilmesiyle güncellenecektir.
 
 ---
 

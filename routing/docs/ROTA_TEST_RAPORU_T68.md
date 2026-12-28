@@ -1,4 +1,6 @@
-# Sumru Rota Test Raporu (`T-68` — Bilgisayar Mühendisliği Odaklı 14 Senaryo Kıyaslaması)
+# Sumru Rota Test Raporu (`T-68` — Bilgisayar Mühendisliği Odaklı 14 Senaryo Kıyaslaması — HAM OSM ÖN ÖLÇÜMÜ)
+
+> **UYARI (28 Aralık 2026 — `T-59` Saha Doğrulama Bulgusu):** Aralık 2026 saha ölçümü (`PR #39`), EEM/BM zemin kat ana girişinin önünde `15,5 cm` basamak bulunduğunu ve girişe ulaşan tüm yollarda merdiven olduğunu ortaya koymuştur. Yapılan graf incelemesinde **OSM yaya ağında merdiven eksik olmadığı**, aksine kapı önündeki yolun (`osm=732302606`) `osm=1536478273` merdiveniyle ana tekerlekli sandalye bileşeninden (`main_wheelchair_component_id`) **zaten izole olduğu** görülmüştür. Aşağıdaki ön ölçümde RPC fonksiyonu hedefi `100 m` bağlanma sınırı içinde doğrudan `main_wheelchair_component_id` üzerine bağladığı için merdiven ötesindeki kaldırıma (`osm=1536478274`, kapıdan `16,3 m` uzakta) bağlanarak merdivensiz rota raporlamıştır. İzole hedef davranışı (`no_route` vs merdiven önüne kadar uyarı) ekip kararıyla netleştirilip test yeniden çalıştırılıncaya kadar **aşağıdaki "0 merdiven / %100" sonuçları teze alınmamalıdır.**
 
 - **Kampüs:** `ktu-kanuni` (KTÜ Kanuni Kampüsü, 13 noktalı poligon + OSM yaya ağı)
 - **1. Dönem Odak Binası:** Elektrik-Elektronik ve Bilgisayar Mühendisliği (`KTU-EEMBM`) — tüm senaryolar bu binaya giden (veya ters yönünü doğrulayan) rotalardan oluşur

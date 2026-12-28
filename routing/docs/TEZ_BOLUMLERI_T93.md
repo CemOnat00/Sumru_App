@@ -1,6 +1,6 @@
 # Sumru Mühendislik Tasarımı Tezi — Burak Şahin Harman Bölümleri (`T-93`)
 
-> **Not (Editör — Ali için):** Bu belge, `T-93` kartı kapsamında tezin **Genel Bilgiler** (erişilebilirlik standartları ve benzer uygulamalar) ile **Proje Tasarımı** (KTÜ OSM veri analizi, rotalama motoru, profil parametreli maliyet fonksiyonu, rota API'si, 14 senaryolu test sonuçları, saha verisi toplama yöntemi ve Dönem 2 tasarım notu) bölümlerinin özgün akademik taslağını içerir. Tüm sayısal değerler doğrudan repo test çıktılarından (`T-66`, `T-67`, `T-68`, `T-107`) alınmıştır. Şekiller kendi çizimimizdir ([figures/t68_h1_rota_haritasi.png](figures/t68_h1_rota_haritasi.png) ve [figures/t68_senaryo_kiyaslama.png](figures/t68_senaryo_kiyaslama.png)).
+> **Not (Editör — Ali için):** Bu belge, `T-93` kartı kapsamında tezin **Genel Bilgiler** (erişilebilirlik standartları ve benzer uygulamalar) ile **Proje Tasarımı** (KTÜ OSM veri analizi, rotalama motoru, profil parametreli maliyet fonksiyonu, rota API'si, test mimarisi, saha verisi toplama yöntemi ve Dönem 2 tasarım notu) bölümlerinin özgün akademik taslağını içerir. **Önemli:** `T-68` ham OSM kıyaslama sonuçları, Aralık 2026 `T-59` saha ölçümünde EEM/BM girişlerinin basamak/merdivenle çevrili olduğunun saptanması nedeniyle **yeniden test edilene kadar bu tez taslağına dahil edilmemiştir** (Bölüm 3.5'te açık yer tutucu bırakılmıştır).
 
 ---
 
@@ -154,40 +154,15 @@ flowchart LR
 
 ---
 
-### 3.5. Rota Testleri ve Performans Değerlendirmesi (`T-68`)
+### 3.5. Rota Testleri ve Doğrulama Durumu (`T-68`)
 
-1. dönem kapsamı doğrultusunda **Bilgisayar Mühendisliği binası (`KTU-EEMBM`)** tek odak hedef olarak belirlenmiş ve kampüsün farklı noktalarından bu binaya giden (ile ters yön doğrulamasını içeren) **14 gerçek KTÜ Kanuni senaryosu** (`routing/config/test_scenarios_t68.json`) otomatik test betiğiyle (`routing/scripts/run_route_scenarios.py`) değerlendirilmiştir. Her senaryo gerçek mobil çağrı rolüyle (`anon`) hem `standart` hem `hareket_kisitli` profilleri için 3 kez çalıştırılarak ortanca hesaplama süresi, merdiven sayısı, eğim üst sınırı ve mesafe uzama oranı ölçülmüştür (Tablo 3.2).
+Rotalama motorunun doğruluğu iki katmanda test edilmektedir:
 
-#### Tablo 3.2. Bilgisayar Mühendisliği (`KTU-EEMBM`) Odaklı 14 Senaryolu Rota Kıyaslama ve Süre Sonuçları (`T-68`)
+1. **Deterministik CI SQL ve Python Test Paketi (Tamamlandı):** Canlı OSM verisinden bağımsız sentetik kampüs fikstürü üzerinde koşan 12 SQL test grubu (`supabase/tests/routing_rpc.test.sql`, `plpgsql.check_asserts=off` ile doğrulanmış) ve 17 Python birim testi (`routing/tests` + `supabase/tests`) her PR'da GitHub Actions (`supabase-ci.yml`) üzerinde otomatik çalışmaktadır. Bu testler; merdiven dışlama, yönlü yokuş maliyeti (yukarı ≠ aşağı), onaylı dış rampa ekleme / dik rampa (`>= %8,1`) reddi, bina içi asansör izolasyonu (`T-107`), ±%20 eşik duyarlılığı, `calculate_route_to_poi` erişilebilir giriş seçimi ve `route.error.*` hata sözleşmesini doğrulamaktadır.
+2. **KTÜ Kanuni Kampüsü (`KTU-EEMBM`) 14 Senaryolu Saha-Doğrulamalı Kıyaslama (`[YENİDEN TEST BEKLENİYOR]`):**
 
-| No | Senaryo | Standart (m) | Standart Merdiven | Erişilebilir (m) | Erişilebilir Merdiven | Fark (m) | Uzama (%) | Adım | Süre (ms, std / erş) | Durum |
-|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| `S01` | Rektörlük → Bilgisayar Müh. *(H1 Ölçütü)* | 730,6 | 2 | 854,8 | 0 | +124,2 | +%17,0 | 9 | 14,0 / 12,3 | PASS |
-| `S02` | Bilgisayar Müh. → Rektörlük *(Ters Yön)* | 730,6 | 2 | 854,8 | 0 | +124,2 | +%17,0 | 9 | 14,3 / 12,4 | PASS |
-| `S03` | Öğrenci İşleri → Bilgisayar Müh. | 999,7 | 3 | 1190,9 | 0 | +191,2 | +%19,1 | 12 | 16,0 / 13,6 | PASS |
-| `S04` | Merkez Kütüphane → Bilgisayar Müh. | 746,8 | 3 | 792,0 | 0 | +45,2 | +%6,1 | 10 | 15,4 / 13,0 | PASS |
-| `S05` | Farabi Hastanesi → Bilgisayar Müh. | 1037,5 | 1 | 1015,4 | 0 | -22,1 | -%2,1 | 11 | 13,7 / 12,8 | PASS |
-| `S06` | Fen Fakültesi → Bilgisayar Müh. | 528,9 | 2 | 658,7 | 0 | +129,8 | +%24,5 | 9 | 21,6 / 16,0 | PASS |
-| `S07` | Mimarlık Fak. → Bilgisayar Müh. | 289,0 | 2 | 421,0 | 0 | +132,0 | +%45,7 | 9 | 13,0 / 11,8 | PASS |
-| `S08` | Makina Fak. → Bilgisayar Müh. | 314,6 | 2 | 460,0 | 0 | +145,4 | +%46,2 | 9 | 12,0 / 10,5 | PASS |
-| `S09` | İnşaat Müh. → Bilgisayar Müh. | 420,7 | 3 | 570,8 | 0 | +150,1 | +%35,7 | 8 | 12,3 / 11,2 | PASS |
-| `S10` | İİBF → Bilgisayar Müh. | 282,6 | 4 | 284,6 | 0 | +2,0 | +%0,7 | 6 | 11,1 / 9,6 | PASS |
-| `S11` | Orman Fak. → Bilgisayar Müh. | 313,6 | 1 | 291,6 | 0 | -22,0 | -%7,0 | 8 | 11,3 / 9,3 | PASS |
-| `S12` | KTÜ Camii → Bilgisayar Müh. | 674,5 | 2 | 816,6 | 0 | +142,1 | +%21,1 | 9 | 12,7 / 12,2 | PASS |
-| `S13` | Atatürk Kültür Merkezi → Bilgisayar Müh. | 1027,6 | 2 | 1154,0 | 0 | +126,4 | +%12,3 | 12 | 15,2 / 12,3 | PASS |
-| `S14` | Tıp Fak. Dekanlığı → Bilgisayar Müh. | 806,4 | 1 | 784,3 | 0 | -22,1 | -%2,7 | 8 | 12,9 / 11,2 | PASS |
-
-**Öne çıkan nicel bulgular:**
-- **Merdivenden kaçınma başarısı:** Standart en kısa rotaların **14'ünün tamamı (%100)** 1 ila 4 arasında merdiven segmenti içerirken, `hareket_kisitli` profili **14/14 senaryoda 0 merdiven (%100 başarı)** ile rota üretmiştir.
-- **Mesafe uzama oranı (detour ratio):** Tüm 14 senaryoda ortalama mesafe değişimi **+%16,7** (ortanca **+%17,0**, ana H1 ölçütü olan `KTU-REK → KTU-EEMBM` rotasıyla birebir örtüşmektedir). Uzayan 11 senaryoda ortalama uzama **+%22,3**, en yüksek uzama ise merdivenli kısa yamaç bağlantısı nedeniyle **+%46,2** (`Makina Fak. → Bilgisayar Müh.`) olarak ölçülmüştür.
-- **Hesaplama süresi:** `hareket_kisitli` profilinde ortalama rota hesaplama süresi **12,0 ms** (en yüksek **16,0 ms**), `standart` profilinde **14,0 ms** olarak gerçekleşmiştir. Bu değerler mobil etkileşimli harita deneyimi için hedeflenen `< 200 ms` eşiğinin oldukça altındadır.
-- **Otomatik CI güvencesi:** Canlı OSM verisinden bağımsız olarak sentetik deterministik kampüs fikstürü üzerinde koşan 12 SQL test grubu (`supabase/tests/routing_rpc.test.sql`, `plpgsql.check_asserts=off` ile doğrulanmış) ve 17 Python birim testi (`routing/tests` + `supabase/tests`) her PR'da GitHub Actions (`supabase-ci.yml`) üzerinde otomatik çalıştırılmaktadır.
-
-![KTÜ Kanuni H1 Rota Kıyaslaması](figures/t68_h1_rota_haritasi.png)
-*Şekil 3.2. KTÜ Kanuni Kampüsü'nde Rektörlük → Bilgisayar Mühendisliği (H1) standart (730,6 m, 2 merdiven) ve hareket kısıtlı erişilebilir (854,8 m, 0 merdiven) rotalarının karşılaştırması.*
-
-![T-68 14 Senaryo Kıyaslama Grafiği](figures/t68_senaryo_kiyaslama.png)
-*Şekil 3.3. Bilgisayar Mühendisliği odaklı 14 test senaryosunda standart ve erişilebilir rota mesafeleri ile uzama oranları.*
+> **[TEZ YER TUTUCUSU — `T-68` YENİDEN ÇALIŞTIRILDIKTAN SONRA DOLDURULACAKTIR]:**  
+> Ham OSM verisiyle çalıştırılan ilk 14 senaryolu `T-68` testinde, `KTU-EEMBM` zemin kat ana girişine (`40.993042, 39.775542`) giden rotalar ortanca `12,0 ms` sürede üretilmiştir. Ancak Aralık 2026 saha ölçümü (`T-59`), söz konusu kapının önünde `15,5 cm` basamak olduğunu ve tüm yaklaşım yollarında merdiven bulunduğunu doğrulamıştır. Graf incelemesinde kapı önü kenarının (`osm=732302606`) OSM'deki `osm=1536478273` merdiveni nedeniyle ana tekerlekli sandalye bileşeninden (`main_wheelchair_component_id`) zaten izole olduğu, fakat RPC bağlanma mantığının `16,3 m` ötedeki merdiven önü kaldırımına (`osm=1536478274`) bağlanması nedeniyle yanıltıcı biçimde "merdivensiz erişim" raporlandığı saptanmıştır. İzole hedeflerde sistem davranışı (erişilemezlik hatası veya merdiven önü kısmi rota uyarısı) ekip kararıyla güncellenip `T-68` yeniden çalıştırıldığında kesin mesafe, uzama (%) ve süre tablosu ile nihai şekiller bu bölüme eklenecektir.
 
 ---
 
@@ -202,18 +177,19 @@ flowchart LR
 - **Fotoğraf ve gizlilik:** Her önemli nokta ve giriş için 1–3 fotoğraf çekilir; fotoğraflarda kişi yüzü ve araç plakası bulunmamasına dikkat edilir.
 - **Veri aktarımı ve tekrarlanabilirlik:** Ölçümler standart CSV şablonlarına (`supabase/scripts/templates/saha-eem-bm/{entrances,pois,points}.csv`) işlenir, `supabase/scripts/seed_field_data.py --dry-run` ile şema ve sınır doğrulamasından geçirildikten sonra `status = 'approved'` başlangıç verisi olarak veritabanına yüklenir.
 
-#### 3.6.2. Saha Ölçüm Özeti *(Saha Ölçümü Sonrası Doldurulacak Tablo)*
+#### 3.6.2. Aralık 2026 Saha Ölçüm Bulguları (`T-59`, `saha-eem-bm`)
 
-> **[SAHA VERİSİ YER TUTUCUSU — T-59 tamamlanınca gerçek ölçüm sayılarıyla güncellenecek]:**
+Aralık 2026 saha turunda Bilgisayar Mühendisliği (`KTU-EEMBM`) binasının **6 girişi**, binaya yaklaşım yollarındaki **8 rampa**, **1 bina içi asansör**, **1 engelli WC** ve **9 dış başlangıç noktası** (3 kampüs kapısı, 2 durak, 4 otopark) yerinde ölçülmüştür (`supabase/scripts/templates/saha-eem-bm/`):
 
-| Veri Türü | Planlanan Hedef (1. Dönem) | Ölçülen Adet | TS 9111 Uygun | Zorlu / İyileştirme Gerekli | Geçilemez / Engel |
-|---|---:|---:|---:|---:|---:|
-| Bina girişleri (`entrances.csv`, `KTU-EEMBM`) | 2–3 | `[...]` | `[...]` | `[...]` | `[...]` |
-| Rampalar (`type='ramp'`) | 6–8 | `[...]` | `[...]` | `[...]` | `[...]` |
-| Asansörler (`type='elevator'`) | 1–2 | `[...]` | `[...]` | `[...]` | `[...]` |
-| Engelli WC (`type='accessible_wc'`) | 2–3 | `[...]` | `[...]` | `[...]` | `[...]` |
-| Engelli park yerleri (`type='accessible_parking'`) | 2–3 | `[...]` | `[...]` | `[...]` | `[...]` |
-| Başlangıç/hedef POI'leri (`pois.csv`) | 8–12 | `[...]` | — | — | — |
+| Veri Türü | Ölçülen Adet | TS 9111 Uygun | Zorlu / Kısıtlı | Geçilemez / Kritik Bulgu |
+|---|---:|---:|---:|---|
+| Bina girişleri (`KTU-EEMBM`) | 6 | 0 | 1 | Ana zemin girişte `15,5 cm` basamak ve merdivenli yaklaşımlar var; kuzeybatı giriş kapısı düz (`0` basamak, `89 cm`) fakat yaklaşım yolları merdivenli ve rampalar `%23–%53` eğimli; `-1.` kat girişi `3,5 cm` eşikli ve üst katlara yalnızca merdiven var. |
+| Dış rampalar (`type='ramp'`) | 8 | 0 | 0 | Ölçülen **8 rampanın tamamı `%14,4` ile `%49,9` arasında** olup TS 9111 `%8,0` üst sınırını ciddi biçimde aşmaktadır (`C Kapısı %36,4`, `EEM/BM–Makine arası %49,9`, `Kuzeybatı giriş önü %25,6`, `Batı otopark aksı %48,9`, `İİBF önü %14,4`, `F Kapısı %20,1–%39,2`, `D Kapısı yolu %19,1`). |
+| Bina içi asansör (`type='elevator'`) | 1 | 1 (iç kullanım) | — | Zemin ve 1. kat, kuzeybatı kapısına en yakın, kapı `89 cm`, kabin `120 cm`, Braille düğmeli (`T-107` gereği dış yaya grafına baypas eklemez). |
+| Engelli WC (`type='accessible_wc'`) | 1 | — | 1 | Kuzeybatı kapısına yakın, kapı `103,5 cm`; Aralık 2026 ziyaretinde kilitliydi. |
+| Başlangıç ve hedef POI'leri (`pois.csv`) | 14 | — | — | 9 dış başlangıç noktası (C/D/F kapıları, 2 durak, 4 otopark) + 5 EEM/BM hedefi (Engelli WC kuzeybatı girişine bağlı). |
+
+**Saha çalışmasının temel sonucu:** OSM'de `wheelchair=yes` olarak işaretli olan EEM/BM ana girişinin sahada aslında basamaksız erişime sahip olmadığı ve çevredeki mevcut rampaların tamamının TS 9111 üst sınırının çok üzerinde olduğu belgelenmiştir. Bu bulgu, Sumru'nun yalnızca harita verisine güvenmeyip saha doğrulamalı veri toplamaya dayanmasının ne kadar kritik olduğunu doğrudan kanıtlamaktadır.
 
 ---
 
