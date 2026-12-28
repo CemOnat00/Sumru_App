@@ -1,1 +1,11 @@
 type,lat,lng,description,slope_pct,width_cm,photo_storage_path
+ramp,40.9952572,39.7766972,"C Kapısı, sol kaldırım: araç yoluna inen rampa yaklaşık %23, ana yol kaldırımından geçiş rampası yaklaşık %36 eğimli. Çok dik. Kaldırımın en dar yeri 137 cm.",36.4,,
+ramp,40.9935032,39.7750977,"EEM/BM ile Makine arasındaki orta merdivenin (14 basamak) yanındaki rampa. Çok dik, korkuluk yok.",49.9,,
+ramp,40.9932133,39.7749636,"EEM/BM kuzeybatı girişinin önündeki rampa (6 basamağın yanında, 462 cm uzunlukta). Çok dik, korkuluk yok.",25.6,188,
+ramp,40.9931289,39.7747774,"Batı otoparkından kuzeybatı girişine inen merdivenlerin yanında art arda beş rampa. Eğimleri %32 ile %53 arasında, en dar yeri 86 cm. Çok dik, korkuluk yok.",48.9,86,
+ramp,40.9917240,39.7755110,"İİBF önündeki bariyerin yanında, yaya geçidinden kaldırıma çıkan rampa. Dik. Kaldırım 25 cm yüksek.",14.4,,
+ramp,40.9925655,39.7717132,"F Kapısı, korkuluklu kaldırımın rampası (güvenlik kulübesinin karşı tarafı, 74 cm uzunlukta). Çok dik. Kaldırım 27 cm yüksek.",39.2,100,
+ramp,40.9925559,39.7716939,"F Kapısı, güvenlik kulübesi tarafındaki kaldırımın rampası (80 cm uzunlukta). Çok dik. Kaldırım 16 cm yüksek.",20.1,85,
+ramp,40.9919523,39.7764759,"D Kapısı yolu, Orman Endüstri Mühendisliği önündeki rampa (138 cm uzunlukta). Dik.",19.1,96,
+elevator,40.9932133,39.7749636,"EEM/BM bina içi asansörü: zemin ve 1. kat. En yakın giriş kuzeybatı kapısı. Kapı 89 cm, kabin eni 120 cm, düğmelerde Braille var.",,89,
+accessible_wc,40.9932133,39.7749636,"EEM/BM engelli tuvaleti, kuzeybatı kapısına yakın. Kapı 103,5 cm. Aralık 2026 ziyaretinde kilitliydi.",,103.5,
