@@ -8,6 +8,11 @@ interface LiveStatusProps {
   text: string;
   /** Ekran okuyucu etiketi (kısaltmasız); verilmezse text. Duyuru da bunu söyler. */
   label?: string;
+  /**
+   * iOS duyurusuna eklenen metin (ayrı bir uyarı şeridinde görünür). İki ayrı duyuru birbirini
+   * keseceği için tek duyuruda söylenir; Android'de şeridin kendi canlı bölgesi okur.
+   */
+  announceAlso?: string;
   busy?: boolean;
   /** Aynı metin yeniden duyurulsun diye değişen sayı (ör. dataUpdatedAt). */
   tick?: number;
@@ -18,8 +23,17 @@ interface LiveStatusProps {
 // Her zaman bağlı kalan tek durum bölgesi: "yükleniyor" -> sonuç aynı Text içinde değişir, böylece
 // bitiş de duyurulur (Android: canlı bölge; iOS: gecikmeli announceForAccessibility). Metin her
 // durumda ekranda da görünür.
-export function LiveStatus({ text, label, busy, tick = 0, testID, style }: LiveStatusProps) {
-  useDelayedAnnounce(label ?? text, tick);
+export function LiveStatus({
+  text,
+  label,
+  announceAlso,
+  busy,
+  tick = 0,
+  testID,
+  style,
+}: LiveStatusProps) {
+  const spoken = label ?? text;
+  useDelayedAnnounce(announceAlso ? `${spoken} ${announceAlso}` : spoken, tick);
   return (
     <View style={styles.row}>
       {busy ? <ActivityIndicator color={colors.icon.primary} /> : null}

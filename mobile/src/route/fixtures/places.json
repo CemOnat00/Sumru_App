@@ -138,6 +138,16 @@
       "lng": 39.76794
     }
   ],
-  "pois": [],
+  "pois": [
+    {
+      "id": "fixture-poi-gate-f",
+      "building_id": null,
+      "default_entrance_id": null,
+      "name": "KTÜ F Kapısı",
+      "category": "other",
+      "lat": 40.99256,
+      "lng": 39.7717
+    }
+  ],
   "destinationBuildingIds": ["fixture-building-KTU-EEMBM"]
 }

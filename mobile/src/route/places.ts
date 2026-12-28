@@ -1,6 +1,7 @@
 import { CAMPUS_SLUG } from '@/config/campus';
 import { isFixtureSource } from '@/config/data-source';
 import { getSupabase } from '@/lib/supabase';
+import { haversineMeters } from '@/points/distance';
 
 import { fixtureDelay } from './delay';
 import type { RouteProfile } from './types';
@@ -62,6 +63,8 @@ export interface Place {
   buildingCode: string | null;
   isAccessible?: boolean;
   category?: string;
+  // Kampüs kapısı: binaya bağlı olmayan `other` POI (saha formu kuralı).
+  isGate?: boolean;
 }
 
 const byName = (a: Place, b: Place) => a.name.localeCompare(b.name, 'tr');
@@ -98,7 +101,10 @@ const poiPlace = (p: PoiRow, codeOf: Map<string, string | null>): Place => ({
   lng: p.lng,
   buildingCode: p.building_id ? (codeOf.get(p.building_id) ?? null) : null,
   category: p.category,
+  ...(isGatePoi(p) ? { isGate: true } : {}),
 });
+
+const isGatePoi = (p: PoiRow) => p.category === 'other' && !p.building_id;
 
 const codeMap = (data: PlacesData) => new Map(data.buildings.map((b) => [b.id, b.code]));
 
@@ -117,10 +123,42 @@ export function toDestinations(
   ].sort(byName);
 }
 
+// Hedef koordinatını bir bina, giriş ya da POI ile eşleştirme eşiği (metre).
+const SAME_PLACE_M = 1;
+
+// Hareket kısıtlı profilde hedef binanın (ya da binaya bağlı POI'nin) giriş kaydı var ama hiçbiri
+// erişilebilir değilse true. Rota RPC'si bu durumda ana girişe düşüp başarılı döner. Giriş kaydı
+// yoksa bilgi yoktur: false. Bina hem koddan hem koordinattan aranır ve biri yeterlidir; böylece
+// eksik ya da yanlış URL parametresi (dKind, dCode) uyarıyı gizleyemez.
+export function lacksAccessibleEntrance(
+  data: PlacesData,
+  destination: Place,
+  profile: RouteProfile,
+): boolean {
+  if (profile !== 'hareket_kisitli') return false;
+  const here = { latitude: destination.lat, longitude: destination.lng };
+  const atDestination = (p: { lat: number; lng: number }) =>
+    haversineMeters(here, { latitude: p.lat, longitude: p.lng }) < SAME_PLACE_M;
+  const ids = new Set<string | null>([
+    ...data.buildings
+      .filter(
+        (b) =>
+          (destination.buildingCode && b.code === destination.buildingCode) || atDestination(b),
+      )
+      .map((b) => b.id),
+    ...data.entrances.filter(atDestination).map((e) => e.building_id),
+    ...data.pois.filter(atDestination).map((p) => p.building_id),
+  ]);
+  return [...ids].some((id) => {
+    const own = data.entrances.filter((e) => e.building_id === id);
+    return own.length > 0 && !own.some((e) => e.is_accessible === true);
+  });
+}
+
 // Başlangıç adayı olan POI kategorileri (C2 "Durak" ve "Otopark" grupları).
 export const START_POI_CATEGORIES = ['transit', 'parking'] as const;
 
-// Başlangıç listesi: bina girişleri + binalar + durak/otopark POI'leri. Giriş adı etikettir;
+// Başlangıç listesi: bina girişleri + binalar + kapı/durak/otopark POI'leri. Giriş adı etikettir;
 // erişilebilir giriş işaretlidir.
 export function toStartPlaces(
   data: PlacesData,
@@ -137,7 +175,7 @@ export function toStartPlaces(
     isAccessible: e.is_accessible,
   }));
   const pois = data.pois
-    .filter((p) => (START_POI_CATEGORIES as readonly string[]).includes(p.category))
+    .filter((p) => isGatePoi(p) || (START_POI_CATEGORIES as readonly string[]).includes(p.category))
     .map((p) => poiPlace(p, codeOf));
   return [
     ...data.buildings.map((b) => buildingPlace(data, b, profile)),
@@ -147,11 +185,12 @@ export function toStartPlaces(
 }
 
 // Başlangıç ekranı grupları (her grup kendi içinde ada göre sıralı kalır): binalar ve girişler,
-// duraklar, otoparklar. Boş grup boş dizidir.
+// kapılar, duraklar, otoparklar. Boş grup boş dizidir.
 export function groupStartPlaces(places: Place[]) {
   const isPoi = (p: Place, category: string) => p.kind === 'poi' && p.category === category;
   return {
     places: places.filter((p) => p.kind !== 'poi'),
+    gates: places.filter((p) => p.isGate),
     transit: places.filter((p) => isPoi(p, 'transit')),
     parking: places.filter((p) => isPoi(p, 'parking')),
   };

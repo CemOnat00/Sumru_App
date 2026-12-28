@@ -15,10 +15,12 @@ import { RouteProfileLine } from '@/components/route/RouteProfileLine';
 import { StepRow } from '@/components/route/StepRow';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { StateMessage } from '@/components/StateMessage';
+import { StatusBanner } from '@/components/StatusBanner';
 import { locationMessageKey } from '@/location/useForegroundLocationStatus';
 import { useGuardedPush } from '@/navigation/useGuardedPush';
 import { errorMessageKey } from '@/points/errors';
 import { isPermanentRouteError } from '@/route/errors';
+import { useLacksAccessibleEntrance } from '@/route/hooks';
 import { useRouteExits, stringParams } from '@/route/navigation';
 import { buildStepA11yText } from '@/route/step-text';
 import { summaryTexts } from '@/route/summary';
@@ -45,9 +47,11 @@ export default function RouteResultScreen() {
     locating,
     locateFailed,
     query,
+    routeProfile,
     locationStatus,
     params,
   } = useRouteResult();
+  const lacksEntrance = useLacksAccessibleEntrance(destination, routeProfile);
   const { changeStart, changeDestination } = useRouteExits(params);
   const mapRef = useRef<SumruMapHandle>(null);
   const [retried, setRetried] = useState(false);
@@ -143,6 +147,8 @@ export default function RouteResultScreen() {
       id: 'result-status',
     };
     let readyBlock = null;
+    const entranceWarning =
+      ready && !errorKey && lacksEntrance ? t('route.noAccessibleEntrance') : null;
     if (locating) {
       status = {
         text: t('route.result.locating'),
@@ -280,10 +286,18 @@ export default function RouteResultScreen() {
         <LiveStatus
           text={status.text}
           label={status.label}
+          announceAlso={
+            entranceWarning ? `${t('common.status.warning')} ${entranceWarning}` : undefined
+          }
           busy={status.busy}
           tick={query.dataUpdatedAt}
           testID={status.id}
           style={styles.summary}
+        />
+        <StatusBanner
+          variant="warning"
+          message={entranceWarning}
+          testID="result-entrance-warning"
         />
         {readyBlock}
         {problem}
