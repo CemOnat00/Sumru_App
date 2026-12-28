@@ -364,6 +364,7 @@ END $$;
 DO $$
 DECLARE
   v_detail TEXT;
+  v_msg TEXT;
 BEGIN
   -- 5a: route.error.invalid_profile
   BEGIN
@@ -409,14 +410,31 @@ BEGIN
     END IF;
   END;
 
-  -- 5e: route.error.out_of_campus
+  -- 5e: route.error.out_of_campus (T-107: hata mesajı kullanıcı koordinatını içermemeli)
   BEGIN
     PERFORM public.calculate_route('test-routing-fixture', 41.05, 39.60, 40.9050, 39.7030, 'hareket_kisitli');
     RAISE EXCEPTION 'FAIL [5e]: Expected out-of-campus start to fail';
   EXCEPTION WHEN SQLSTATE '22023' THEN
-    GET STACKED DIAGNOSTICS v_detail = PG_EXCEPTION_DETAIL;
+    GET STACKED DIAGNOSTICS v_detail = PG_EXCEPTION_DETAIL, v_msg = MESSAGE_TEXT;
     IF v_detail IS DISTINCT FROM 'route.error.out_of_campus' THEN
       RAISE EXCEPTION 'FAIL [5e]: Expected DETAIL route.error.out_of_campus, got "%"', v_detail;
+    END IF;
+    IF POSITION('41.05' IN v_msg) > 0 OR POSITION('39.6' IN v_msg) > 0 THEN
+      RAISE EXCEPTION 'FAIL [5e]: out_of_campus message must NOT leak user coordinates: "%"', v_msg;
+    END IF;
+  END;
+
+  -- 5e-end: route.error.out_of_campus hedef konumu da koordinat sızdırmamalı
+  BEGIN
+    PERFORM public.calculate_route('test-routing-fixture', 40.9050, 39.7010, 41.05, 39.60, 'hareket_kisitli');
+    RAISE EXCEPTION 'FAIL [5e-end]: Expected out-of-campus end to fail';
+  EXCEPTION WHEN SQLSTATE '22023' THEN
+    GET STACKED DIAGNOSTICS v_detail = PG_EXCEPTION_DETAIL, v_msg = MESSAGE_TEXT;
+    IF v_detail IS DISTINCT FROM 'route.error.out_of_campus' THEN
+      RAISE EXCEPTION 'FAIL [5e-end]: Expected DETAIL route.error.out_of_campus, got "%"', v_detail;
+    END IF;
+    IF POSITION('41.05' IN v_msg) > 0 OR POSITION('39.6' IN v_msg) > 0 THEN
+      RAISE EXCEPTION 'FAIL [5e-end]: out_of_campus message must NOT leak destination coordinates: "%"', v_msg;
     END IF;
   END;
 
@@ -532,10 +550,12 @@ DO $$
 DECLARE
   v_cid UUID;
   v_ramp_id UUID;
+  v_elev_id UUID;
   v_res_pending JSONB;
   v_res_approved JSONB;
   v_res_steep JSONB;
   v_res_rejected JSONB;
+  v_res_elev JSONB;
   v_has_ramp_step BOOLEAN;
 BEGIN
   SELECT id INTO v_cid FROM public.campuses WHERE slug = 'test-routing-fixture';
@@ -598,6 +618,31 @@ BEGIN
   IF (v_res_rejected->'summary'->>'ramps_count')::int <> 0
      OR EXISTS (SELECT 1 FROM routing.outdoor_edges WHERE accessibility_point_id = v_ramp_id) THEN
     RAISE EXCEPTION 'FAIL [9d]: rejected ramp edge must be removed from routing.outdoor_edges';
+  END IF;
+
+  -- 9e [T-107]: Bina içi onaylı asansör (type='elevator') dışarıdaki merdiveni geçilebilir YAPMAMALI
+  INSERT INTO public.accessibility_points (campus_id, type, location, description, status)
+  VALUES (
+    v_cid, 'elevator',
+    extensions.ST_SetSRID(extensions.ST_MakePoint(39.7020, 40.9050), 4326),
+    'Bina içi asansör (dış merdivenle 0 m mesafede)', 'approved'
+  )
+  RETURNING id INTO v_elev_id;
+
+  PERFORM routing.recompute_edge_costs(v_cid);
+
+  IF EXISTS (SELECT 1 FROM routing.outdoor_edges WHERE accessibility_point_id = v_elev_id) THEN
+    RAISE EXCEPTION 'FAIL [9e]: indoor approved elevator must NOT create an outdoor bypass edge';
+  END IF;
+
+  v_res_elev := public.calculate_route_between_buildings('test-routing-fixture', 'TST-A', 'TST-B', 'hareket_kisitli');
+  IF (v_res_elev->'summary'->>'total_distance_m')::numeric <> 200.0
+     OR (v_res_elev->'summary'->>'steps_segments_count')::int <> 0
+     OR (v_res_elev->'summary'->>'elevators_count')::int <> 0 THEN
+    RAISE EXCEPTION 'FAIL [9e]: approved elevator must NOT unlock outdoor stairs shortcut (got dist=%, stairs=%, elev=%)',
+      v_res_elev->'summary'->>'total_distance_m',
+      v_res_elev->'summary'->>'steps_segments_count',
+      v_res_elev->'summary'->>'elevators_count';
   END IF;
 END $$;
 
@@ -723,6 +768,7 @@ DECLARE
   v_std JSONB;
   v_last_step JSONB;
   v_detail TEXT;
+  v_msg TEXT;
 BEGIN
   -- 11a: hareket_kisitli POI'nin varsayılan girişi erişilebilir olmasa bile binanın erişilebilir girişini seçmeli
   v_hk := public.calculate_route_to_poi('test-routing-fixture', 40.9050, 39.7010, v_poi_id, 'hareket_kisitli');
@@ -763,6 +809,22 @@ BEGIN
     GET STACKED DIAGNOSTICS v_detail = PG_EXCEPTION_DETAIL;
     IF v_detail IS DISTINCT FROM 'route.error.poi_not_found' THEN
       RAISE EXCEPTION 'FAIL [11c]: Expected DETAIL route.error.poi_not_found, got "%"', v_detail;
+    END IF;
+  END;
+
+  -- 11e [T-107]: calculate_route_to_poi kampüs dışı hata mesajı da kullanıcı koordinatı içermemeli
+  BEGIN
+    PERFORM public.calculate_route_to_poi(
+      'test-routing-fixture', 41.05, 39.60, v_poi_id, 'hareket_kisitli'
+    );
+    RAISE EXCEPTION 'FAIL [11e]: Expected out_of_campus on calculate_route_to_poi to fail';
+  EXCEPTION WHEN SQLSTATE '22023' THEN
+    GET STACKED DIAGNOSTICS v_detail = PG_EXCEPTION_DETAIL, v_msg = MESSAGE_TEXT;
+    IF v_detail IS DISTINCT FROM 'route.error.out_of_campus' THEN
+      RAISE EXCEPTION 'FAIL [11e]: Expected DETAIL route.error.out_of_campus, got "%"', v_detail;
+    END IF;
+    IF POSITION('41.05' IN v_msg) > 0 OR POSITION('39.6' IN v_msg) > 0 THEN
+      RAISE EXCEPTION 'FAIL [11e]: calculate_route_to_poi out_of_campus must NOT leak coordinates: "%"', v_msg;
     END IF;
   END;
 END $$;

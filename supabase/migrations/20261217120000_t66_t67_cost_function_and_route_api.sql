@@ -1,5 +1,5 @@
--- T-66 & T-67: Profil Parametreli Maliyet Fonksiyonu, Onaylı Rampa/Asansör Entegrasyonu,
---              POI Hedefli Rota RPC'si ve Zenginleştirilmiş Yazılı Adım Listesi
+-- T-66, T-67 & T-107: Profil Parametreli Maliyet Fonksiyonu, Onaylı Rampa Entegrasyonu,
+--                     POI Hedefli Rota RPC'si ve Zenginleştirilmiş Yazılı Adım Listesi
 --
 -- Kapsam:
 --   [T-66]
@@ -7,16 +7,18 @@
 --      profil eşikleriyle merdiven, asimetrik eğim yönü, genişlik ve yüksek bordür maliyetlerini
 --      veritabanı içinde tek kaynaktan hesaplar (duyarlılık analizi dahil).
 --   2. `routing.sync_approved_accessibility_points`: `public.accessibility_points` içindeki
---      `status = 'approved'` ve `type IN ('ramp', 'elevator')` noktalarını grafa doğrulanmış
---      geçiş kenarı olarak ekler; reddedilen veya bekleyen noktaları dışlar.
---   3. `routing.recompute_edge_costs`: Tüm kenar maliyetlerini, onaylı rampa/asansör geçişlerini
+--      yalnızca `status = 'approved'` ve `type = 'ramp'` noktalarını dış yol ağına doğrulanmış
+--      geçiş kenarı olarak ekler; reddedilen, bekleyen ve bina içi asansör (`type = 'elevator'`)
+--      kayıtlarını dış merdiven baypası olarak kullanmaz (`T-107`).
+--   3. `routing.recompute_edge_costs`: Tüm kenar maliyetlerini, onaylı rampa geçişlerini
 --      ve `wheelchair_component_id` bileşenlerini tek çağrıda günceller (isteğe bağlı geçici
 --      eşik override'ı ile %20 duyarlılık analizini kod değiştirmeden destekler).
---   4. `trg_accessibility_points_sync_routing`: Moderatör bir rampa/asansörü onayladığında veya
+--   4. `trg_accessibility_points_sync_routing`: Moderatör bir rampayı onayladığında veya
 --      kaldırdığında rota grafını otomatik senkronize eder.
---   [T-67]
---   5. `public.calculate_route_to_poi`: Başlangıç koordinatından `public.pois` hedefine
---      (profile göre erişilebilir bina girişi öncelikli) rota hesaplar.
+--   [T-67 & T-107]
+--   5. `public.calculate_route` ve `public.calculate_route_to_poi`: `route.error.out_of_campus`
+--      hata mesajına kullanıcı koordinatlarını yazmaz (gizlilik, `T-107`); `calculate_route_to_poi`
+--      başlangıç koordinatından `public.pois` hedefine profile göre erişilebilir giriş seçer.
 --   6. Zenginleştirilmiş adım listesi: rampa (`route.step.ramp`), asansör (`route.step.elevator`)
 --      ve bina girişi bilgilerini sesle okunabilir (kısaltmasız) Türkçe yedek metin + i18n
 --      anahtarlarıyla ve `important_points` özetiyle döner.
@@ -249,22 +251,23 @@ BEGIN
 
   v_attach_radius_m := COALESCE((v_cfg->>'approved_point_attach_radius_m')::double precision, 20.0);
 
-  -- Önceki sentetik rampa/asansör geçiş kenarlarını temizle (ham OSM kenarlarına dokunmaz)
+  -- Önceki sentetik rampa geçiş kenarlarını temizle (ham OSM kenarlarına dokunmaz)
   DELETE FROM routing.outdoor_edges
   WHERE campus_id = p_campus_id
     AND accessibility_point_id IS NOT NULL;
 
-  -- Yalnızca onaylı ('approved') rampa ve asansör kayıtlarını grafa işle
+  -- T-107: Yalnızca onaylı dış mekân rampaları (`type = 'ramp'`) dış yol ağına geçiş olarak eklenir.
+  -- Bina içi asansörler (`type = 'elevator'`) dışarıdaki merdivenleri geçilebilir yapmamalıdır.
   FOR v_ap IN
     SELECT id, type, location, description, slope_pct::double precision AS slope_pct, width_cm::double precision AS width_cm
     FROM public.accessibility_points
     WHERE campus_id = p_campus_id
       AND status = 'approved'
-      AND type IN ('ramp', 'elevator')
+      AND type = 'ramp'
     ORDER BY created_at, id
   LOOP
-    v_hw := CASE WHEN v_ap.type = 'elevator' THEN 'elevator' ELSE 'ramp' END;
-    v_slope := CASE WHEN v_ap.type = 'elevator' THEN 0.0 ELSE v_ap.slope_pct END;
+    v_hw := 'ramp';
+    v_slope := v_ap.slope_pct;
 
     -- 1. Öncelik: Yarıçap içindeki en yakın engelliye kapalı (merdiven / yüksek bordür / dar) kenarı baypas et
     SELECT
@@ -558,15 +561,15 @@ DECLARE
   v_relevant BOOLEAN := FALSE;
 BEGIN
   IF TG_OP = 'INSERT' THEN
-    v_relevant := (NEW.status = 'approved' AND NEW.type IN ('ramp', 'elevator'));
+    v_relevant := (NEW.status = 'approved' AND NEW.type = 'ramp');
     v_campus_id := NEW.campus_id;
   ELSIF TG_OP = 'DELETE' THEN
-    v_relevant := (OLD.status = 'approved' AND OLD.type IN ('ramp', 'elevator'));
+    v_relevant := (OLD.status = 'approved' AND OLD.type = 'ramp');
     v_campus_id := OLD.campus_id;
   ELSIF TG_OP = 'UPDATE' THEN
     v_relevant := (
-      (NEW.status = 'approved' AND NEW.type IN ('ramp', 'elevator'))
-      OR (OLD.status = 'approved' AND OLD.type IN ('ramp', 'elevator'))
+      (NEW.status = 'approved' AND NEW.type = 'ramp')
+      OR (OLD.status = 'approved' AND OLD.type = 'ramp')
     );
     v_campus_id := COALESCE(NEW.campus_id, OLD.campus_id);
   END IF;
@@ -1374,6 +1377,209 @@ END;
 $$;
 
 -- =============================================================================
+-- 7a. [T-107] PUBLIC RPC 1 (Güncelleme): Koordinattan Koordinata Rota
+--     (Hata mesajlarında kullanıcı konumu loglanmaz; yalnızca DETAIL anahtarı kullanılır)
+-- =============================================================================
+CREATE OR REPLACE FUNCTION public.calculate_route(
+  p_campus_slug TEXT,
+  p_start_lat DOUBLE PRECISION,
+  p_start_lng DOUBLE PRECISION,
+  p_end_lat DOUBLE PRECISION,
+  p_end_lng DOUBLE PRECISION,
+  p_profile TEXT DEFAULT 'hareket_kisitli'
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = routing, public, extensions, pg_temp
+AS $$
+DECLARE
+  v_campus_id UUID;
+  v_campus_boundary extensions.geometry;
+  v_main_raw BIGINT;
+  v_main_wc BIGINT;
+  v_max_snap_m DOUBLE PRECISION;
+  v_same_tol_m DOUBLE PRECISION;
+  v_speed_m_per_min DOUBLE PRECISION;
+  v_start_geom extensions.geometry;
+  v_end_geom extensions.geometry;
+  v_se RECORD;
+  v_ee RECORD;
+  v_start_snap_m DOUBLE PRECISION;
+  v_end_snap_m DOUBLE PRECISION;
+BEGIN
+  IF p_profile IS NULL OR p_profile NOT IN ('hareket_kisitli', 'standart') THEN
+    RAISE EXCEPTION 'Desteklenmeyen profil: "%". Şu an desteklenen profiller: hareket_kisitli, standart.', COALESCE(p_profile, 'NULL')
+      USING ERRCODE = '22023',
+            DETAIL = 'route.error.invalid_profile',
+            HINT = 'Merdivensiz engelli rotası için p_profile = ''hareket_kisitli'' gönderin.';
+  END IF;
+
+  IF p_start_lat IS NULL OR p_start_lng IS NULL OR p_end_lat IS NULL OR p_end_lng IS NULL
+     OR p_start_lat = 'NaN'::double precision OR p_start_lng = 'NaN'::double precision
+     OR p_end_lat   = 'NaN'::double precision OR p_end_lng   = 'NaN'::double precision
+     OR p_start_lat NOT BETWEEN -90.0 AND 90.0 OR p_end_lat NOT BETWEEN -90.0 AND 90.0
+     OR p_start_lng NOT BETWEEN -180.0 AND 180.0 OR p_end_lng NOT BETWEEN -180.0 AND 180.0 THEN
+    RAISE EXCEPTION 'Başlangıç ve bitiş koordinatları boş veya geçersiz aralıkta.'
+      USING ERRCODE = '22023',
+            DETAIL = 'route.error.invalid_coordinates';
+  END IF;
+
+  SELECT
+    c.id,
+    c.boundary,
+    m.main_raw_component_id,
+    m.main_wheelchair_component_id,
+    m.max_snap_distance_m,
+    m.same_location_tolerance_m,
+    (m.profile_speeds_m_per_min ->> p_profile)::double precision
+  INTO
+    v_campus_id,
+    v_campus_boundary,
+    v_main_raw,
+    v_main_wc,
+    v_max_snap_m,
+    v_same_tol_m,
+    v_speed_m_per_min
+  FROM public.campuses c
+  JOIN routing.campus_graph_meta m ON m.campus_id = c.id
+  WHERE c.slug = p_campus_slug;
+
+  IF v_campus_id IS NULL THEN
+    RAISE EXCEPTION 'Kampüs bulunamadı veya rota grafı yüklenmemiş: "%".', COALESCE(p_campus_slug, 'NULL')
+      USING ERRCODE = '22023',
+            DETAIL = 'route.error.campus_not_found';
+  END IF;
+
+  v_start_geom := extensions.ST_SetSRID(extensions.ST_MakePoint(p_start_lng, p_start_lat), 4326);
+  v_end_geom := extensions.ST_SetSRID(extensions.ST_MakePoint(p_end_lng, p_end_lat), 4326);
+
+  IF NOT extensions.ST_Covers(v_campus_boundary, v_start_geom) THEN
+    RAISE EXCEPTION 'Başlangıç konumu "%" kampüs sınırları dışında.', p_campus_slug
+      USING ERRCODE = '22023',
+            DETAIL = 'route.error.out_of_campus';
+  END IF;
+
+  IF NOT extensions.ST_Covers(v_campus_boundary, v_end_geom) THEN
+    RAISE EXCEPTION 'Hedef konumu "%" kampüs sınırları dışında.', p_campus_slug
+      USING ERRCODE = '22023',
+            DETAIL = 'route.error.out_of_campus';
+  END IF;
+
+  IF p_profile = 'hareket_kisitli' THEN
+    SELECT
+      e.id,
+      extensions.ST_LineLocatePoint(e.geom, v_start_geom) AS frac,
+      extensions.ST_LineInterpolatePoint(e.geom, extensions.ST_LineLocatePoint(e.geom, v_start_geom)) AS proj_pt
+    INTO v_se
+    FROM routing.outdoor_edges e
+    JOIN routing.outdoor_nodes ns ON ns.id = e.source
+    JOIN routing.outdoor_nodes nt ON nt.id = e.target
+    WHERE e.campus_id = v_campus_id
+      AND (e.wheelchair_cost > 0 OR e.wheelchair_reverse_cost > 0)
+      AND ns.wheelchair_component_id = v_main_wc
+      AND nt.wheelchair_component_id = v_main_wc
+    ORDER BY e.geom <-> v_start_geom
+    LIMIT 1;
+
+    SELECT
+      e.id,
+      extensions.ST_LineLocatePoint(e.geom, v_end_geom) AS frac,
+      extensions.ST_LineInterpolatePoint(e.geom, extensions.ST_LineLocatePoint(e.geom, v_end_geom)) AS proj_pt
+    INTO v_ee
+    FROM routing.outdoor_edges e
+    JOIN routing.outdoor_nodes ns ON ns.id = e.source
+    JOIN routing.outdoor_nodes nt ON nt.id = e.target
+    WHERE e.campus_id = v_campus_id
+      AND (e.wheelchair_cost > 0 OR e.wheelchair_reverse_cost > 0)
+      AND ns.wheelchair_component_id = v_main_wc
+      AND nt.wheelchair_component_id = v_main_wc
+    ORDER BY e.geom <-> v_end_geom
+    LIMIT 1;
+  ELSE
+    SELECT
+      e.id,
+      extensions.ST_LineLocatePoint(e.geom, v_start_geom) AS frac,
+      extensions.ST_LineInterpolatePoint(e.geom, extensions.ST_LineLocatePoint(e.geom, v_start_geom)) AS proj_pt
+    INTO v_se
+    FROM routing.outdoor_edges e
+    JOIN routing.outdoor_nodes ns ON ns.id = e.source
+    JOIN routing.outdoor_nodes nt ON nt.id = e.target
+    WHERE e.campus_id = v_campus_id
+      AND ns.raw_component_id = v_main_raw
+      AND nt.raw_component_id = v_main_raw
+    ORDER BY e.geom <-> v_start_geom
+    LIMIT 1;
+
+    SELECT
+      e.id,
+      extensions.ST_LineLocatePoint(e.geom, v_end_geom) AS frac,
+      extensions.ST_LineInterpolatePoint(e.geom, extensions.ST_LineLocatePoint(e.geom, v_end_geom)) AS proj_pt
+    INTO v_ee
+    FROM routing.outdoor_edges e
+    JOIN routing.outdoor_nodes ns ON ns.id = e.source
+    JOIN routing.outdoor_nodes nt ON nt.id = e.target
+    WHERE e.campus_id = v_campus_id
+      AND ns.raw_component_id = v_main_raw
+      AND nt.raw_component_id = v_main_raw
+    ORDER BY e.geom <-> v_end_geom
+    LIMIT 1;
+  END IF;
+
+  v_start_snap_m := CASE WHEN v_se.id IS NOT NULL THEN extensions.ST_Distance(v_start_geom::extensions.geography, v_se.proj_pt::extensions.geography) ELSE NULL END;
+  v_end_snap_m   := CASE WHEN v_ee.id IS NOT NULL THEN extensions.ST_Distance(v_end_geom::extensions.geography, v_ee.proj_pt::extensions.geography) ELSE NULL END;
+
+  IF v_se.id IS NULL OR v_start_snap_m > v_max_snap_m THEN
+    RAISE EXCEPTION 'Başlangıç konumu en yakın yaya yoluna çok uzak (% m; sınır: % m).',
+      ROUND(COALESCE(v_start_snap_m, -1)::numeric, 1), v_max_snap_m
+      USING ERRCODE = '22023',
+            DETAIL = 'route.error.too_far_from_path';
+  END IF;
+
+  IF v_ee.id IS NULL OR v_end_snap_m > v_max_snap_m THEN
+    RAISE EXCEPTION 'Hedef konumu en yakın yaya yoluna çok uzak (% m; sınır: % m).',
+      ROUND(COALESCE(v_end_snap_m, -1)::numeric, 1), v_max_snap_m
+      USING ERRCODE = '22023',
+            DETAIL = 'route.error.too_far_from_path';
+  END IF;
+
+  RETURN routing._compute_route_from_edges(
+    v_campus_id,
+    p_campus_slug,
+    v_se.id,
+    v_se.frac,
+    v_ee.id,
+    v_ee.frac,
+    jsonb_build_object(
+      'latitude', p_start_lat,
+      'longitude', p_start_lng,
+      'edge_id', v_se.id,
+      'edge_fraction', ROUND(v_se.frac::numeric, 5),
+      'snap_distance_m', ROUND(v_start_snap_m::numeric, 1),
+      'snapped_point', jsonb_build_object(
+        'latitude', ROUND(extensions.ST_Y(v_se.proj_pt)::numeric, 7),
+        'longitude', ROUND(extensions.ST_X(v_se.proj_pt)::numeric, 7)
+      )
+    ),
+    jsonb_build_object(
+      'latitude', p_end_lat,
+      'longitude', p_end_lng,
+      'edge_id', v_ee.id,
+      'edge_fraction', ROUND(v_ee.frac::numeric, 5),
+      'snap_distance_m', ROUND(v_end_snap_m::numeric, 1),
+      'snapped_point', jsonb_build_object(
+        'latitude', ROUND(extensions.ST_Y(v_ee.proj_pt)::numeric, 7),
+        'longitude', ROUND(extensions.ST_X(v_ee.proj_pt)::numeric, 7)
+      )
+    ),
+    p_profile,
+    v_speed_m_per_min,
+    v_same_tol_m
+  );
+END;
+$$;
+
+-- =============================================================================
 -- 7. [T-67] PUBLIC RPC 2 (Güncelleme): Bina Kodundan Bina Koduna (Giriş Metaverisi ile)
 -- =============================================================================
 CREATE OR REPLACE FUNCTION public.calculate_route_between_buildings(
@@ -1733,7 +1939,7 @@ BEGIN
   v_end_geom   := COALESCE(v_ent.location, v_poi.location);
 
   IF NOT extensions.ST_Covers(v_campus_boundary, v_start_geom) THEN
-    RAISE EXCEPTION 'Başlangıç konumu (%, %) "%" kampüs sınırları dışında.', p_start_lat, p_start_lng, p_campus_slug
+    RAISE EXCEPTION 'Başlangıç konumu "%" kampüs sınırları dışında.', p_campus_slug
       USING ERRCODE = '22023',
             DETAIL = 'route.error.out_of_campus';
   END IF;
@@ -1865,6 +2071,9 @@ REVOKE ALL ON FUNCTION routing.sync_approved_accessibility_points(UUID, JSONB) F
 REVOKE ALL ON FUNCTION routing.recompute_edge_costs(UUID, JSONB, BOOLEAN) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION routing._trg_sync_accessibility_point_to_graph() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION routing._compute_route_from_edges(UUID, TEXT, BIGINT, DOUBLE PRECISION, BIGINT, DOUBLE PRECISION, JSONB, JSONB, TEXT, DOUBLE PRECISION, DOUBLE PRECISION) FROM PUBLIC, anon, authenticated;
+
+REVOKE ALL ON FUNCTION public.calculate_route(TEXT, DOUBLE PRECISION, DOUBLE PRECISION, DOUBLE PRECISION, DOUBLE PRECISION, TEXT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.calculate_route(TEXT, DOUBLE PRECISION, DOUBLE PRECISION, DOUBLE PRECISION, DOUBLE PRECISION, TEXT) TO anon, authenticated;
 
 REVOKE ALL ON FUNCTION public.calculate_route_between_buildings(TEXT, TEXT, TEXT, TEXT) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.calculate_route_between_buildings(TEXT, TEXT, TEXT, TEXT) TO anon, authenticated;

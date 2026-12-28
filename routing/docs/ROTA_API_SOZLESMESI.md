@@ -277,5 +277,5 @@ const errorKey =
 ## 5. Maliyet Fonksiyonu ve Onaylı Rampa Entegrasyonu (`T-66`)
 
 - **Profil eşikleri:** `routing/config/thresholds_ts9111.json` içindeki `profiles.hareket_kisitli` ve `profiles.standart` bloklarında tanımlıdır; `routing.campus_graph_meta.thresholds_config` üzerinden veritabanına aktarılır.
-- **Onaylı rampa ve asansörler:** `public.accessibility_points` tablosunda `status = 'approved'` ve `type IN ('ramp', 'elevator')` olan kayıtlar otomatik tetikleyici (`trg_accessibility_points_sync_routing`) ve `routing.recompute_edge_costs(...)` ile `routing.outdoor_edges` tablosuna doğrulanmış geçiş kenarı olarak işlenir (`pending` ve `rejected` noktalar rotaya dahil edilmez).
+- **Onaylı rampalar (`T-66` / `T-107`):** `public.accessibility_points` tablosunda `status = 'approved'` ve `type = 'ramp'` olan dış mekân rampa kayıtları otomatik tetikleyici (`trg_accessibility_points_sync_routing`) ve `routing.recompute_edge_costs(...)` ile `routing.outdoor_edges` tablosuna doğrulanmış geçiş kenarı olarak işlenir (`pending` ve `rejected` noktalar ile bina içi `elevator` kayıtları dış yol ağına baypas eklemez).
 - **Duyarlılık analizi:** `python routing/scripts/sensitivity_analysis.py` komutu eşikleri kod değiştirmeden `-20%`, `0%`, `+20%` ölçekleyerek geri alınan (rollback) işlem içinde rota farklarını raporlar.
