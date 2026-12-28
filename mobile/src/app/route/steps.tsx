@@ -10,8 +10,10 @@ import { RouteProfileLine } from '@/components/route/RouteProfileLine';
 import { StepRow } from '@/components/route/StepRow';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { StateMessage } from '@/components/StateMessage';
+import { StatusBanner } from '@/components/StatusBanner';
 import { errorMessageKey } from '@/points/errors';
 import { isPermanentRouteError } from '@/route/errors';
+import { useLacksAccessibleEntrance } from '@/route/hooks';
 import { useRouteExits } from '@/route/navigation';
 import { summaryTexts } from '@/route/summary';
 import { useRouteResult } from '@/route/useRouteResult';
@@ -21,7 +23,9 @@ import { colors, space, typography } from '@/theme/tokens';
 // Rota, sonuç ekranının önbelleğinden gelir (aynı sorgu anahtarı); konum da sonuç ekranından paylaşılır.
 export default function RouteStepsScreen() {
   const { t } = useTranslation();
-  const { destination, hasSelection, locating, locateFailed, query, params } = useRouteResult();
+  const { destination, hasSelection, locating, locateFailed, query, routeProfile, params } =
+    useRouteResult();
+  const lacksEntrance = useLacksAccessibleEntrance(destination, routeProfile);
   const { changeStart, changeDestination, showOnMap } = useRouteExits(params);
   const [retried, setRetried] = useState(false);
   const route = query.data;
@@ -108,6 +112,9 @@ export default function RouteStepsScreen() {
     );
   }
 
+  const ready = hasSelection && !locating && !locateFailed && !query.isError && Boolean(route);
+  const entranceWarning = ready && lacksEntrance ? t('route.noAccessibleEntrance') : null;
+
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <ScreenHeader
@@ -123,6 +130,9 @@ export default function RouteStepsScreen() {
         <LiveStatus
           text={status.text}
           label={status.label}
+          announceAlso={
+            entranceWarning ? `${t('common.status.warning')} ${entranceWarning}` : undefined
+          }
           busy={status.busy}
           tick={query.dataUpdatedAt}
           testID={
@@ -134,6 +144,7 @@ export default function RouteStepsScreen() {
           }
           style={styles.summary}
         />
+        <StatusBanner variant="warning" message={entranceWarning} testID="steps-entrance-warning" />
         {problem}
         {list}
       </ScrollView>

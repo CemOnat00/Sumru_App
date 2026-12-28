@@ -1,6 +1,7 @@
 import { CAMPUS_SLUG } from '@/config/campus';
 import { isFixtureSource } from '@/config/data-source';
 import { getSupabase } from '@/lib/supabase';
+import { haversineMeters } from '@/points/distance';
 
 import { fixtureDelay } from './delay';
 import type { RouteProfile } from './types';
@@ -120,6 +121,38 @@ export function toDestinations(
     ...buildings.map((b) => buildingPlace(data, b, profile)),
     ...pois.map((p) => poiPlace(p, codeOf)),
   ].sort(byName);
+}
+
+// Hedef koordinatını bir bina, giriş ya da POI ile eşleştirme eşiği (metre).
+const SAME_PLACE_M = 1;
+
+// Hareket kısıtlı profilde hedef binanın (ya da binaya bağlı POI'nin) giriş kaydı var ama hiçbiri
+// erişilebilir değilse true. Rota RPC'si bu durumda ana girişe düşüp başarılı döner. Giriş kaydı
+// yoksa bilgi yoktur: false. Bina hem koddan hem koordinattan aranır ve biri yeterlidir; böylece
+// eksik ya da yanlış URL parametresi (dKind, dCode) uyarıyı gizleyemez.
+export function lacksAccessibleEntrance(
+  data: PlacesData,
+  destination: Place,
+  profile: RouteProfile,
+): boolean {
+  if (profile !== 'hareket_kisitli') return false;
+  const here = { latitude: destination.lat, longitude: destination.lng };
+  const atDestination = (p: { lat: number; lng: number }) =>
+    haversineMeters(here, { latitude: p.lat, longitude: p.lng }) < SAME_PLACE_M;
+  const ids = new Set<string | null>([
+    ...data.buildings
+      .filter(
+        (b) =>
+          (destination.buildingCode && b.code === destination.buildingCode) || atDestination(b),
+      )
+      .map((b) => b.id),
+    ...data.entrances.filter(atDestination).map((e) => e.building_id),
+    ...data.pois.filter(atDestination).map((p) => p.building_id),
+  ]);
+  return [...ids].some((id) => {
+    const own = data.entrances.filter((e) => e.building_id === id);
+    return own.length > 0 && !own.some((e) => e.is_accessible === true);
+  });
 }
 
 // Başlangıç adayı olan POI kategorileri (C2 "Durak" ve "Otopark" grupları).

@@ -4,7 +4,13 @@ import { getDataSource } from '@/config/data-source';
 
 import { calculateRoute, calculateRouteBetweenBuildings } from './api';
 import { roundCoord } from './here-position';
-import { fetchPlaces, type Place, toDestinations, toStartPlaces } from './places';
+import {
+  fetchPlaces,
+  lacksAccessibleEntrance,
+  type Place,
+  toDestinations,
+  toStartPlaces,
+} from './places';
 import type { RouteProfile, RouteResponse } from './types';
 
 export interface UseRouteInput {
@@ -65,4 +71,12 @@ export function useDestinations(profile: RouteProfile = 'hareket_kisitli') {
 
 export function useStartPlaces(profile: RouteProfile = 'hareket_kisitli') {
   return usePlaces((d) => toStartPlaces(d, profile));
+}
+
+// Yer verisi yüklenemezse ya da henüz gelmediyse false: rota ekranı etkilenmez.
+export function useLacksAccessibleEntrance(destination: Place | null, profile: RouteProfile) {
+  const { data } = usePlaces((d) =>
+    destination ? lacksAccessibleEntrance(d, destination, profile) : false,
+  );
+  return data === true;
 }

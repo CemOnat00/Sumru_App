@@ -1180,3 +1180,100 @@ describe('başlangıç ve hedef ekranı: erişilebilirlik', () => {
     expect(announce).not.toHaveBeenCalledWith('0 sonuç');
   });
 });
+
+describe('basamaksız girişi olmayan bina uyarısı', () => {
+  const text = tr.route.noAccessibleEntrance;
+  const spoken = `${tr.common.status.warning} ${text}`;
+  // Kendi verisi: odak binanın hiçbir girişi erişilebilir değil (ortak fixture değişmez).
+  const inaccessible = () => {
+    const data = JSON.parse(JSON.stringify(places));
+    for (const e of data.entrances) if (e.building_id === focus.id) e.is_accessible = false;
+    return data;
+  };
+  const warnings = () => announce.mock.calls.filter(([m]) => String(m).includes(text));
+
+  afterEach(() => setFontScale(original.fontScale));
+  beforeEach(async () => {
+    await AsyncStorage.clear();
+    announce.mockClear();
+    // Normal yazı: alt kart kapalı açılır.
+    await act(async () => setFontScale(1));
+    mockParams = { ...DEST, ...START_PLACE, dCode: focus.code };
+    placesMock.mockResolvedValue(inaccessible());
+  });
+
+  it('sonuç: kart kapalıyken görünür; "Uyarı:" etiketli; iOS özetle tek duyuruda bir kez', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    await render(<RouteResultScreen />, { wrapper: createWrapper() });
+
+    expect(await screen.findByText(text)).toBeTruthy();
+    expect(screen.getByLabelText(spoken)).toBeTruthy();
+    expect(screen.queryByTestId('result-first-step')).toBeNull();
+    await waitFor(() => expect(warnings()).toHaveLength(1));
+    expect(warnings()[0][0]).toMatch(/^Rota hazır: .+ Uyarı: /);
+    // Özetin kendi etiketi uyarıyı yinelemez (şerit ayrı öğe).
+    expect(screen.getByTestId('result-summary-text').props.accessibilityLabel).not.toContain(text);
+  });
+
+  it('sonuç (Android): şerit, önceden bağlı canlı bölgeye gelir', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    await render(<RouteResultScreen />, { wrapper: createWrapper() });
+
+    await screen.findByText(text);
+    expect(screen.getByTestId('result-entrance-warning-region').props.accessibilityLiveRegion).toBe(
+      'polite',
+    );
+    expect(announce).not.toHaveBeenCalled();
+  });
+
+  it('adım listesi: uyarı listeden önce', async () => {
+    await render(<RouteStepsScreen />, { wrapper: createWrapper() });
+
+    await screen.findByTestId('steps-list');
+    expect(await screen.findByTestId('steps-entrance-warning')).toBeTruthy();
+    const tree = JSON.stringify(screen.toJSON());
+    expect(tree.indexOf('steps-entrance-warning')).toBeLessThan(tree.indexOf('steps-list'));
+  });
+
+  it("URL'de bina kodu ve tür olmasa da görünür", async () => {
+    mockParams = { ...DEST, ...START_PLACE, dKind: 'point' };
+    await render(<RouteResultScreen />, { wrapper: createWrapper() });
+
+    expect(await screen.findByText(text)).toBeTruthy();
+  });
+
+  it('zaten hedefteyken görünür', async () => {
+    calc.mockResolvedValue(alreadyFixture as RouteResponse);
+    await render(<RouteResultScreen />, { wrapper: createWrapper() });
+
+    await screen.findByTestId('result-already');
+    expect(await screen.findByText(text)).toBeTruthy();
+  });
+
+  it('erişilebilir giriş varsa yok', async () => {
+    placesMock.mockImplementation(actualFetchPlaces);
+    await render(<RouteResultScreen />, { wrapper: createWrapper() });
+
+    await screen.findByTestId('result-summary');
+    await waitFor(() => expect(placesMock).toHaveBeenCalled());
+    await act(async () => {});
+    expect(screen.queryByText(text)).toBeNull();
+  });
+
+  it('rota hatasında yok', async () => {
+    calc.mockRejectedValue(new RouteApiError('route.error.no_route'));
+    await render(<RouteResultScreen />, { wrapper: createWrapper() });
+
+    await screen.findByTestId('result-no-route-reason');
+    expect(screen.queryByText(text)).toBeNull();
+  });
+
+  it('yer verisi yüklenemezse rota ekranı çalışır, uyarı yok', async () => {
+    placesMock.mockRejectedValue(new RouteApiError('route.error.generic'));
+    await render(<RouteResultScreen />, { wrapper: createWrapper() });
+
+    expect(await screen.findByTestId('result-summary')).toBeTruthy();
+    expect(screen.getByTestId('result-show-steps')).toBeTruthy();
+    expect(screen.queryByText(text)).toBeNull();
+  });
+});

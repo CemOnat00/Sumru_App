@@ -460,6 +460,7 @@
       "arriveEntrance": "Hedefe ulaştınız: {{destination}}, {{entrance}}.",
       "arriveEntranceAccess": "Hedefe ulaştınız: {{destination}}, {{entrance}} ({{access}})."
     },
+    "noAccessibleEntrance": "Bu binanın kayıtlı basamaksız girişi yok. Rota girişe yakın bir yerde bitebilir; kapıda basamak olabilir.",
     "stairsWarning": "Uyarı: bu bölüm merdiven içerir.",
     "roadWithName": "{{name}} ({{type}})",
     "roadWithNameA11y": "{{name}}, {{type}}",

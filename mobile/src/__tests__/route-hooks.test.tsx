@@ -4,7 +4,13 @@ import type { ReactNode } from 'react';
 
 import { createQueryClient } from '@/lib/query-client';
 import { useDestinations, useRoute, useStartPlaces } from '@/route/hooks';
-import { groupStartPlaces, toDestinations, toStartPlaces, type Place } from '@/route/places';
+import {
+  groupStartPlaces,
+  lacksAccessibleEntrance,
+  toDestinations,
+  toStartPlaces,
+  type Place,
+} from '@/route/places';
 import places from '@/route/fixtures/places.json';
 
 jest.mock('@/route/delay', () => ({ fixtureDelay: async () => {}, FIXTURE_DELAY_MS: 600 }));
@@ -329,5 +335,67 @@ describe('yer listeleri', () => {
     expect(result.current.s.data?.length).toBe(
       places.buildings.length + places.entrances.length + places.pois.length,
     );
+  });
+});
+
+describe('lacksAccessibleEntrance', () => {
+  const entrance = (id: string, accessible: boolean, lat: number) => ({
+    id,
+    building_id: 'b1',
+    label: id,
+    is_main: id === 'e1',
+    is_accessible: accessible,
+    description: null,
+    lat,
+    lng: 39.77,
+  });
+  const data = {
+    buildings: [{ id: 'b1', code: 'A', name: 'Alfa', lat: 40.99, lng: 39.77 }],
+    entrances: [entrance('e1', false, 40.991), entrance('e2', false, 40.992)],
+    pois: [
+      {
+        id: 'p1',
+        building_id: 'b1',
+        default_entrance_id: null,
+        name: 'Amfi',
+        category: 'academic',
+        lat: 40.993,
+        lng: 39.77,
+      },
+    ],
+  };
+  const dest = (over: Partial<Place> = {}): Place => ({
+    id: 'd',
+    kind: 'building',
+    name: 'Alfa',
+    lat: 40.991,
+    lng: 39.77,
+    buildingCode: 'A',
+    ...over,
+  });
+  const poi = dest({ kind: 'poi', lat: 40.993 });
+
+  it('bina ve binaya bağlı POI: erişilebilir giriş yoksa true', () => {
+    expect(lacksAccessibleEntrance(data, dest(), 'hareket_kisitli')).toBe(true);
+    expect(lacksAccessibleEntrance(data, poi, 'hareket_kisitli')).toBe(true);
+  });
+
+  it('bina kodu ya da tür parametresi eksik/yanlış olsa da koordinattan bulunur', () => {
+    for (const lat of [40.99, 40.991, 40.992, 40.993]) {
+      const stripped = dest({ kind: 'point', buildingCode: null, lat });
+      expect(lacksAccessibleEntrance(data, stripped, 'hareket_kisitli')).toBe(true);
+    }
+    const wrongCode = dest({ buildingCode: 'YOK' });
+    expect(lacksAccessibleEntrance(data, wrongCode, 'hareket_kisitli')).toBe(true);
+  });
+
+  it('standart profil, erişilebilir giriş, giriş kaydı yok, ilgisiz hedef: false', () => {
+    expect(lacksAccessibleEntrance(data, dest(), 'standart')).toBe(false);
+    const accessible = { ...data, entrances: [...data.entrances, entrance('e3', true, 40.994)] };
+    expect(lacksAccessibleEntrance(accessible, dest(), 'hareket_kisitli')).toBe(false);
+    const none = { ...data, entrances: [] };
+    expect(lacksAccessibleEntrance(none, dest(), 'hareket_kisitli')).toBe(false);
+    const elsewhere = dest({ buildingCode: null, lat: 40.999 });
+    expect(lacksAccessibleEntrance(data, elsewhere, 'hareket_kisitli')).toBe(false);
   });
 });
