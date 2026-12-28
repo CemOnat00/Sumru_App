@@ -22,8 +22,15 @@ BEGIN
   SELECT e.label INTO v_label
   FROM public.pois p JOIN public.building_entrances e ON e.id = p.default_entrance_id
   WHERE p.name = 'Elektrik-Elektronik ve Bilgisayar Mühendisliği';
-  IF v_label IS DISTINCT FROM 'EEM/BM Ana ve Erişilebilir Giriş (Zemin Kat)' THEN
+  IF v_label IS DISTINCT FROM 'EEM/BM Ana Giriş (Zemin Kat)' THEN
     RAISE EXCEPTION 'POI adlandırılan girişe bağlanmadı: %', v_label;
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM public.building_entrances e JOIN public.buildings b ON b.id = e.building_id
+    WHERE b.code = 'KTU-EEMBM' AND e.is_accessible
+  ) THEN
+    RAISE EXCEPTION 'EEM/BM girişlerinden biri erişilebilir görünüyor (ölçümde basamaksız giriş yok)';
   END IF;
 
   SELECT COUNT(*) INTO v_count FROM public.pois;
