@@ -1,9 +1,10 @@
 import * as Location from 'expo-location';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   type LayoutChangeEvent,
   ScrollView,
+  type ScrollViewInstance,
   StyleSheet,
   Text,
   useWindowDimensions,
@@ -89,7 +90,23 @@ export function LocationStep({
   const [locating, setLocating] = useState(false);
   const [nudgeStatus, setNudgeStatus] = useState<{ text: string; tick: number } | null>(null);
 
+  // Uyarı, basılan düğmeden uzakta ve görünmeyen yerde kalmasın: kaydırılan içerik ona götürülür.
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const noticeY = useRef(0);
+  const scrollPending = useRef(false);
+  const scrollToNotice = () => scrollRef.current?.scrollTo({ y: noticeY.current, animated: false });
+  useEffect(() => {
+    if (notice) scrollToNotice();
+  }, [notice]);
+  // Uyarı yerleşince içerik uzar: o anda bir kez daha kaydırılır.
+  const handleContentSizeChange = () => {
+    if (!scrollPending.current) return;
+    scrollPending.current = false;
+    scrollToNotice();
+  };
+
   const showNotice = (message: string, showSettings = false) => {
+    scrollPending.current = true;
     setNotice({ message, showSettings });
     announce(message);
   };
@@ -175,6 +192,26 @@ export function LocationStep({
     />
   );
 
+  // Hep bağlı: Android canlı bölgesi sonradan gelen metni okusun. iOS duyurusu showNotice'ta.
+  const noticeBanner = (
+    <View
+      onLayout={(e) => {
+        noticeY.current = e.nativeEvent.layout.y;
+      }}
+      testID="add-point-notice-area"
+    >
+      <StatusBanner
+        variant="warning"
+        message={notice?.message ?? null}
+        actionLabel={notice?.showSettings ? t('map.location.openSettings') : undefined}
+        actionHint={notice?.showSettings ? t('map.location.openSettingsHint') : undefined}
+        onAction={notice?.showSettings ? () => void openAppSettings() : undefined}
+        actionTestID="add-point-open-settings"
+        testID="add-point-location-notice"
+      />
+    </View>
+  );
+
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <ScreenHeader
@@ -197,6 +234,7 @@ export function LocationStep({
           // onMarkerPress bilerek yok: işaretçi yalnızca bilgi verir, formdan çıkarmaz.
           markers={markers}
           testID="add-point-map"
+          atScreenBottom={false}
         >
           <View
             style={[styles.zoomControls, compactMap ? styles.zoomControlsRow : null]}
@@ -264,6 +302,8 @@ export function LocationStep({
           </FocusPressable>
         </View>
         <ScrollView
+          ref={scrollRef}
+          onContentSizeChange={handleContentSizeChange}
           contentContainerStyle={styles.sheetContent}
           style={styles.sheetScroll}
           testID="add-point-sheet-scroll"
@@ -291,16 +331,7 @@ export function LocationStep({
               lng: coordinate.longitude.toFixed(5),
             })}
           </Text>
-          {/* Hep bağlı: Android canlı bölgesi sonradan gelen metni okusun. iOS duyurusu showNotice'ta. */}
-          <StatusBanner
-            variant="warning"
-            message={notice?.message ?? null}
-            actionLabel={notice?.showSettings ? t('map.location.openSettings') : undefined}
-            actionHint={notice?.showSettings ? t('map.location.openSettingsHint') : undefined}
-            onAction={notice?.showSettings ? () => void openAppSettings() : undefined}
-            actionTestID="add-point-open-settings"
-            testID="add-point-location-notice"
-          />
+          {largeText ? null : noticeBanner}
           <View accessibilityRole="toolbar" style={styles.nudgeGroup}>
             <Text maxFontSizeMultiplier={2} style={styles.nudgeTitle}>
               {t('points.add.location.nudgeTitle')}
@@ -325,6 +356,8 @@ export function LocationStep({
               testID="add-point-nudge-status"
             />
           </View>
+          {/* Büyük yazıda uyarı, onu doğuran düğmenin hemen üstünde. */}
+          {largeText ? noticeBanner : null}
           {largeText ? useCurrentButton : null}
         </ScrollView>
         <View style={styles.sheetFooter}>

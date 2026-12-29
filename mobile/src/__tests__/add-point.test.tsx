@@ -442,6 +442,76 @@ describe('AddPointScreen — E1 konum', () => {
     expect(screen.getByTestId('add-point-select-location')).toBeTruthy();
   });
 
+  const coords = () => screen.getByTestId('add-point-coords');
+  const DRAGGED = {
+    latitude: 41.001,
+    longitude: 39.771,
+    latitudeDelta: 0.01,
+    longitudeDelta: 0.01,
+  };
+  const draggedText = () =>
+    tr.points.add.location.coordinates
+      .replace('{{lat}}', '41.00100')
+      .replace('{{lng}}', '39.77100');
+
+  it('onMapReady hiç gelmese de parmakla seçilen koordinat yazılır', async () => {
+    await renderWithProviders();
+    await screen.findByTestId('add-point-step-1');
+
+    await act(async () => {
+      screen
+        .getByTestId('mock-map-view')
+        .props.onRegionChangeComplete(DRAGGED, { isGesture: true });
+    });
+
+    expect(coords()).toHaveTextContent(draggedText());
+  });
+
+  it('kamera denetiminden sonra programlı bölge olayı da koordinatı günceller', async () => {
+    await openAddPoint();
+
+    await act(async () => {
+      screen.getByTestId('mock-map-view').props.onRegionChangeComplete(DRAGGED);
+    });
+
+    expect(coords()).toHaveTextContent(draggedText());
+  });
+
+  it.each([1, 2])('yazı ölçeği %s: kampüs dışı uyarısı görünen yere kaydırılır', async (scale) => {
+    const spy = mockFontScale(scale);
+    const scrollTo = jest.spyOn(rn.ScrollView.prototype as never, 'scrollTo' as never);
+    await openAddPoint();
+    await act(async () => {
+      screen
+        .getByTestId('mock-map-view')
+        .props.onRegionChangeComplete({ ...DRAGGED, latitude: 10 });
+    });
+    await act(async () => {
+      screen
+        .getByTestId('add-point-notice-area')
+        .props.onLayout({ nativeEvent: { layout: { y: 320 } } });
+    });
+    scrollTo.mockClear();
+
+    await fireEvent.press(screen.getByTestId('add-point-select-location'));
+
+    expect(scrollTo).toHaveBeenCalledWith({ y: 320, animated: false });
+    scrollTo.mockRestore();
+    spy.mockRestore();
+  });
+
+  it('büyük yazıda konum uyarısı "Bulunduğum yeri kullan"ın hemen üstündedir', async () => {
+    const spy = mockFontScale(2);
+    await openAddPoint();
+
+    const area = screen.getByTestId('add-point-notice-area');
+    const siblings = area.parent!.children.map((c) => (typeof c === 'string' ? c : c.props.testID));
+    expect(siblings.indexOf('add-point-use-current')).toBe(
+      siblings.indexOf('add-point-notice-area') + 1,
+    );
+    spy.mockRestore();
+  });
+
   it('koordinat metni canlı bölge değildir (harita hareketinde duyurulmaz)', async () => {
     await openAddPoint();
     expect(screen.getByTestId('add-point-coords').props.accessibilityLiveRegion).toBeUndefined();
