@@ -20,7 +20,7 @@ import MapView, { Polyline, PROVIDER_GOOGLE } from 'react-native-maps';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { DEFAULT_REGION } from '@/config/default-region';
-import { MARKER_GROUP_DISTANCE_M } from '@/config/map-markers';
+import { MARKER_GROUP_DISTANCE_M, MARKERS_PER_ROW } from '@/config/map-markers';
 import { isGoogleMapsConfigured } from '@/config/maps';
 import { colors, size } from '@/theme/tokens';
 
@@ -51,6 +51,8 @@ const CAPTION_HEIGHT = 24;
 
 // WCAG 1.4.4: metin %200'e kadar büyüyebilmeli.
 const OVERLAY_MAX_FONT_SCALE = 2;
+// Ekranın altına değmeyen (küçük) haritada atıf tek satırda kalsın, iğnenin altını kapatmasın.
+const INNER_ATTRIBUTION_MAX_FONT_SCALE = 1.5;
 const ZOOM_ANIMATION_MS = 250;
 // Animasyon sürerken gelen onRegionChangeComplete olayları (ara/iptal edilen animasyonlar)
 // hedef bölgeyi ezmesin diye, animasyon süresi + bu pay kadar yok sayılır.
@@ -96,6 +98,8 @@ function SumruMapComponent({
   // devraldıysa (parmak, yakınlaştırma düğmesi, animateTo) null olur.
   const lastFit = useRef<readonly MapCoordinate[] | null>(null);
   const userMoved = useRef(false);
+  // Gruplu işaretçilerin koordinattan yana taşması (en geniş satırın yarısı); grup yoksa 0.
+  const groupReserve = useRef(0);
   // Kamera kodla her oynatıldığında artar.
   const moveCount = useRef(0);
   // Sığdırma kenar boşlukları için ölçülen boyutlar.
@@ -174,6 +178,7 @@ function SumruMapComponent({
         },
         mapSize.current,
         mapPaddingRef.current,
+        groupReserve.current,
       );
       lastFit.current = coordinates;
       ignoreRegionEventsUntil.current = 0;
@@ -373,6 +378,14 @@ function SumruMapComponent({
     () => groupMarkers(markers?.filter((m) => m.kind) ?? [], MARKER_GROUP_DISTANCE_M),
     [markers],
   );
+  // Effect: üst bileşenin fitTo çağıran effect'inden önce çalışır.
+  useEffect(() => {
+    let rowSize = 0;
+    groups.forEach((slot) => {
+      rowSize = Math.max(rowSize, Math.min(MARKERS_PER_ROW, slot.size));
+    });
+    groupReserve.current = (rowSize * groupedMarkerWidth(fontScale, windowWidth)) / 2;
+  }, [groups, fontScale, windowWidth]);
 
   const markerElements = useMemo(
     () =>
@@ -457,7 +470,9 @@ function SumruMapComponent({
             </View>
           ) : null}
           <Text
-            maxFontSizeMultiplier={OVERLAY_MAX_FONT_SCALE}
+            maxFontSizeMultiplier={
+              atScreenBottom ? OVERLAY_MAX_FONT_SCALE : INNER_ATTRIBUTION_MAX_FONT_SCALE
+            }
             style={[styles.overlayText, styles.attribution]}
           >
             {t('map.attribution')}

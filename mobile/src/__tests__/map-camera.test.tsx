@@ -181,8 +181,11 @@ describe('atıf', () => {
     const attribution = StyleSheet.flatten(screen.getByText(tr.map.attribution).props.style);
     expect(attribution.alignSelf).toBe('flex-end');
     expect(attribution.marginLeft).toBeGreaterThanOrEqual(80);
+    const scale = () => screen.getByText(tr.map.attribution).props.maxFontSizeMultiplier;
+    expect(scale()).toBe(2);
 
     await rerender(<SumruMap accessibilityLabel="harita" atScreenBottom={false} />);
+    expect(scale()).toBe(1.5);
     expect(screen.getByTestId('map-bottom-area').props.edges).toEqual({
       bottom: 'off',
       top: 'off',
@@ -237,6 +240,45 @@ describe('sığdırma kenar boşluğu', () => {
     expect({ top: p.top, bottom: p.bottom }).toEqual({ top, bottom });
     expect(height - p.top - p.bottom).toBeGreaterThanOrEqual(height / 2);
   });
+
+  it.each([
+    [2, 96],
+    [3, 144],
+  ])(
+    '402 pt genişlikte %i li grubun en soldaki işaretçisi tümüyle ekranda kalır',
+    async (count, reserve) => {
+      const original = Dimensions.get('window');
+      await act(async () => {
+        Dimensions.set({ window: { ...original, width: 402, fontScale: 1 } });
+      });
+      const ref = createRef<SumruMapHandle>();
+      const markers = ['a', 'b', 'c'].slice(0, count).map((id, i) => point(id, i));
+      await render(
+        <SumruMap ref={ref} accessibilityLabel="harita" markers={markers}>
+          <Text>denetim</Text>
+        </SumruMap>,
+      );
+      await act(async () => {
+        mapView().parent!.props.onLayout(layout(402, 800));
+      });
+      await ready();
+      await act(async () =>
+        ref.current!.fitTo(
+          markers.map((m) => m.coordinate),
+          { minDelta: 0.004 },
+        ),
+      );
+
+      const { left, right } = lastPadding();
+      // En soldaki işaretçinin sol kenarı, en batıdaki koordinattan `reserve` kadar soldadır.
+      expect(left - reserve).toBeGreaterThanOrEqual(0);
+      expect(right - reserve).toBeGreaterThanOrEqual(0);
+      expect(left + right).toBeLessThanOrEqual(402 * 0.75);
+      await act(async () => {
+        Dimensions.set({ window: original });
+      });
+    },
+  );
 
   it('mapPadding kullanılabilir alandan düşülür', () => {
     const p = clampPadding(
