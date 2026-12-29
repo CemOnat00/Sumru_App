@@ -500,6 +500,26 @@ describe('AddPointScreen — E1 konum', () => {
     spy.mockRestore();
   });
 
+  it('uyarı kalkınca bekleyen kaydırma düşer: sonraki içerik değişimi listeyi oynatmaz', async () => {
+    const scrollTo = jest.spyOn(rn.ScrollView.prototype as never, 'scrollTo' as never);
+    await openAddPoint();
+    await act(async () => {
+      screen
+        .getByTestId('mock-map-view')
+        .props.onRegionChangeComplete({ ...DRAGGED, latitude: 10 });
+    });
+    await fireEvent.press(screen.getByTestId('add-point-select-location'));
+    await fireEvent.press(screen.getByTestId('add-point-nudge-north'));
+    scrollTo.mockClear();
+
+    await act(async () => {
+      screen.getByTestId('add-point-sheet-scroll').props.onContentSizeChange(400, 900);
+    });
+
+    expect(scrollTo).not.toHaveBeenCalled();
+    scrollTo.mockRestore();
+  });
+
   it('büyük yazıda konum uyarısı "Bulunduğum yeri kullan"ın hemen üstündedir', async () => {
     const spy = mockFontScale(2);
     await openAddPoint();

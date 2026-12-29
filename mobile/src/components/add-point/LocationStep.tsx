@@ -105,6 +105,12 @@ export function LocationStep({
     scrollToNotice();
   };
 
+  // Kalkan uyarı için bekleyen kaydırma da düşer: sonraki içerik değişimi listeyi zıplatmasın.
+  const clearNotice = () => {
+    scrollPending.current = false;
+    setNotice(null);
+  };
+
   const showNotice = (message: string, showSettings = false) => {
     scrollPending.current = true;
     setNotice({ message, showSettings });
@@ -114,13 +120,13 @@ export function LocationStep({
   const handleRegionChange = (region: MapRegion) => {
     // Koordinat metni her harita hareketinde duyurulmaz (canlı bölge değildir).
     onCoordinateChange({ latitude: region.latitude, longitude: region.longitude });
-    setNotice(null);
+    clearNotice();
   };
 
   const handleUseCurrentLocation = async () => {
     if (locating) return;
     setLocating(true);
-    setNotice(null);
+    clearNotice();
     try {
       // route/start ile aynı ayrım: sorulmamış izin F3 ön ekranına, red ve kapalı servis Ayarlar'a.
       const status = await checkForegroundLocationStatus();
@@ -155,7 +161,7 @@ export function LocationStep({
     const next = offsetCoordinate(coordinate, direction, LOCATION_NUDGE_STEP_M);
     onCoordinateChange(next);
     mapRef.current?.animateTo(next);
-    setNotice(null);
+    clearNotice();
     setNudgeStatus((prev) => ({
       text: t('points.add.location.nudged', {
         direction: t(`points.add.location.direction${capitalize(direction)}`),
@@ -170,7 +176,7 @@ export function LocationStep({
       showNotice(t('points.add.location.outsideCampus'));
       return;
     }
-    setNotice(null);
+    clearNotice();
     onSelect();
   };
 
