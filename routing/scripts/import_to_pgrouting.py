@@ -154,22 +154,83 @@ def parse_bool_tag(val: str | None) -> bool | None:
     return None
 
 
-def classify_edge(props: dict, cfg: dict):
-    rt = cfg["routing_thresholds"]
-    cm = cfg["cost_multipliers"]
-    sdm = cfg.get("slope_direction_multipliers", {})
+def get_profile_config(cfg: dict, profile: str = "hareket_kisitli") -> dict:
+    """Resolve profile-specific thresholds (T-66) with fallback to legacy top-level keys."""
+    profiles = cfg.get("profiles") or {}
+    if profile in profiles:
+        p = profiles[profile]
+        return {
+            "enabled": bool(p.get("enabled", True)),
+            "walking_speed_m_per_min": float(
+                p.get(
+                    "walking_speed_m_per_min",
+                    (cfg.get("rpc_settings") or {}).get("walking_speed_m_per_min", {}).get(profile, 50.0),
+                )
+            ),
+            "width_cm": p.get("width_cm") or (cfg.get("routing_thresholds") or {}).get("width_cm", {}),
+            "incline_percent": p.get("incline_percent") or (cfg.get("routing_thresholds") or {}).get("incline_percent", {}),
+            "step_height_cm": p.get("step_height_cm") or (cfg.get("routing_thresholds") or {}).get("step_height_cm", {}),
+            "blocked_features": p.get("blocked_features", (cfg.get("routing_thresholds") or {}).get("blocked_features", ["steps", "stairs"])),
+            "cost_multipliers": p.get("cost_multipliers") or cfg.get("cost_multipliers", {}),
+            "slope_direction_multipliers": p.get("slope_direction_multipliers") or cfg.get("slope_direction_multipliers", {}),
+            "approved_point_attach_radius_m": float(p.get("approved_point_attach_radius_m", 20.0)),
+        }
+    rt = cfg.get("routing_thresholds") or {}
+    return {
+        "enabled": profile in ("hareket_kisitli", "standart"),
+        "walking_speed_m_per_min": float(
+            (cfg.get("rpc_settings") or {}).get("walking_speed_m_per_min", {}).get(profile, 50.0)
+        ),
+        "width_cm": rt.get("width_cm", {}),
+        "incline_percent": rt.get("incline_percent", {}),
+        "step_height_cm": rt.get("step_height_cm", {}),
+        "blocked_features": rt.get("blocked_features", ["steps", "stairs"]) if profile == "hareket_kisitli" else [],
+        "cost_multipliers": cfg.get("cost_multipliers", {}),
+        "slope_direction_multipliers": cfg.get("slope_direction_multipliers", {}),
+        "approved_point_attach_radius_m": 20.0,
+    }
+
+
+def classify_edge(props: dict, cfg: dict, profile: str = "hareket_kisitli"):
+    pcfg = get_profile_config(cfg, profile)
+    cm = pcfg["cost_multipliers"]
+    sdm = pcfg.get("slope_direction_multipliers", {})
     highway = (props.get("highway") or "").lower()
     wheelchair = (props.get("wheelchair") or "").lower()
     ramp = (props.get("ramp") or props.get("ramp:wheelchair") or "").lower()
 
-    is_stairs = highway in set(rt.get("blocked_features", ["steps", "stairs"]))
+    is_stairs = highway in set(pcfg.get("blocked_features", ["steps", "stairs"]))
     has_ramp = ramp in ("yes", "wheelchair", "separate")
     width_cm = parse_width_cm(props.get("width"))
     slope_pct = parse_incline_percent(props.get("incline"), cfg)
     abs_slope = abs(slope_pct) if slope_pct is not None else None
     curb_height_cm = parse_curb_height_cm(props, cfg)
 
-    step_rt = rt["step_height_cm"]
+    if profile == "standart":
+        base_mult = float(cm.get("passable", 1.0))
+        return {
+            "is_stairs": highway in ("steps", "stairs"),
+            "slope_pct": slope_pct,
+            "width_cm": width_cm,
+            "curb_height_cm": curb_height_cm,
+            "surface": props.get("surface"),
+            "has_tactile_paving": parse_bool_tag(props.get("tactile_paving")),
+            "has_handrail": parse_bool_tag(props.get("handrail")),
+            "is_safe_crossing": (
+                True
+                if props.get("crossing") in ("traffic_signals", "marked", "zebra")
+                or props.get("crossing:markings") in ("zebra", "yes")
+                else None
+            ),
+            "confidence_level": "med" if (width_cm is not None or slope_pct is not None or curb_height_cm is not None) else "low",
+            "status": "passable",
+            "fwd_mult": base_mult,
+            "rev_mult": base_mult,
+        }
+
+    step_rt = pcfg["step_height_cm"]
+    width_rt = pcfg["width_cm"]
+    incline_rt = pcfg["incline_percent"]
     curb_impassable = (
         curb_height_cm is not None
         and curb_height_cm >= float(step_rt["impassable_min"])
@@ -186,16 +247,16 @@ def classify_edge(props: dict, cfg: dict):
         status = "impassable"
     elif wheelchair == "no":
         status = "impassable"
-    elif width_cm is not None and width_cm <= float(rt["width_cm"]["impassable_max"]):
+    elif width_cm is not None and width_cm <= float(width_rt["impassable_max"]):
         status = "impassable"
-    elif abs_slope is not None and abs_slope >= float(rt["incline_percent"]["impassable_min"]):
+    elif abs_slope is not None and abs_slope >= float(incline_rt["impassable_min"]):
         status = "impassable"
     elif curb_impassable:
         status = "impassable"
     elif (
         wheelchair == "limited"
-        or (width_cm is not None and width_cm < float(rt["width_cm"]["passable_min"]))
-        or (abs_slope is not None and abs_slope > float(rt["incline_percent"]["passable_max"]))
+        or (width_cm is not None and width_cm < float(width_rt["passable_min"]))
+        or (abs_slope is not None and abs_slope > float(incline_rt["passable_max"]))
         or curb_difficult
     ):
         status = "difficult"
@@ -218,7 +279,7 @@ def classify_edge(props: dict, cfg: dict):
         fwd_mult = base_mult
         rev_mult = base_mult
         if slope_pct is not None and slope_pct != 0.0:
-            is_difficult_slope = abs_slope > float(rt["incline_percent"]["passable_max"])
+            is_difficult_slope = abs_slope > float(incline_rt["passable_max"])
             up_mult = float(
                 sdm.get("uphill_difficult", 3.0) if is_difficult_slope else sdm.get("uphill_passable", 1.15)
             )
@@ -228,10 +289,10 @@ def classify_edge(props: dict, cfg: dict):
             if slope_pct > 0:
                 # source -> target is uphill; target -> source is downhill
                 fwd_mult = max(base_mult, up_mult) if not is_difficult_slope else up_mult
-                rev_mult = down_mult if (status == "difficult" and not curb_difficult and not (width_cm is not None and width_cm < float(rt["width_cm"]["passable_min"]))) else max(base_mult, down_mult)
+                rev_mult = down_mult if (status == "difficult" and not curb_difficult and not (width_cm is not None and width_cm < float(width_rt["passable_min"]))) else max(base_mult, down_mult)
             else:
                 # source -> target is downhill; target -> source is uphill
-                fwd_mult = down_mult if (status == "difficult" and not curb_difficult and not (width_cm is not None and width_cm < float(rt["width_cm"]["passable_min"]))) else max(base_mult, down_mult)
+                fwd_mult = down_mult if (status == "difficult" and not curb_difficult and not (width_cm is not None and width_cm < float(width_rt["passable_min"]))) else max(base_mult, down_mult)
                 rev_mult = max(base_mult, up_mult) if not is_difficult_slope else up_mult
 
     has_tactile = parse_bool_tag(props.get("tactile_paving"))
@@ -586,6 +647,19 @@ def main():
             json.dumps(cfg, ensure_ascii=False),
         ),
     )
+
+    # 4b. Sync approved ramps/elevators from public.accessibility_points and refresh wheelchair components (T-66)
+    cur.execute("SELECT to_regprocedure('routing.recompute_edge_costs(uuid,jsonb,boolean)') IS NOT NULL;")
+    if cur.fetchone()[0]:
+        cur.execute("SELECT routing.recompute_edge_costs(%s);", (campus_uuid,))
+        recompute_summary = cur.fetchone()[0]
+        if recompute_summary and recompute_summary.get("main_wheelchair_component_id") is not None:
+            main_wc = recompute_summary["main_wheelchair_component_id"]
+        print(
+            f"[T-66] Synced approved ramps/elevators: "
+            f"{recompute_summary.get('approved_passages_created', 0)} passage(s), "
+            f"main_wc_nodes={recompute_summary.get('main_wheelchair_nodes', 0)}"
+        )
 
     # 5. Link nearest outdoor_nodes to public.building_entrances (ER: outdoor_nodes.entrance_id)
     cur.execute(
