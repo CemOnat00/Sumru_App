@@ -10,6 +10,7 @@ import RouteResultScreen from '@/app/route/result';
 import RouteStartScreen from '@/app/route/start';
 import RouteStepsScreen from '@/app/route/steps';
 import tr from '@/i18n/locales/tr.json';
+import { colors } from '@/theme/tokens';
 import { mapMock } from '@/test/map-mock';
 import { createWrapper } from '@/test/query-wrapper';
 import { PROFILE_KEY } from '@/profile/storage';
@@ -563,10 +564,21 @@ describe('rota sonucu (C4, C5, C7)', () => {
     await screen.findByTestId('result-summary');
     expect(calc.mock.calls[0][0].profile).toBe('hareket_kisitli');
     expect(screen.getAllByTestId('route-profile-name')[0].props.children).toBe(
-      'Profil: Görme engelli',
+      'Seçtiğiniz profil: Görme engelli',
     );
-    expect(screen.getByTestId('route-profile-unsupported')).toHaveTextContent(
-      'Bu profil henüz hazır değil. Rota, hareket kısıtlı profiline göre hesaplanır.',
+    // Rota o profille hesaplanmadığı için "Rota profili" denmez.
+    expect(screen.queryByLabelText(/Rota profili/)).toBeNull();
+    const note = screen.getByTestId('route-profile-unsupported');
+    expect(note.props.accessible).toBe(true);
+    expect(note.props.accessibilityLabel).toBe(
+      'Seçtiğiniz profil: Görme engelli. Bu profil henüz hazır değil. Merdivensiz rota gösteriliyor.',
+    );
+    // Tek öğe "Değiştir" düğmesinden önce gelir.
+    const siblings = screen
+      .getByTestId('route-profile-line')
+      .children.map((c) => (typeof c === 'string' ? c : c.props.testID));
+    expect(siblings.indexOf('route-profile-unsupported')).toBeLessThan(
+      siblings.indexOf('route-profile-change'),
     );
     expect(screen.getByTestId('icon-visibility', HIDDEN_ICONS)).toBeTruthy();
   });
@@ -860,7 +872,9 @@ describe('rota sonucu: konum paylaşımı, duyuru, uyarılar', () => {
     const strip = screen.getByTestId('route-profile-unsupported');
     // Kutusuz tek metin: kenarlık yok, ekran okuyucuda metnin kendisi okunur.
     expect(StyleSheet.flatten(strip.props.style).borderWidth).toBeUndefined();
-    expect(strip).toHaveTextContent(/hareket kısıtlı profiline göre hesaplanır\./);
+    expect(strip).toHaveTextContent(/Merdivensiz rota gösteriliyor\./);
+    const note = screen.getByText('Bu profil henüz hazır değil. Merdivensiz rota gösteriliyor.');
+    expect(StyleSheet.flatten(note.props.style).color).toBe(colors.text.primary);
   });
 
   it('"Değiştir" düğmesinin etiketi "Profili değiştir"', async () => {
