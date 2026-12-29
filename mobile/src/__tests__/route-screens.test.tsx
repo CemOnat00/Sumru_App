@@ -568,18 +568,20 @@ describe('rota sonucu (C4, C5, C7)', () => {
     );
     // Rota o profille hesaplanmadığı için "Rota profili" denmez.
     expect(screen.queryByLabelText(/Rota profili/)).toBeNull();
-    const note = screen.getByTestId('route-profile-unsupported');
-    expect(note.props.accessible).toBe(true);
-    expect(note.props.accessibilityLabel).toBe(
-      'Seçtiğiniz profil: Görme engelli. Bu profil henüz hazır değil. Merdivensiz rota gösteriliyor.',
+    const name = screen.getAllByTestId('route-profile-name')[0];
+    expect(name.props.accessible).toBe(true);
+    expect(name.props.accessibilityLabel).toBe(
+      'Seçtiğiniz profil: Görme engelli. Bu profil henüz hazır değil. Merdivensiz rota hesaplanır.',
     );
-    // Tek öğe "Değiştir" düğmesinden önce gelir.
+    // Not görünür ama ekran okuyucuda yinelenmez.
+    expect(screen.queryByTestId('route-profile-unsupported')).toBeNull();
+    const note = screen.getByTestId('route-profile-unsupported', { includeHiddenElements: true });
+    expect(note.props.importantForAccessibility).toBe('no-hide-descendants');
+    // Simge ile ad birlikte; "Değiştir" aynı satırda, ardından gelir.
     const siblings = screen
       .getByTestId('route-profile-line')
       .children.map((c) => (typeof c === 'string' ? c : c.props.testID));
-    expect(siblings.indexOf('route-profile-unsupported')).toBeLessThan(
-      siblings.indexOf('route-profile-change'),
-    );
+    expect(siblings).toEqual([undefined, 'route-profile-change']);
     expect(screen.getByTestId('icon-visibility', HIDDEN_ICONS)).toBeTruthy();
   });
 
@@ -869,11 +871,14 @@ describe('rota sonucu: konum paylaşımı, duyuru, uyarılar', () => {
     await AsyncStorage.setItem(PROFILE_KEY, 'gorme_engelli');
     await render(<RouteResultScreen />, { wrapper: createWrapper() });
     await screen.findByTestId('result-summary');
-    const strip = screen.getByTestId('route-profile-unsupported');
-    // Kutusuz tek metin: kenarlık yok, ekran okuyucuda metnin kendisi okunur.
+    const strip = screen.getByTestId('route-profile-unsupported', HIDDEN_ICONS);
+    // Kutusuz tek metin: kenarlık yok, ekran okuyucu metni profil adının etiketinden okur.
     expect(StyleSheet.flatten(strip.props.style).borderWidth).toBeUndefined();
-    expect(strip).toHaveTextContent(/Merdivensiz rota gösteriliyor\./);
-    const note = screen.getByText('Bu profil henüz hazır değil. Merdivensiz rota gösteriliyor.');
+    expect(strip).toHaveTextContent(/Merdivensiz rota hesaplanır\./);
+    const note = screen.getByText(
+      'Bu profil henüz hazır değil. Merdivensiz rota hesaplanır.',
+      HIDDEN_ICONS,
+    );
     expect(StyleSheet.flatten(note.props.style).color).toBe(colors.text.primary);
   });
 

@@ -532,7 +532,7 @@
       "a11y": "Rota profili: {{name}}",
       "changeA11y": "Profili değiştir",
       "selected": "Seçtiğiniz profil: {{name}}",
-      "unsupported": "Bu profil henüz hazır değil. Merdivensiz rota gösteriliyor."
+      "unsupported": "Bu profil henüz hazır değil. Merdivensiz rota hesaplanır."
     },
     "kind": {
       "building": "Bina",

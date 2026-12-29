@@ -21,55 +21,57 @@ export function RouteProfileLine() {
   const selected = t('route.profileLine.selected', { name });
   const note = t('route.profileLine.unsupported');
   return (
-    <View style={styles.row} testID="route-profile-line">
-      <MaterialIcon name={PROFILE_ICON[profile]} size={24} color={colors.icon.primary} />
+    <View style={styles.wrap}>
+      <View style={styles.row} testID="route-profile-line">
+        {/* Simge ile metin birlikte kalır; sığmazsa "Değiştir" alt satıra geçer. */}
+        <View style={styles.leading}>
+          <MaterialIcon name={PROFILE_ICON[profile]} size={24} color={colors.icon.primary} />
+          {/* Not ekran okuyucuda bu etikettedir: "Değiştir"den önce, tek öğede okunur. */}
+          <Text
+            accessible
+            accessibilityLabel={
+              unsupported ? `${selected}. ${note}` : t('route.profileLine.a11y', { name })
+            }
+            maxFontSizeMultiplier={2}
+            style={styles.text}
+            testID="route-profile-name"
+          >
+            {unsupported ? selected : t('route.profileLine.label', { name })}
+          </Text>
+        </View>
+        <FocusPressable
+          accessibilityRole="button"
+          accessibilityLabel={t('route.profileLine.changeA11y')}
+          accessibilityHint={t('route.profileLine.changeHint')}
+          onPress={() => push('/profile')}
+          style={styles.change}
+          testID="route-profile-change"
+        >
+          <Text maxFontSizeMultiplier={2} style={styles.changeText}>
+            {t('route.profileLine.change')}
+          </Text>
+        </FocusPressable>
+      </View>
       {unsupported ? (
-        // Seçim ve not ekran okuyucuda tek öğedir ve "Değiştir"den önce okunur.
         <View
-          accessible
-          accessibilityLabel={`${selected}. ${note}`}
-          style={styles.info}
+          style={styles.noteRow}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
           testID="route-profile-unsupported"
         >
-          <Text maxFontSizeMultiplier={2} style={styles.text} testID="route-profile-name">
-            {selected}
+          <MaterialIcon name="info" size={20} color={colors.icon.primary} />
+          <Text maxFontSizeMultiplier={2} style={styles.note}>
+            {note}
           </Text>
-          <View style={styles.noteRow}>
-            <MaterialIcon name="info" size={20} color={colors.icon.primary} />
-            <Text maxFontSizeMultiplier={2} style={styles.note}>
-              {note}
-            </Text>
-          </View>
         </View>
-      ) : (
-        <Text
-          accessible
-          accessibilityLabel={t('route.profileLine.a11y', { name })}
-          maxFontSizeMultiplier={2}
-          style={styles.text}
-          testID="route-profile-name"
-        >
-          {t('route.profileLine.label', { name })}
-        </Text>
-      )}
-      <FocusPressable
-        accessibilityRole="button"
-        accessibilityLabel={t('route.profileLine.changeA11y')}
-        accessibilityHint={t('route.profileLine.changeHint')}
-        onPress={() => push('/profile')}
-        style={styles.change}
-        testID="route-profile-change"
-      >
-        <Text maxFontSizeMultiplier={2} style={styles.changeText}>
-          {t('route.profileLine.change')}
-        </Text>
-      </FocusPressable>
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  info: { flexShrink: 1, gap: space[1] },
+  wrap: { gap: space[1] },
+  leading: { flexDirection: 'row', flexShrink: 1, alignItems: 'center', gap: space[2] },
   noteRow: { flexDirection: 'row', alignItems: 'flex-start', gap: space[1] },
   note: { ...typography.note, flexShrink: 1, color: colors.text.primary },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[2] },
