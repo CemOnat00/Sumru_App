@@ -241,44 +241,62 @@ describe('sığdırma kenar boşluğu', () => {
     expect(height - p.top - p.bottom).toBeGreaterThanOrEqual(height / 2);
   });
 
-  it.each([
-    [2, 96],
-    [3, 144],
-  ])(
-    '402 pt genişlikte %i li grubun en soldaki işaretçisi tümüyle ekranda kalır',
-    async (count, reserve) => {
-      const original = Dimensions.get('window');
-      await act(async () => {
-        Dimensions.set({ window: { ...original, width: 402, fontScale: 1 } });
-      });
-      const ref = createRef<SumruMapHandle>();
-      const markers = ['a', 'b', 'c'].slice(0, count).map((id, i) => point(id, i));
-      await render(
-        <SumruMap ref={ref} accessibilityLabel="harita" markers={markers}>
-          <Text>denetim</Text>
-        </SumruMap>,
-      );
-      await act(async () => {
-        mapView().parent!.props.onLayout(layout(402, 800));
-      });
-      await ready();
-      await act(async () =>
-        ref.current!.fitTo(
-          markers.map((m) => m.coordinate),
-          { minDelta: 0.004 },
-        ),
-      );
+  // 402 pt genişlik, denetimli harita: verilen noktalara sığdırmanın yan boşlukları.
+  const fitSides = async (coordinates: readonly [number, number][]) => {
+    const original = Dimensions.get('window');
+    await act(async () => {
+      Dimensions.set({ window: { ...original, width: 402, fontScale: 1 } });
+    });
+    const ref = createRef<SumruMapHandle>();
+    const markers: MapMarkerData[] = coordinates.map(([latitude, longitude], i) => ({
+      id: `p${i}`,
+      coordinate: { latitude, longitude },
+      kind: 'ramp',
+    }));
+    await render(
+      <SumruMap ref={ref} accessibilityLabel="harita" markers={markers}>
+        <Text>denetim</Text>
+      </SumruMap>,
+    );
+    await act(async () => {
+      mapView().parent!.props.onLayout(layout(402, 800));
+    });
+    await ready();
+    await act(async () =>
+      ref.current!.fitTo(
+        markers.map((m) => m.coordinate),
+        { minDelta: 0.004 },
+      ),
+    );
+    await act(async () => {
+      Dimensions.set({ window: original });
+    });
+    const { left, right } = lastPadding();
+    return { left, right };
+  };
+  const F_GATE: [number, number][] = [
+    [40.9925655, 39.7717132],
+    [40.9925559, 39.7716939],
+  ];
+  const C_GATE: [number, number] = [40.9952572, 39.7766972];
+  const D_GATE: [number, number] = [40.9919523, 39.7764759];
+  const EEM: [number, number] = [40.9937, 39.7745];
+  // İkili grubun her üyesi 96 pt; satır koordinata ortalı olduğu için sola taşma 96 pt.
+  const PAIR_OVERHANG = 96;
 
-      const { left, right } = lastPadding();
-      // En soldaki işaretçinin sol kenarı, en batıdaki koordinattan `reserve` kadar soldadır.
-      expect(left - reserve).toBeGreaterThanOrEqual(0);
-      expect(right - reserve).toBeGreaterThanOrEqual(0);
-      expect(left + right).toBeLessThanOrEqual(402 * 0.75);
-      await act(async () => {
-        Dimensions.set({ window: original });
-      });
-    },
-  );
+  it('canlı veri: batıdaki ikili tümüyle ekranda, yan boşluk toplamı en çok 201 pt', async () => {
+    const { left, right } = await fitSides([...F_GATE, C_GATE, D_GATE, EEM]);
+
+    expect(left - PAIR_OVERHANG).toBeGreaterThanOrEqual(0);
+    expect(left + right).toBeLessThanOrEqual(201);
+  });
+
+  it('ek pay yalnızca grubun olduğu uca verilir', async () => {
+    // Doğu ucu tekil: sağ boşluk eskisi gibi taban + denetim.
+    expect(await fitSides([C_GATE, D_GATE])).toEqual({ left: 56, right: 104 });
+    // Grup ortada: iki uç da etkilenmez.
+    expect(await fitSides([[40.99, 39.77], ...F_GATE, C_GATE])).toEqual({ left: 56, right: 104 });
+  });
 
   it('mapPadding kullanılabilir alandan düşülür', () => {
     const p = clampPadding(

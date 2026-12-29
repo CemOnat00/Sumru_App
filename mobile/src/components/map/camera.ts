@@ -2,8 +2,6 @@ import type { MapCoordinate, MapEdgePadding, MapRegion } from './types';
 
 // Sığdırmada kenar boşlukları haritanın en çok bu oranını kaplar; kalanı noktalara/rotaya kalır.
 const MAX_PADDING_RATIO = 0.5;
-// Gruplu işaretçi varken yan boşlukların üst sınırı: kaydırılan işaretçiler ekranda kalsın.
-const MAX_GROUPED_SIDE_RATIO = 0.75;
 // Taban boşluk: büyük haritada en çok, alçak haritada yüksekliğin bu oranı kadar küçülür.
 const BASE_PADDING = 56;
 const MIN_BASE_PADDING = 16;
@@ -59,13 +57,10 @@ function clampPair(a: number, b: number, max: number): [number, number] {
   return [Math.floor((a * max) / (a + b)), Math.floor((b * max) / (a + b))];
 }
 
-// `sideReserve`: iki yana da eklenen, koordinatın dışına taşan çizim payı (gruplu işaretçiler).
-// Sınır aşılırsa önce diğer yan boşluklar küçülür, pay korunur.
 export function clampPadding(
   padding: MapEdgePadding,
   size: { width: number; height: number },
   mapPadding: MapEdgePadding,
-  sideReserve = 0,
 ): MapEdgePadding {
   // Boyut henüz ölçülmediyse (0) sınır uygulanmaz.
   const height =
@@ -73,8 +68,6 @@ export function clampPadding(
   const width =
     size.width > 0 ? Math.max(1, size.width - mapPadding.left - mapPadding.right) : Infinity;
   const [top, bottom] = clampPair(padding.top, padding.bottom, height * MAX_PADDING_RATIO);
-  const sideMax = width * (sideReserve > 0 ? MAX_GROUPED_SIDE_RATIO : MAX_PADDING_RATIO);
-  const reserve = Math.min(sideReserve, Math.floor(sideMax / 2));
-  const [left, right] = clampPair(padding.left, padding.right, sideMax - 2 * reserve);
-  return { top, right: right + reserve, bottom, left: left + reserve };
+  const [left, right] = clampPair(padding.left, padding.right, width * MAX_PADDING_RATIO);
+  return { top, right, bottom, left };
 }

@@ -46,6 +46,8 @@ const ROUTE_CASING_WIDTH = 10;
 const GOOGLE_LOGO_WIDTH = 80;
 // onMapReady ya da getMapBoundaries hiç sonuçlanmazsa bölge olayları en çok bu kadar yutulur.
 const CAMERA_CHECK_TIMEOUT_MS = 3000;
+// Sığdırmada kaydırılmış (gruplu) işaretçinin kenarla arasında kalan pay.
+const MARKER_EDGE_GAP = 4;
 // Görünmez harita açıklamasının yüksekliği (ekran okuyucu odağı için sıfır olamaz).
 const CAPTION_HEIGHT = 24;
 
@@ -98,8 +100,9 @@ function SumruMapComponent({
   // devraldıysa (parmak, yakınlaştırma düğmesi, animateTo) null olur.
   const lastFit = useRef<readonly MapCoordinate[] | null>(null);
   const userMoved = useRef(false);
-  // Gruplu işaretçilerin koordinattan yana taşması (en geniş satırın yarısı); grup yoksa 0.
-  const groupReserve = useRef(0);
+  // En batıdaki ve en doğudaki işaretçinin yana taşması; o uçta grup yoksa 0 (tekil işaretçiyi
+  // taban boşluk karşılar).
+  const sideOverhang = useRef({ left: 0, right: 0 });
   // Kamera kodla her oynatıldığında artar.
   const moveCount = useRef(0);
   // Sığdırma kenar boşlukları için ölçülen boyutlar.
@@ -172,13 +175,12 @@ function SumruMapComponent({
       const edgePadding = clampPadding(
         {
           top: base,
-          left: base,
-          right: base + (hasControls ? size.mapControl : 0),
+          left: Math.max(base, sideOverhang.current.left),
+          right: Math.max(base, sideOverhang.current.right) + (hasControls ? size.mapControl : 0),
           bottom: base + Math.max(0, height - infoTop),
         },
         mapSize.current,
         mapPaddingRef.current,
-        groupReserve.current,
       );
       lastFit.current = coordinates;
       ignoreRegionEventsUntil.current = 0;
@@ -380,12 +382,20 @@ function SumruMapComponent({
   );
   // Effect: üst bileşenin fitTo çağıran effect'inden önce çalışır.
   useEffect(() => {
-    let rowSize = 0;
-    groups.forEach((slot) => {
-      rowSize = Math.max(rowSize, Math.min(MARKERS_PER_ROW, slot.size));
-    });
-    groupReserve.current = (rowSize * groupedMarkerWidth(fontScale, windowWidth)) / 2;
-  }, [groups, fontScale, windowWidth]);
+    const half = groupedMarkerWidth(fontScale, windowWidth) / 2;
+    const points = markers?.filter((m) => m.kind) ?? [];
+    // `direction`: batı ucu için -1, doğu ucu için 1.
+    const overhang = (direction: 1 | -1) => {
+      let edge: (typeof points)[number] | undefined;
+      for (const m of points) {
+        if (!edge || (m.coordinate.longitude - edge.coordinate.longitude) * direction > 0) edge = m;
+      }
+      const slot = edge ? groups.get(edge.id) : undefined;
+      // En geniş satır koordinatın iki yanına eşit dağılır: taşma satırın yarısıdır.
+      return slot ? Math.min(MARKERS_PER_ROW, slot.size) * half + MARKER_EDGE_GAP : 0;
+    };
+    sideOverhang.current = { left: overhang(-1), right: overhang(1) };
+  }, [markers, groups, fontScale, windowWidth]);
 
   const markerElements = useMemo(
     () =>
