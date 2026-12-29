@@ -70,7 +70,7 @@
     {
       "id": "fixture-entrance-KTU-EEMBM-2",
       "building_id": "fixture-building-KTU-EEMBM",
-      "label": "EEM/BM İkincil Giriş (3. Kat)",
+      "label": "EEM/BM İkincil Giriş (1. Kat)",
       "is_main": false,
       "is_accessible": false,
       "description": "Kat: 1. kat\nBasamak: 15 basamak (aşağı, 15,5 cm)\nRampa: Yok\nKapı: 60 cm\nUyarı: Kapı önünde kenarları 6 ve 13 cm yüksek mazgal var.",
