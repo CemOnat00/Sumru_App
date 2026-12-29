@@ -109,7 +109,13 @@ function renderWithProviders(initialUser: AuthUser | null = TEST_USER) {
 
 async function openAddPoint(user: AuthUser | null = TEST_USER) {
   await renderWithProviders(user);
-  if (user) await screen.findByTestId('add-point-step-1');
+  if (user) {
+    await screen.findByTestId('add-point-step-1');
+    // Bölge olayları harita hazır olup kamera doğrulanana kadar yok sayılır.
+    await act(async () => {
+      screen.getByTestId('mock-map-view').props.onMapReady();
+    });
+  }
 }
 
 async function advanceToDetails() {

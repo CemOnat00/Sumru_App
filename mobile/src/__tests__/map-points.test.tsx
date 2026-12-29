@@ -18,6 +18,7 @@ const mockPush = jest.fn();
 let mockSearchParams: Record<string, string> = {};
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush }),
+  useFocusEffect: jest.fn(),
   useLocalSearchParams: () => mockSearchParams,
 }));
 jest.mock('@/points/api', () => ({ fetchPointsInBbox: jest.fn() }));
@@ -26,6 +27,11 @@ const fetchPoints = jest.mocked(fetchPointsInBbox);
 const VISIBLE = SAMPLE_POINT_ROWS.filter((r) => r.status !== 'rejected');
 
 const renderHome = () => render(<HomeScreen />, { wrapper: createWrapper() });
+// Bölge olayları harita hazır olup kamera doğrulanana kadar yok sayılır.
+const ready = () =>
+  act(async () => {
+    screen.getByTestId('mock-map-view').props.onMapReady();
+  });
 const changeRegion = async (latitude: number) => {
   const onChange = screen.getByTestId('mock-map-view').props.onRegionChangeComplete;
   await act(async () => {
@@ -67,7 +73,7 @@ describe('harita nokta katmanı', () => {
     fetchPoints.mockClear();
     mapMock.getMapBoundaries.mockResolvedValue({
       northEast: { latitude: 41.5, longitude: 40.5 },
-      southWest: { latitude: 41.4, longitude: 40.3 },
+      southWest: { latitude: 40.9, longitude: 39.7 },
     });
 
     await act(async () => {
@@ -76,9 +82,9 @@ describe('harita nokta katmanı', () => {
 
     await waitFor(() => expect(fetchPoints).toHaveBeenCalledTimes(1));
     const bbox = fetchPoints.mock.calls[0][0];
-    expect(bbox.minLat).toBeLessThanOrEqual(41.4);
+    expect(bbox.minLat).toBeLessThanOrEqual(40.9);
     expect(bbox.maxLat).toBeGreaterThanOrEqual(41.5);
-    expect(bbox.minLng).toBeLessThanOrEqual(40.3);
+    expect(bbox.minLng).toBeLessThanOrEqual(39.7);
     expect(bbox.maxLng).toBeGreaterThanOrEqual(40.5);
     expect(bbox.maxLat).toBeLessThan(41.6); // başlangıç bölgesi değil, okunan sınır
   });
@@ -99,6 +105,7 @@ describe('harita nokta katmanı', () => {
   it('bölge değişince ~300 ms sonra tek sorgu atar; o sürede önceki noktalar kalır', async () => {
     await renderHome();
     await waitFor(() => expect(screen.getAllByTestId('mock-marker').length).toBeGreaterThan(0));
+    await ready();
     fetchPoints.mockClear();
     jest.useFakeTimers();
 

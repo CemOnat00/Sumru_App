@@ -13,6 +13,13 @@ import type { MapMarkerKind, MapMarkerStatus } from './types';
 // Kutu 44x44: dokunma hedefi en az 44 pt.
 const BOX = 44;
 const MAX_FONT_SCALE = 1.5;
+// Yan yana dizilen (gruplanan) işaretçilerin ortak genişliği (yazı ölçeği 1 iken). Kaydırma
+// Marker genişliğine oranlı olduğu için eşit olmalı; uzun etiket bu genişlikte satır kırar.
+const GROUPED_WIDTH = 96;
+
+export function groupedMarkerWidth(fontScale: number): number {
+  return Math.round(GROUPED_WIDTH * Math.min(MAX_FONT_SCALE, Math.max(1, fontScale)));
+}
 const DASH = '5 3';
 
 interface ShapeProps {
@@ -75,9 +82,17 @@ interface PointMarkerViewProps {
   status: MapMarkerStatus;
   kindLabel: string;
   pendingLabel: string;
+  /** Sabit görünüm genişliği (yalnızca gruplanan işaretçide). */
+  width?: number;
 }
 
-export function PointMarkerView({ kind, status, kindLabel, pendingLabel }: PointMarkerViewProps) {
+export function PointMarkerView({
+  kind,
+  status,
+  kindLabel,
+  pendingLabel,
+  width,
+}: PointMarkerViewProps) {
   const k = KIND_STYLES[kind];
   const pending = status === 'pending';
   // Onaylı: tür renginde dolgu, beyaz ikon. Beklemede: beyaz dolgu, tür renginde kesikli kenar
@@ -100,7 +115,7 @@ export function PointMarkerView({ kind, status, kindLabel, pendingLabel }: Point
   return (
     // Anlam Marker'ın accessibilityLabel/title'ında; çizim ekran okuyucudan gizlenir.
     <View
-      style={styles.root}
+      style={[styles.root, width === undefined ? null : { width }]}
       testID={`point-marker-${kind}`}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
@@ -156,6 +171,6 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     backgroundColor: colors.bg.surface,
   },
-  labelText: { ...typography.label, color: colors.text.primary },
-  pendingText: { ...typography.note, color: colors.text.secondary },
+  labelText: { ...typography.label, color: colors.text.primary, textAlign: 'center' },
+  pendingText: { ...typography.note, color: colors.text.secondary, textAlign: 'center' },
 });

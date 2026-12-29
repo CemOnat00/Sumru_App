@@ -1,10 +1,15 @@
 import { render } from '@testing-library/react-native';
 
 import RootLayout from '@/app/_layout';
+import RouteLayout from '@/app/route/_layout';
 
 const mockScreen = jest.fn();
+const mockStack = jest.fn();
 jest.mock('expo-router', () => {
-  const Stack = ({ children }: { children: unknown }) => children;
+  const Stack = (props: { children?: unknown }) => {
+    mockStack(props);
+    return props.children ?? null;
+  };
   function Screen(props: unknown) {
     mockScreen(props);
     return null;
@@ -21,6 +26,19 @@ jest.mock('@/profile/ProfileProvider', () => ({
 jest.mock('@/points/useClearDraftOnSignOut', () => ({ useClearDraftOnSignOut: jest.fn() }));
 
 describe('RootLayout', () => {
+  it.each([
+    ['kök', RootLayout],
+    ['rota', RouteLayout],
+  ])('%s yığınında durum çubuğu simgeleri koyudur', async (_name, Layout) => {
+    mockStack.mockClear();
+    await render(<Layout />);
+    expect(mockStack).toHaveBeenCalledWith(
+      expect.objectContaining({
+        screenOptions: expect.objectContaining({ statusBarStyle: 'dark' }),
+      }),
+    );
+  });
+
   it('nokta ekleme ekranı iOS geri kaydırma hareketiyle kapanmaz', async () => {
     await render(<RootLayout />);
     expect(mockScreen).toHaveBeenCalledWith(

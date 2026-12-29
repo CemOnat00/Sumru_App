@@ -1,5 +1,5 @@
 import * as Location from 'expo-location';
-import { Redirect, useLocalSearchParams } from 'expo-router';
+import { Redirect, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -126,11 +126,20 @@ function HomeContent() {
     focusTick?: string | string[];
   }>();
   const focus = parseFocusParams(params);
-  const focusNotice = focus ? t('map.focused') : null;
+  const focusKey = focus?.key;
+  // "Ortalandı" kartı kalıcı değildir: ekrandan ayrılınca, harita kaydırılınca ve "Konumuma git"e
+  // basınca kalkar. Yeni basışın anahtarı farklı olduğu için kart yeniden gelir.
+  const [dismissedFocusKey, setDismissedFocusKey] = useState<string | undefined>(undefined);
+  const focusKeyRef = useRef(focusKey);
+  useEffect(() => {
+    focusKeyRef.current = focusKey;
+  }, [focusKey]);
+  const dismissFocusNotice = useCallback(() => setDismissedFocusKey(focusKeyRef.current), []);
+  useFocusEffect(useCallback(() => dismissFocusNotice, [dismissFocusNotice]));
+  const focusNotice = focus && focusKey !== dismissedFocusKey ? t('map.focused') : null;
   // Aynı noktaya yeniden basışta da yeniden duyurulsun: anahtardan sayı türetilir.
   const focusTick = [...(focus?.key ?? '')].reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) | 0, 0);
   useDelayedAnnounce(focusNotice, focusTick);
-  const focusKey = focus?.key;
   useEffect(() => {
     if (!focus) return;
     mapRef.current?.animateTo(
@@ -140,6 +149,24 @@ function HomeContent() {
     // Yalnızca anahtar değişince (yeni hedef ya da yeniden basış) çalışır.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusKey]);
+  // İlk nokta yanıtında harita bir kez kayıtlı noktalara sığar (odak parametresi yoksa ve
+  // kullanıcı haritayı elle ya da düğmeyle oynatmadıysa). Sonraki sorgular haritayı oynatmaz.
+  const autoFitDone = useRef(false);
+  const userMovedMap = useRef(false);
+  const hasFocus = focus !== null;
+  useEffect(() => {
+    if (autoFitDone.current || !points.data) return;
+    autoFitDone.current = true;
+    if (hasFocus || userMovedMap.current) return;
+    mapRef.current?.fitTo(
+      markers.map((m) => m.coordinate),
+      { minDelta: FOCUS_MAX_DELTA },
+    );
+  }, [points.data, markers, hasFocus]);
+  const handleUserGesture = useCallback(() => {
+    userMovedMap.current = true;
+    dismissFocusNotice();
+  }, [dismissFocusNotice]);
   // "Konumuma git" konumu alamazsa görünen/duyurulan hata metni için.
   const [locateFailed, setLocateFailed] = useState(false);
   // "Konumuma git"e her basışta artar: mesaj yeniden duyurulur (iOS: effect, Android: kart
@@ -229,6 +256,8 @@ function HomeContent() {
   }, []);
 
   const handleLocate = useCallback(async () => {
+    userMovedMap.current = true;
+    dismissFocusNotice();
     if (locationStatus === 'pending') {
       setPendingNotice(true);
       showNotice();
@@ -251,9 +280,15 @@ function HomeContent() {
       setLocateFailed(true);
       showNotice();
     }
-  }, [locationStatus, showNotice]);
-  const handleZoomIn = useCallback(() => mapRef.current?.zoomIn(), []);
-  const handleZoomOut = useCallback(() => mapRef.current?.zoomOut(), []);
+  }, [locationStatus, showNotice, dismissFocusNotice]);
+  const handleZoomIn = useCallback(() => {
+    userMovedMap.current = true;
+    mapRef.current?.zoomIn();
+  }, []);
+  const handleZoomOut = useCallback(() => {
+    userMovedMap.current = true;
+    mapRef.current?.zoomOut();
+  }, []);
 
   // İçerik kaydırılabilir olduğunda kaydırma çubuğu kısa süre görünür (ipucu).
   const flashScrollbar = useCallback(() => scrollRef.current?.flashScrollIndicators?.(), []);
@@ -404,6 +439,8 @@ function HomeContent() {
         markers={markers}
         onMarkerPress={handleMarkerPress}
         onRegionChange={setRegion}
+        onUserGesture={handleUserGesture}
+        focusedMarkerId={focus?.focusId}
         showsUserLocation={locationStatus === 'granted'}
         mapPadding={mapPadding}
       >

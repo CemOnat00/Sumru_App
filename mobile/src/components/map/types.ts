@@ -49,6 +49,12 @@ export interface SumruMapHandle {
    * görünüm bu değere indirilir. Harita hazır olmadan çağrılırsa hedef bekler, hazır olunca uygulanır.
    */
   animateTo: (coordinate: MapCoordinate, options?: { maxDelta?: number }) => void;
+  /**
+   * Haritayı animasyonsuz olarak koordinatların hepsine sığdırır; görünür alan `minDelta`dan
+   * (derece) dar olmaz. Harita hazır olmadan çağrılırsa bekler; araya giren animateTo veya
+   * yakınlaştırma bekleyen sığdırmayı iptal eder.
+   */
+  fitTo: (coordinates: readonly MapCoordinate[], options: { minDelta: number }) => void;
 }
 
 /** Rota çizgisi: çizgi + başlangıç/bitiş işaretçileri; harita çizgiye otomatik sığar. */
@@ -62,8 +68,9 @@ export interface MapRouteLine {
 
 export interface SumruMapProps {
   /**
-   * Haritanın açıklaması (çeviri dosyasından gelmeli). Haritadan önce gelen, görünür kısa bir
-   * `accessible` öğede hem gösterilir hem okunur; MapView'a verilmez, işaretçiler erişilebilir kalır.
+   * Haritanın açıklaması (çeviri dosyasından gelmeli). Haritadan önce gelen, görünür içeriği
+   * olmayan bir `accessible` öğede yalnızca ekran okuyucuya verilir; MapView'a verilmez,
+   * işaretçiler erişilebilir kalır.
    */
   accessibilityLabel: string;
   accessibilityHint?: string;
@@ -89,6 +96,10 @@ export interface SumruMapProps {
    * bitirdiğinde çağrılır.
    */
   onRegionChange?: (region: MapRegion) => void;
+  /** Kullanıcı haritayı parmakla kaydırdığında/yakınlaştırdığında (hareket bitince). */
+  onUserGesture?: () => void;
+  /** Bu id'li işaretçi diğerlerinin üstünde çizilir. */
+  focusedMarkerId?: string;
   /** Bir işaretçiye dokunulduğunda (veya ekran okuyucuyla etkinleştirildiğinde) id ile çağrılır. */
   onMarkerPress?: (id: string) => void;
   /** Haritanın sağ altında, atıfın üstünde dizilen denetimler (ör. MapControls). */

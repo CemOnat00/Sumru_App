@@ -9,6 +9,7 @@ import type { MapMarkerData } from './types';
 // yeniden bağlanır (bkz. SumruMap), bu yüzden süre yalnızca ilk çizim içindir.
 const FREEZE_DELAY_MS = 500;
 const CENTER_ANCHOR = { x: 0.5, y: 0.5 };
+const FOCUSED_Z_INDEX = 1;
 
 interface MapPointMarkerProps {
   marker: MapMarkerData;
@@ -16,6 +17,13 @@ interface MapPointMarkerProps {
   kindLabel?: string;
   pendingLabel?: string;
   onPress?: (id: string) => void;
+  /** Aynı yerdeki noktalar yan yana dizilirken bu işaretçinin sırası ve grup boyu. */
+  groupIndex?: number;
+  groupSize?: number;
+  /** Gruplanan işaretçinin sabit görünüm genişliği. */
+  width?: number;
+  /** "Haritada göster" ile gelinen nokta: diğerlerinin üstünde çizilir. */
+  focused?: boolean;
 }
 
 function MapPointMarkerComponent({
@@ -24,6 +32,10 @@ function MapPointMarkerComponent({
   kindLabel,
   pendingLabel,
   onPress,
+  groupIndex = 0,
+  groupSize = 1,
+  width,
+  focused = false,
 }: MapPointMarkerProps) {
   const hasCustomView = marker.kind !== undefined && kindLabel !== undefined;
   const [tracksViewChanges, setTracksViewChanges] = useState(hasCustomView);
@@ -34,6 +46,13 @@ function MapPointMarkerComponent({
     return () => clearTimeout(id);
   }, [hasCustomView]);
 
+  // Koordinat değişmez; anchor piksel kaydırır (0-1 dışı değer Google'da geçerli): grup,
+  // koordinatın iki yanına eşit dağılır.
+  const anchor =
+    groupSize > 1
+      ? { x: CENTER_ANCHOR.x - (groupIndex - (groupSize - 1) / 2), y: CENTER_ANCHOR.y }
+      : CENTER_ANCHOR;
+
   return (
     <Marker
       coordinate={marker.coordinate}
@@ -41,7 +60,8 @@ function MapPointMarkerComponent({
       // description gönderilmez (çift okuma).
       title={accessibilityLabel}
       accessibilityLabel={accessibilityLabel}
-      anchor={hasCustomView ? CENTER_ANCHOR : undefined}
+      anchor={hasCustomView ? anchor : undefined}
+      zIndex={focused ? FOCUSED_Z_INDEX : 0}
       tracksViewChanges={tracksViewChanges}
       onPress={onPress ? () => onPress(marker.id) : undefined}
     >
@@ -51,6 +71,7 @@ function MapPointMarkerComponent({
           status={marker.status ?? 'approved'}
           kindLabel={kindLabel}
           pendingLabel={pendingLabel ?? ''}
+          width={width}
         />
       ) : null}
     </Marker>
