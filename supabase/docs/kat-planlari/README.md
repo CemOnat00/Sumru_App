@@ -9,7 +9,7 @@ yüklenmez, uygulamada gösterilmez. İkinci dönemdeki bina içi taslağı (`in
 ![EEM/BM zemin kat planı](eem-bm-zemin-kat.jpg)
 
 Oda ve kapı adları çizimden alındı; binadaki duvar planı (23 Aralık 2026 fotoğrafı) ve Aralık 2026
-saha ölçümüyle karşılaştırıldı. Konumlar görseldeki pikseldir (sol üst köşe 0,0; görsel 1044 x 1600).
+saha ölçümüyle karşılaştırıldı. Merdiven yönleri ve engelli platformları duvar planına göre düzeltildi. Konumlar görseldeki pikseldir (sol üst köşe 0,0; görsel 1044 x 1600).
 
 ### Dış kapılar
 
@@ -44,19 +44,19 @@ yaklaşık 328° (kuzeybatı). Üç kapıdaki en büyük sapma 2,2 m; kesin öl�
 | 2giriş | 283, 926 | Duvar planına göre tekniker odası |
 | Arşivgiriş | 301, 937 | |
 | Depo | 442, 864 | |
-| Sec | 458, 902 | **Doğrulanacak:** sekreterlik mi, hangi bölümün? |
-| X | 446, 1002 | **Doğrulanacak.** Duvar planında öğretim üyesi odalarının kapısı |
-| Mutfak | 312, 1494 | **Doğrulanacak:** duvar planında depo görünüyor |
+| Sec | 458, 902 | Kulüp odası (sekreterlik değil) |
+| X | 446, 1002 | **Ne olduğu bilinmiyor.** Duvar planında öğretim üyesi odalarının kapısı |
+| Mutfak | 312, 1494 | Bugün mutfak; duvar planında hâlâ depo görünüyor |
 
-Laboratuvar, öğretim üyesi, bilgi işlem ve alt koridordaki WC kapıları çizimde işaretli değil;
-duvar planında var. "1" numaralı oda duvar planına göre öğretim üyesi odasıdır. "Bilgi işlem"
+Laboratuvar, öğretim üyesi ve bilgi işlem kapıları çizimde işaretli değil; duvar planında var. Üst
+uçtaki üç WC kapısı etiketli; alt koridordaki iki WC'nin ayrı kapı etiketi yok. "1" numaralı oda duvar planına göre öğretim üyesi odasıdır. "Bilgi işlem"
 odaları duvar planında Yazılım Birimi, Sistem, Yazı İşleri, Daire Başkanı ve Şube Müdürü olarak geçer.
 
 ### Erişilebilirlik
 
 - Asansör: 319, 737. Zemin ve 1. kat; kapı 89 cm.
 - Kuzeybatı girişinden derslikler, amfi, engelli WC ve asansör aynı düzlükte görünüyor.
-- **Çizimde olmayan iki engelli platformu var:** ana giriş holü ile asansör tarafı arasındaki
-  merdivende ve alt koridora inen merdivende. Çalışıp çalışmadıkları bilinmiyor.
-- Dört merdivenin (487, 678; 485, 736; 438, 805; 732, 736) basamak çizgileri duvar planına göre 90°
-  dönük çizilmiş; bu merdivenlerde yürüyüş yönü soldan sağa ya da sağdan soladır.
+- İki engelli platformu var: ana giriş holü ile asansör tarafı arasındaki merdivenin yanında
+  (484, 766) ve alt koridora inen merdivenin yanında (440, 769). Yerleri duvar planından alındı;
+  çalışıp çalışmadıkları denenmedi.
+- Basamak çizgileri yürüyüş yönünü gösterir; çizgi sayısı gerçek basamak sayısı değildir.
