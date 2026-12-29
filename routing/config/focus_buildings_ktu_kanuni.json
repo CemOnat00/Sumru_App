@@ -40,12 +40,12 @@
           "description": "OSM node/6847330114 (entrance=main, level=0). OSM wheelchair=yes diyor; Aralık 2026 ölçümünde kapı önünde 15,5 cm basamak bulundu, basamaksız erişim yok."
         },
         {
-          "label": "EEM/BM İkincil Giriş (3. Kat)",
+          "label": "EEM/BM İkincil Giriş (1. Kat)",
           "latitude": 40.9925190,
           "longitude": 39.7748010,
           "is_main": false,
           "is_accessible": false,
-          "description": "OSM node/13992616467 (entrance=secondary, level=3, wheelchair=no)."
+          "description": "OSM node/13992616467 (entrance=secondary, level=3, wheelchair=no). Binada 1. kat."
         }
       ]
     },

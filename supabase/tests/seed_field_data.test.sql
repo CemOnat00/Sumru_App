@@ -14,8 +14,8 @@ BEGIN
 
   SELECT e.description INTO v_label
   FROM public.building_entrances e JOIN public.buildings b ON b.id = e.building_id
-  WHERE b.code = 'KTU-EEMBM' AND e.label = 'EEM/BM İkincil Giriş (3. Kat)';
-  IF v_label NOT LIKE '3. kat.%' THEN
+  WHERE b.code = 'KTU-EEMBM' AND e.label = 'EEM/BM İkincil Giriş (1. Kat)';
+  IF v_label NOT LIKE E'Kat: 1. kat\nBasamak:%' THEN
     RAISE EXCEPTION 'Giriş açıklaması güncellenmedi: %', v_label;
   END IF;
 
