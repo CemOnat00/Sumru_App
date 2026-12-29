@@ -32,12 +32,12 @@
       "centroid": { "latitude": 40.9927230, "longitude": 39.7750767 },
       "entrances": [
         {
-          "label": "EEM/BM Ana ve Erişilebilir Giriş (Zemin Kat)",
+          "label": "EEM/BM Ana Giriş (Zemin Kat)",
           "latitude": 40.9930420,
           "longitude": 39.7755420,
           "is_main": true,
-          "is_accessible": true,
-          "description": "OSM node/6847330114 (entrance=main, level=0, wheelchair=yes); sahada rampa eğimi ve genişlik doğrulanacak."
+          "is_accessible": false,
+          "description": "OSM node/6847330114 (entrance=main, level=0). OSM wheelchair=yes diyor; Aralık 2026 ölçümünde kapı önünde 15,5 cm basamak bulundu, basamaksız erişim yok."
         },
         {
           "label": "EEM/BM İkincil Giriş (3. Kat)",

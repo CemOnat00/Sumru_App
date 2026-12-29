@@ -146,7 +146,8 @@ class SeedFieldDataTests(unittest.TestCase):
         entrances = sfd.load_entrances(SCRIPTS_DIR / "templates" / "entrances.example.csv")
         self.assertEqual(len(entrances), 2)
         self.assertEqual(entrances[0].building_code, "KTU-EEMBM")
-        self.assertTrue(entrances[0].is_main and entrances[0].is_accessible)
+        self.assertTrue(entrances[0].is_main)
+        self.assertFalse(entrances[0].is_accessible)
         self.assertFalse(entrances[1].is_main or entrances[1].is_accessible)
         for word, expected in [("Evet", True), ("1", True), ("true", True), ("hayır", False), ("", False)]:
             self.assertIs(sfd._parse_bool(word, "is_main", "t"), expected)

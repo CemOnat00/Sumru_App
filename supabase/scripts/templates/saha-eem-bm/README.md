@@ -28,7 +28,7 @@ rotada `too_far_from_path` hatası verir. `building_code` ve `entrance_label` bo
 
 Bütün girişler: `label`, kapının tam önündeki `lat`/`lng`, `is_main`, `is_accessible`.
 `description` biçimi: `Kat. Basamak: N. Rampa: var/yok, eğim %X. Kapı genişliği: N cm. Otomatik kapı: evet/hayır.`
-Kayıtlı iki giriş (zemin kat ana + erişilebilir, 3. kat ikincil) dosyada; yerinde doğrulayın.
+Kayıtlı iki giriş (zemin kat ana, 3. kat ikincil) dosyada; yerinde doğrulayın.
 Etiket değişirse eski satır güncellenmez, yeni giriş eklenir: mevcut etiketleri olduğu gibi
 bırakın ya da değişikliği Ali'ye bildirin.
 
@@ -66,8 +66,10 @@ eğimi %8'i geçen bölümler ve kapalı yollar işaretlenir. Bunlar bu CSV'lere
 
 ## Aralık 2026 turunun notları
 
-- Ölçülen altı girişin hiçbirine sınırlar içinde basamaksız ulaşılamıyor. Ana girişin
-  `is_accessible=evet` değeri ve etiketi ekip kararına kadar değiştirilmedi.
+- Ölçülen altı girişin hiçbirine sınırlar içinde basamaksız ulaşılamıyor. Ekip kararıyla ana girişin
+  `is_accessible` değeri `hayır` oldu, adı "EEM/BM Ana Giriş (Zemin Kat)" olarak değişti. Canlıda
+  saha verisinden önce `seed.sql` çalışmalı (ya da eski satır elle yeniden adlandırılmalı); yoksa
+  saha verisi ikinci bir ana giriş ekler.
 - Kayıtlı iki girişin koordinatı graf düğümüyle aynı kalsın diye OSM'deki gibi bırakıldı; öteki
   dört giriş yeni. Rotada kullanılmaları için grafın yeniden içe aktarılması gerekir.
 - `slope_pct`: aynı rampadaki ölçümlerin ortalaması; art arda rampalarda en dik olanınki. F Kapısı
