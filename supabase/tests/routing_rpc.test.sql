@@ -757,6 +757,15 @@ BEGIN
   ) RETURNING id INTO v_poi_id;
 
   PERFORM set_config('app.test_poi_id', v_poi_id::text, TRUE);
+
+  -- 11f: Binası ve girişi olmayan POI (kapı, durak, otopark gibi)
+  INSERT INTO public.pois (campus_id, name, category, location)
+  VALUES (
+    v_cid, 'Test Durağı POI', 'transit',
+    extensions.ST_SetSRID(extensions.ST_MakePoint(39.7030, 40.9050), 4326)
+  ) RETURNING id INTO v_poi_id;
+
+  PERFORM set_config('app.test_poi_no_entrance_id', v_poi_id::text, TRUE);
 END $$;
 
 SET LOCAL ROLE anon;
@@ -769,6 +778,8 @@ DECLARE
   v_last_step JSONB;
   v_detail TEXT;
   v_msg TEXT;
+  v_profile TEXT;
+  v_res JSONB;
 BEGIN
   -- 11a: hareket_kisitli POI'nin varsayılan girişi erişilebilir olmasa bile binanın erişilebilir girişini seçmeli
   v_hk := public.calculate_route_to_poi('test-routing-fixture', 40.9050, 39.7010, v_poi_id, 'hareket_kisitli');
@@ -827,6 +838,25 @@ BEGIN
       RAISE EXCEPTION 'FAIL [11e]: calculate_route_to_poi out_of_campus must NOT leak coordinates: "%"', v_msg;
     END IF;
   END;
+
+  -- 11f: Binası ve girişi olmayan POI'ye rota iki profilde de POI konumuna gitmeli
+  FOREACH v_profile IN ARRAY ARRAY['hareket_kisitli', 'standart'] LOOP
+    v_res := public.calculate_route_to_poi(
+      'test-routing-fixture', 40.9050, 39.7010,
+      current_setting('app.test_poi_no_entrance_id')::uuid, v_profile
+    );
+    IF (v_res->'summary'->>'total_distance_m')::numeric <= 0
+       OR (v_res->'end'->>'entrance_id') IS NOT NULL
+       OR (v_res->'end'->>'latitude')::numeric <> 40.9050
+       OR (v_res->'end'->>'longitude')::numeric <> 39.7030 THEN
+      RAISE EXCEPTION 'FAIL [11f]: % route to POI without entrance must end at POI location (got %)', v_profile, v_res->'end';
+    END IF;
+    v_last_step := v_res->'written_steps'->(jsonb_array_length(v_res->'written_steps') - 1);
+    IF v_last_step->>'instruction_key' IS DISTINCT FROM 'route.step.arrive'
+       OR COALESCE(v_last_step->>'instruction', '') = '' THEN
+      RAISE EXCEPTION 'FAIL [11f]: arrive step must have text without entrance: %', v_last_step;
+    END IF;
+  END LOOP;
 END $$;
 
 RESET ROLE;
