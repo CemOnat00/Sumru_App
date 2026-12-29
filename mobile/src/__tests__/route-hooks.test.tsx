@@ -316,6 +316,28 @@ describe('yer listeleri', () => {
     expect(list[1]).toMatchObject({ kind: 'poi', buildingCode: 'A' });
   });
 
+  it('toDestinations: binaya bağlı "other" kaydı (engelli WC) hedef olmaz, kampüs kapısı kalır', () => {
+    const poi = (id: string, building_id: string | null, name: string, category: string) => ({
+      id,
+      building_id,
+      default_entrance_id: null,
+      name,
+      category,
+      lat: 1,
+      lng: 1,
+    });
+    const data = {
+      buildings: [{ id: 'b1', code: 'A', name: 'Alfa', lat: 1, lng: 1 }],
+      entrances: [],
+      pois: [
+        poi('p1', 'b1', 'Alfa Engelli WC', 'other'),
+        poi('p2', 'b1', 'Alfa Kantini', 'dining'),
+        poi('p3', null, 'C Kapısı', 'other'),
+      ],
+    };
+    expect(toDestinations(data).map((p) => p.name)).toEqual(['Alfa', 'Alfa Kantini', 'C Kapısı']);
+  });
+
   it('toStartPlaces: girişler erişilebilirlik bilgisiyle', () => {
     const list = toStartPlaces(places as never);
     const entrances = list.filter((p) => p.kind === 'entrance');

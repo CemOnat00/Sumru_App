@@ -92,6 +92,7 @@
       "photoError": "Fotoğraf yüklenemedi",
       "photoErrorLabel": "Fotoğraf {{index}} / {{total}}, yüklenemedi",
       "noPhotos": "Henüz fotoğraf yok",
+      "indoorNoRoute": "Bu nokta için rota verilemiyor. Bina içindeyse hedef olarak binayı seçin.",
       "showOnMap": "Haritada göster",
       "showOnMapHint": "Ana haritaya döner ve haritayı bu noktaya ortalar",
       "loginPrompt": "Yeni nokta eklemek için giriş yapın.",

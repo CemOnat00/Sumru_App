@@ -22,6 +22,7 @@ import { SampleDataNotice } from '@/components/SampleDataNotice';
 import { StatusBadge } from '@/components/StatusBadge';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { StateMessage } from '@/components/StateMessage';
+import { INDOOR_POINT_TYPES } from '@/config/route-targets';
 import i18n from '@/i18n';
 import { useGuardedPush } from '@/navigation/useGuardedPush';
 import { formatNumber } from '@/points/distance';
@@ -80,12 +81,14 @@ function pointRouteName(point: PointDetailRow, t: TFunction): string {
 }
 
 // İçerik kayar; eylemler altta sabit kalır (Figma B3). Birincil eylem "Buraya rota": hedef
-// seçimi atlanır, doğrudan başlangıç seçimine gidilir (hedef adı tür etiketidir).
+// seçimi atlanır, doğrudan başlangıç seçimine gidilir (hedef adı tür etiketidir). Bina içi türlerde
+// düğmenin yerinde neden olmadığını ve ne yapılacağını söyleyen not durur.
 function PointActions({ point }: { point: PointDetailRow }) {
   const { t } = useTranslation();
   const router = useRouter();
   const push = useGuardedPush();
   const { height } = useWindowDimensions();
+  const indoor = INDOOR_POINT_TYPES.includes(point.type);
   const showOnMap = () =>
     router.navigate({
       pathname: '/',
@@ -113,7 +116,10 @@ function PointActions({ point }: { point: PointDetailRow }) {
         style={{ maxHeight: height * ACTIONS_MAX_HEIGHT_RATIO }}
         contentContainerStyle={styles.actionsContent}
       >
-        {point.status !== 'rejected' ? (
+        {point.status !== 'rejected' && indoor ? (
+          <InfoStrip text={t('points.detail.indoorNoRoute')} testID="indoor-no-route" />
+        ) : null}
+        {point.status !== 'rejected' && !indoor ? (
           <FormButton
             variant="primary"
             label={t('route.entry.toHere')}
