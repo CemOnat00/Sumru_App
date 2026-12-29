@@ -1,3 +1,4 @@
+import { BUILDING_INFO_CODES } from '@/config/building-info';
 import { CAMPUS_SLUG } from '@/config/campus';
 import { isFixtureSource } from '@/config/data-source';
 import { getSupabase } from '@/lib/supabase';
@@ -136,6 +137,14 @@ export function lacksAccessibleEntrance(
   profile: RouteProfile,
 ): boolean {
   if (profile !== 'hareket_kisitli') return false;
+  return buildingIdsAt(data, destination).some((id) => {
+    const own = data.entrances.filter((e) => e.building_id === id);
+    return own.length > 0 && !own.some((e) => e.is_accessible === true);
+  });
+}
+
+// Hedefin ait olduğu binalar: koddan ve koordinattan.
+function buildingIdsAt(data: PlacesData, destination: Place): string[] {
   const here = { latitude: destination.lat, longitude: destination.lng };
   const atDestination = (p: { lat: number; lng: number }) =>
     haversineMeters(here, { latitude: p.lat, longitude: p.lng }) < SAME_PLACE_M;
@@ -149,10 +158,21 @@ export function lacksAccessibleEntrance(
     ...data.entrances.filter(atDestination).map((e) => e.building_id),
     ...data.pois.filter(atDestination).map((p) => p.building_id),
   ]);
-  return [...ids].some((id) => {
-    const own = data.entrances.filter((e) => e.building_id === id);
-    return own.length > 0 && !own.some((e) => e.is_accessible === true);
-  });
+  return [...ids].filter((id): id is string => Boolean(id));
+}
+
+// Hedefin bilgi sayfası olan bina kodu; yoksa null. Yer verisi yoksa yalnızca hedefin kendi kodu.
+export function buildingInfoCode(
+  data: PlacesData | undefined,
+  destination: Place | null,
+): string | null {
+  if (!destination) return null;
+  const ids = data ? buildingIdsAt(data, destination) : [];
+  const codes = [
+    destination.buildingCode,
+    ...(data?.buildings.filter((b) => ids.includes(b.id)).map((b) => b.code) ?? []),
+  ];
+  return codes.find((c): c is string => Boolean(c) && BUILDING_INFO_CODES.includes(c!)) ?? null;
 }
 
 // Başlangıç adayı olan POI kategorileri (C2 "Durak" ve "Otopark" grupları).

@@ -19,6 +19,7 @@ import { ProfileProvider } from '@/profile/ProfileProvider';
 import { RouteApiError } from '@/route/errors';
 import { focusNode } from '@/a11y/focus';
 import { fetchPlaces } from '@/route/places';
+import { BUILDING_INFO_CODES } from '@/config/building-info';
 import alreadyFixture from '@/route/fixtures/route-already-at-destination.json';
 import routeErrors from '@/route/fixtures/route-errors.json';
 import places from '@/route/fixtures/places.json';
@@ -1182,7 +1183,7 @@ describe('başlangıç ve hedef ekranı: erişilebilirlik', () => {
 });
 
 describe('basamaksız girişi olmayan bina uyarısı', () => {
-  const text = tr.route.noAccessibleEntrance;
+  const text = tr.route.noAccessibleEntranceInfo;
   const spoken = `${tr.common.status.warning} ${text}`;
   // Örnek veride odak binanın hiçbir girişi basamaksız değil (Aralık 2026 saha ölçümü).
   const warnings = () => announce.mock.calls.filter(([m]) => String(m).includes(text));
@@ -1272,5 +1273,65 @@ describe('basamaksız girişi olmayan bina uyarısı', () => {
     expect(await screen.findByTestId('result-summary')).toBeTruthy();
     expect(screen.getByTestId('result-show-steps')).toBeTruthy();
     expect(screen.queryByText(text)).toBeNull();
+  });
+});
+
+describe('bina bilgisi düğmeleri ve uyarı cümlesi (T-110)', () => {
+  const codes = [...BUILDING_INFO_CODES];
+  afterEach(() => BUILDING_INFO_CODES.splice(0, BUILDING_INFO_CODES.length, ...codes));
+  const goInfo = { pathname: '/building/[code]', params: { code: 'KTU-EEMBM' } };
+
+  it('hedef listesi: yalnızca desteklenen binada ayrı düğme; satır rotaya gider', async () => {
+    // Canlı gibi: tüm binalar hedef.
+    const data = JSON.parse(JSON.stringify(places));
+    delete data.destinationBuildingIds;
+    placesMock.mockResolvedValue(data);
+    await render(<RouteDestinationScreen />, { wrapper: createWrapper() });
+    await screen.findByText(focus.name);
+
+    const buttons = screen.getAllByText(tr.buildingInfo.title);
+    expect(buttons).toHaveLength(1);
+    const button = screen.getByTestId(`destination-info-${focus.id}`);
+    expect(button.props.accessibilityRole).toBe('button');
+    expect(button.props.accessibilityLabel).toBe(`${tr.buildingInfo.title}, ${focus.name}`);
+    const row = screen.getByTestId(`destination-item-${focus.id}`);
+    expect(within(row).queryByText(tr.buildingInfo.title)).toBeNull();
+
+    await fireEvent.press(button);
+    expect(mockPush).toHaveBeenCalledWith(goInfo);
+  });
+
+  it('sonuç: desteklenen binada düğme sayfaya gider', async () => {
+    mockParams = { ...DEST, ...START_PLACE, dCode: focus.code };
+    await render(<RouteResultScreen />, { wrapper: createWrapper() });
+
+    await fireEvent.press(await screen.findByTestId('result-building-info'));
+    expect(mockPush).toHaveBeenCalledWith(goInfo);
+  });
+
+  it('sonuç: liste boşsa düğme yok, kısa uyarı cümlesi', async () => {
+    BUILDING_INFO_CODES.splice(0);
+    mockParams = { ...DEST, ...START_PLACE, dCode: focus.code };
+    await render(<RouteResultScreen />, { wrapper: createWrapper() });
+
+    expect(await screen.findByText(tr.route.noAccessibleEntrance)).toBeTruthy();
+    expect(screen.queryByTestId('result-building-info')).toBeNull();
+    expect(screen.queryByText(tr.route.noAccessibleEntranceInfo)).toBeNull();
+  });
+
+  it('hedef listesi: liste boşsa düğme yok', async () => {
+    BUILDING_INFO_CODES.splice(0);
+    await render(<RouteDestinationScreen />, { wrapper: createWrapper() });
+    await screen.findByText(focus.name);
+
+    expect(screen.queryByText(tr.buildingInfo.title)).toBeNull();
+  });
+
+  it('sonuç: sayfası olmayan binada düğme yok', async () => {
+    mockParams = { ...START_PLACE, dLat: '40.998124', dLng: '39.7719712', dName: 'K' };
+    await render(<RouteResultScreen />, { wrapper: createWrapper() });
+
+    await screen.findByTestId('result-summary');
+    expect(screen.queryByTestId('result-building-info')).toBeNull();
   });
 });

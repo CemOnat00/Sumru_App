@@ -20,7 +20,7 @@ import { locationMessageKey } from '@/location/useForegroundLocationStatus';
 import { useGuardedPush } from '@/navigation/useGuardedPush';
 import { errorMessageKey } from '@/points/errors';
 import { isPermanentRouteError } from '@/route/errors';
-import { useLacksAccessibleEntrance } from '@/route/hooks';
+import { useBuildingInfoCode, useLacksAccessibleEntrance } from '@/route/hooks';
 import { useRouteExits, stringParams } from '@/route/navigation';
 import { buildStepA11yText } from '@/route/step-text';
 import { summaryTexts } from '@/route/summary';
@@ -52,6 +52,7 @@ export default function RouteResultScreen() {
     params,
   } = useRouteResult();
   const lacksEntrance = useLacksAccessibleEntrance(destination, routeProfile);
+  const infoCode = useBuildingInfoCode(destination);
   const { changeStart, changeDestination } = useRouteExits(params);
   const mapRef = useRef<SumruMapHandle>(null);
   const [retried, setRetried] = useState(false);
@@ -148,7 +149,9 @@ export default function RouteResultScreen() {
     };
     let readyBlock = null;
     const entranceWarning =
-      ready && !errorKey && lacksEntrance ? t('route.noAccessibleEntrance') : null;
+      ready && !errorKey && lacksEntrance
+        ? t(infoCode ? 'route.noAccessibleEntranceInfo' : 'route.noAccessibleEntrance')
+        : null;
     if (locating) {
       status = {
         text: t('route.result.locating'),
@@ -299,6 +302,14 @@ export default function RouteResultScreen() {
           message={entranceWarning}
           testID="result-entrance-warning"
         />
+        {infoCode ? (
+          <ActionButton
+            label={t('buildingInfo.title')}
+            hint={t('buildingInfo.openHint')}
+            onPress={() => push({ pathname: '/building/[code]', params: { code: infoCode } })}
+            testID="result-building-info"
+          />
+        ) : null}
         {readyBlock}
         {problem}
       </View>

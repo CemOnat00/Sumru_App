@@ -13,7 +13,7 @@ import { StateMessage } from '@/components/StateMessage';
 import { StatusBanner } from '@/components/StatusBanner';
 import { errorMessageKey } from '@/points/errors';
 import { isPermanentRouteError } from '@/route/errors';
-import { useLacksAccessibleEntrance } from '@/route/hooks';
+import { useBuildingInfoCode, useLacksAccessibleEntrance } from '@/route/hooks';
 import { useRouteExits } from '@/route/navigation';
 import { summaryTexts } from '@/route/summary';
 import { useRouteResult } from '@/route/useRouteResult';
@@ -26,6 +26,7 @@ export default function RouteStepsScreen() {
   const { destination, hasSelection, locating, locateFailed, query, routeProfile, params } =
     useRouteResult();
   const lacksEntrance = useLacksAccessibleEntrance(destination, routeProfile);
+  const infoCode = useBuildingInfoCode(destination);
   const { changeStart, changeDestination, showOnMap } = useRouteExits(params);
   const [retried, setRetried] = useState(false);
   const route = query.data;
@@ -113,7 +114,10 @@ export default function RouteStepsScreen() {
   }
 
   const ready = hasSelection && !locating && !locateFailed && !query.isError && Boolean(route);
-  const entranceWarning = ready && lacksEntrance ? t('route.noAccessibleEntrance') : null;
+  const entranceWarning =
+    ready && lacksEntrance
+      ? t(infoCode ? 'route.noAccessibleEntranceInfo' : 'route.noAccessibleEntrance')
+      : null;
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>

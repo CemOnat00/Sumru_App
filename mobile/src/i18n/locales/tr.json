@@ -461,7 +461,8 @@
       "arriveEntrance": "Hedefe ulaştınız: {{destination}}, {{entrance}}.",
       "arriveEntranceAccess": "Hedefe ulaştınız: {{destination}}, {{entrance}} ({{access}})."
     },
-    "noAccessibleEntrance": "Bu binanın kayıtlı basamaksız girişi yok. Rota girişe yakın bir yerde bitebilir; kapıda basamak olabilir.",
+    "noAccessibleEntrance": "Bu binaya basamaksız, uygun bir yol kayıtlı değil. Basamak kapıda, gelen yolda ya da içeride olabilir.",
+    "noAccessibleEntranceInfo": "Bu binaya basamaksız, uygun bir yol kayıtlı değil. Basamak kapıda, gelen yolda ya da içeride olabilir; girişlerin ayrıntısına bakın.",
     "stairsWarning": "Uyarı: bu bölüm merdiven içerir.",
     "roadWithName": "{{name}} ({{type}})",
     "roadWithNameA11y": "{{name}}, {{type}}",
@@ -642,5 +643,29 @@
       "ramp": "Girişe rampayla ulaşılır.",
       "elevator": "Girişe asansörle ulaşılır."
     }
+  },
+  "buildingInfo": {
+    "title": "Bina bilgisi",
+    "openHint": "Binanın girişlerini, asansörünü ve engelli tuvaletini gösterir",
+    "entrances": "Girişler",
+    "noEntrances": "Bu bina için kayıtlı giriş yok.",
+    "allEntrances": "Tüm girişler ({{count}})",
+    "showAllHint": "Kalan girişleri gösterir",
+    "showLessHint": "İlk üç girişten sonrasını gizler",
+    "nearElevator": "Asansöre en yakın giriş.",
+    "noDetails": "Ayrıntı kaydı yok.",
+    "elevator": "Asansör",
+    "wc": "Engelli WC",
+    "noElevator": "Bu bina için kayıtlı asansör yok.",
+    "noWc": "Bu bina için kayıtlı engelli WC yok.",
+    "elevatorLoading": "Asansör bilgisi yükleniyor",
+    "wcLoading": "Engelli WC bilgisi yükleniyor",
+    "elevatorError": "Asansör bilgisi yüklenemedi.",
+    "wcError": "Engelli WC bilgisi yüklenemedi.",
+    "elevatorRetryHint": "Asansör bilgisini yeniden yükler",
+    "wcRetryHint": "Engelli WC bilgisini yeniden yükler",
+    "loading": "Bina bilgisi yükleniyor",
+    "loadError": "Bina bilgisi yüklenemedi.",
+    "unsupported": "Bu bina için bilgi sayfası yok."
   }
 }

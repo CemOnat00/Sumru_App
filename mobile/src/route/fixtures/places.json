@@ -63,7 +63,7 @@
       "label": "EEM/BM Ana Giriş (Zemin Kat)",
       "is_main": true,
       "is_accessible": false,
-      "description": null,
+      "description": "Kat: Zemin kat\nBasamak: 1 basamak (15,5 cm)\nRampa: Yok\nKapı: 88 cm, ağır\nUyarı: Kapıya gelen bütün yollarda merdiven var.",
       "lat": 40.993042,
       "lng": 39.775542
     },
@@ -73,9 +73,49 @@
       "label": "EEM/BM İkincil Giriş (3. Kat)",
       "is_main": false,
       "is_accessible": false,
-      "description": null,
+      "description": "Kat: 1. kat\nBasamak: 15 basamak (aşağı, 15,5 cm)\nRampa: Yok\nKapı: 60 cm\nUyarı: Kapı önünde kenarları 6 ve 13 cm yüksek mazgal var.",
       "lat": 40.992519,
       "lng": 39.774801
+    },
+    {
+      "id": "fixture-entrance-KTU-EEMBM-3",
+      "building_id": "fixture-building-KTU-EEMBM",
+      "label": "EEM/BM Yan Giriş (-1. Kat)",
+      "is_main": false,
+      "is_accessible": false,
+      "description": "Kat: -1. kat\nBasamak: Yok, eşik 3,5 cm\nRampa: Yok\nKapı: 81 cm\nUyarı: Üst katlara yalnızca merdivenle çıkılıyor.",
+      "lat": 40.9930822,
+      "lng": 39.7757438
+    },
+    {
+      "id": "fixture-entrance-KTU-EEMBM-4",
+      "building_id": "fixture-building-KTU-EEMBM",
+      "label": "EEM/BM Güneydoğu Girişi (D Kapısı Tarafı)",
+      "is_main": false,
+      "is_accessible": false,
+      "description": "Kat: Zemin katın yarım kat altı\nBasamak: 6 basamak (15 cm)\nRampa: Yok\nKapı: 79 cm, ağır\nUyarı: Öğrenci kartıyla girilemiyor.",
+      "lat": 40.9922714,
+      "lng": 39.7758293
+    },
+    {
+      "id": "fixture-entrance-KTU-EEMBM-5",
+      "building_id": "fixture-building-KTU-EEMBM",
+      "label": "EEM/BM Batı Girişi (1. Kat)",
+      "is_main": false,
+      "is_accessible": false,
+      "description": "Kat: 1. kat\nBasamak: 1 basamak (10 cm), eşik 3 cm\nRampa: Yok\nKapı: 76 cm, ağır",
+      "lat": 40.9929632,
+      "lng": 39.7746565
+    },
+    {
+      "id": "fixture-entrance-KTU-EEMBM-6",
+      "building_id": "fixture-building-KTU-EEMBM",
+      "label": "EEM/BM Kuzeybatı Girişi (Zemin Kat)",
+      "is_main": false,
+      "is_accessible": false,
+      "description": "Kat: Zemin kat\nBasamak: Kapıda yok\nRampa: Gelen yollarda, çok dik\nKapı: 89 cm\nUyarı: Kapıya gelen yollar merdivenli, yanlarındaki rampalar çok dik (%23–%53).",
+      "lat": 40.9932133,
+      "lng": 39.7749636
     },
     {
       "id": "fixture-entrance-KTU-KUT-1",
