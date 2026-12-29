@@ -1,6 +1,7 @@
 import { BUILDING_INFO_CODES } from '@/config/building-info';
 import { CAMPUS_SLUG } from '@/config/campus';
 import { isFixtureSource } from '@/config/data-source';
+import { INDOOR_POI_CATEGORIES } from '@/config/route-targets';
 import { getSupabase } from '@/lib/supabase';
 import { haversineMeters } from '@/points/distance';
 
@@ -113,7 +114,8 @@ const codeMap = (data: PlacesData) => new Map(data.buildings.map((b) => [b.id, b
 const nameKey = (name: string) => name.trim().replace(/\s+/g, ' ').toLocaleLowerCase('tr-TR');
 
 // Hedef listesi: binalar + POI'ler. Listedeki bağlı binasıyla aynı adı taşıyan POI (ör. binanın
-// "academic" kaydı) aynı hedefi iki kez göstereceği için alınmaz.
+// "academic" kaydı) aynı hedefi iki kez göstereceği için alınmaz. Bina içi kayıt (engelli WC) da
+// alınmaz: rota ona değil, binaya verilir.
 export function toDestinations(
   data: PlacesData,
   profile: RouteProfile = 'hareket_kisitli',
@@ -125,7 +127,8 @@ export function toDestinations(
   const pois = data.pois.filter(
     (p) =>
       (!allowed || (p.building_id && allowed.has(p.building_id))) &&
-      !(p.building_id && listed.get(p.building_id) === nameKey(p.name)),
+      !(p.building_id && listed.get(p.building_id) === nameKey(p.name)) &&
+      !(p.building_id && INDOOR_POI_CATEGORIES.includes(p.category)),
   );
   return [
     ...buildings.map((b) => buildingPlace(data, b, profile)),

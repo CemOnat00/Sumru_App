@@ -257,6 +257,32 @@ describe('PointDetailScreen', () => {
     expect(screen.queryByTestId('route-here')).toBeNull();
   });
 
+  it.each(['elevator', 'accessible_wc'] as const)(
+    'bina içi nokta (%s): "Buraya rota" yok, not var; "Haritada göster" durur',
+    async (type) => {
+      fetchDetail.mockResolvedValue({ ...DETAIL, type, status: 'approved' });
+      await renderScreen();
+
+      await screen.findByTestId('point-detail');
+      expect(screen.queryByTestId('route-here')).toBeNull();
+      expect(screen.getByTestId('indoor-no-route').props.accessibilityLabel).toBe(
+        tr.points.detail.indoorNoRoute,
+      );
+      expect(screen.getByTestId('show-on-map')).toBeTruthy();
+    },
+  );
+
+  it.each(['ramp', 'accessible_parking'] as const)(
+    'dış mekân noktası (%s): "Buraya rota" durur, not yok',
+    async (type) => {
+      fetchDetail.mockResolvedValue({ ...DETAIL, type, status: 'approved' });
+      await renderScreen();
+
+      expect(await screen.findByTestId('route-here')).toBeTruthy();
+      expect(screen.queryByTestId('indoor-no-route')).toBeNull();
+    },
+  );
+
   it('eylemler içerikten ayrı, sabit çubukta durur (kaydırılan ScrollView dışında)', async () => {
     fetchDetail.mockResolvedValue(DETAIL);
     await renderScreen();
