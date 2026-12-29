@@ -460,6 +460,7 @@
       "arriveEntrance": "Hedefe ulaştınız: {{destination}}, {{entrance}}.",
       "arriveEntranceAccess": "Hedefe ulaştınız: {{destination}}, {{entrance}} ({{access}})."
     },
+    "noAccessibleEntrance": "Bu binanın kayıtlı basamaksız girişi yok. Rota girişe yakın bir yerde bitebilir; kapıda basamak olabilir.",
     "stairsWarning": "Uyarı: bu bölüm merdiven içerir.",
     "roadWithName": "{{name}} ({{type}})",
     "roadWithNameA11y": "{{name}}, {{type}}",
@@ -535,7 +536,8 @@
       "entranceAccessible": "Erişilebilir giriş",
       "poi": "Yer",
       "point": "Erişilebilirlik noktası",
-      "location": "Konum"
+      "location": "Konum",
+      "gate": "Kampüs kapısı"
     },
     "category": {
       "academic": "Akademik",
@@ -584,6 +586,7 @@
       "submitHint": "Seçtiğiniz başlangıçtan hedefe rotayı hesaplar",
       "submitNeedsSelection": "Önce bir başlangıç seçin",
       "sameAsDestination": "Hedefle aynı",
+      "sectionGates": "Kapılar",
       "sectionTransit": "Duraklar",
       "sectionParking": "Otoparklar"
     },

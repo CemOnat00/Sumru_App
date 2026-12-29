@@ -29,6 +29,7 @@ import { colors, space, typography } from '@/theme/tokens';
 type Choice = { type: 'here' } | { type: 'place'; id: string };
 
 function placeDescription(place: Place, t: (k: string) => string): string {
+  if (place.isGate) return t('route.kind.gate');
   if (place.kind === 'poi' && place.category) return t(`route.category.${place.category}`);
   if (place.kind === 'entrance') {
     return place.isAccessible ? t('route.kind.entranceAccessible') : t('route.kind.entrance');
@@ -203,6 +204,9 @@ export default function RouteStartScreen() {
           />
           {places.isSuccess ? groups.places.map(renderCard) : null}
         </View>
+        {places.isSuccess && groups.gates.length > 0
+          ? renderGroup('route.start.sectionGates', groups.gates)
+          : null}
         {places.isSuccess && groups.transit.length > 0
           ? renderGroup('route.start.sectionTransit', groups.transit)
           : null}
