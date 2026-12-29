@@ -137,6 +137,54 @@ describe('"Ortalandı" kartı', () => {
     expect(mapView().props.mapPadding.top).toBe(260);
   });
 
+  const overlayTo = (height: number) =>
+    act(async () => {
+      screen.getByTestId('home-overlay').props.onLayout({ nativeEvent: { layout: { height } } });
+    });
+
+  it.each([
+    ['"Konumuma git"', () => fireEvent.press(screen.getByTestId('map-control-locate'))],
+    [
+      'yeni odak',
+      async (rerender: (ui: React.ReactElement) => Promise<void>) => {
+        mockSearchParams = { ...FOCUS, focusTick: '2' };
+        await rerender(<HomeScreen />);
+      },
+    ],
+  ])('%s: tutulan dolgu kamera oynamadan gerçek yüksekliğe eşitlenir', async (_name, move) => {
+    mockSearchParams = FOCUS;
+    const { rerender } = await renderHome();
+    await ready();
+    await overlayTo(300);
+    await act(async () => mockBlur!());
+    await overlayTo(240);
+    const paddingAtMove: number[] = [];
+    mapMock.animateToRegion.mockImplementation(() =>
+      paddingAtMove.push(mapView().props.mapPadding.top),
+    );
+
+    await act(async () => {
+      await move(rerender);
+    });
+
+    await waitFor(() => expect(paddingAtMove).toEqual([240]));
+    mapMock.animateToRegion.mockReset();
+  });
+
+  it('dolgu yerleşim olayı gelmeden tutulduysa kamera hareketinden sonraki küçülme yutulmaz', async () => {
+    mockSearchParams = FOCUS;
+    await renderHome();
+    await ready();
+    await overlayTo(300);
+    // Üst alan yükseklik sınırında: kart kalkınca yerleşim olayı gelmez.
+    await act(async () => mockBlur!());
+
+    await fireEvent.press(screen.getByTestId('map-control-locate'));
+    await overlayTo(260);
+
+    expect(mapView().props.mapPadding.top).toBe(260);
+  });
+
   it('"Konumuma git"e basınca kalkar', async () => {
     mockSearchParams = FOCUS;
     await renderHome();

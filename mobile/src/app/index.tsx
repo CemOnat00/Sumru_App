@@ -151,11 +151,36 @@ function HomeContent() {
   // Aynı noktaya yeniden basışta da yeniden duyurulsun: anahtardan sayı türetilir.
   const focusTick = [...(focus?.key ?? '')].reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) | 0, 0);
   useDelayedAnnounce(focusNotice, focusTick);
+  // Üst kartların kapladığı yükseklik kadar harita dolgusu: Google'ın konum düğmesi durum
+  // çubuğunun ve kartların altına, görünür ve erişilebilir alana iner.
+  const [overlayHeight, setOverlayHeight] = useState(0);
+  const measuredOverlayHeight = useRef(0);
+  const handleOverlayLayout = useCallback((e: LayoutChangeEvent) => {
+    const next = e.nativeEvent.layout.height;
+    measuredOverlayHeight.current = next;
+    const hold = holdPadding.current;
+    holdPadding.current = false;
+    setOverlayHeight((prev) => (prev === next || (hold && next < prev) ? prev : next));
+  }, []);
+  const mapPadding = useMemo(() => ({ top: overlayHeight }), [overlayHeight]);
+
+  // Programlı kamera hareketi tutulan dolguyla ortalanmasın: dolgu gerçek yüksekliğe eşitlenir,
+  // hareket bu dolgu haritaya uygulandıktan sonra (effect'te) yapılır.
+  const [cameraMove, setCameraMove] = useState<{ run: () => void } | null>(null);
+  const moveCamera = useCallback((run: () => void) => {
+    holdPadding.current = false;
+    setOverlayHeight(measuredOverlayHeight.current);
+    setCameraMove({ run });
+  }, []);
+  useEffect(() => cameraMove?.run(), [cameraMove]);
+
   useEffect(() => {
     if (!focus) return;
-    mapRef.current?.animateTo(
-      { latitude: focus.latitude, longitude: focus.longitude },
-      { maxDelta: FOCUS_MAX_DELTA },
+    moveCamera(() =>
+      mapRef.current?.animateTo(
+        { latitude: focus.latitude, longitude: focus.longitude },
+        { maxDelta: FOCUS_MAX_DELTA },
+      ),
     );
     // Yalnızca anahtar değişince (yeni hedef ya da yeniden basış) çalışır.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -249,17 +274,6 @@ function HomeContent() {
   // de görünür kalsın diye). Duyuru metni türü de söyler.
   const announceText = message ? `${t(`common.status.${bannerVariant}`)} ${message}` : null;
 
-  // Üst kartların kapladığı yükseklik kadar harita dolgusu: Google'ın konum düğmesi durum
-  // çubuğunun ve kartların altına, görünür ve erişilebilir alana iner.
-  const [overlayHeight, setOverlayHeight] = useState(0);
-  const handleOverlayLayout = useCallback((e: LayoutChangeEvent) => {
-    const next = e.nativeEvent.layout.height;
-    const hold = holdPadding.current;
-    holdPadding.current = false;
-    setOverlayHeight((prev) => (prev === next || (hold && next < prev) ? prev : next));
-  }, []);
-  const mapPadding = useMemo(() => ({ top: overlayHeight }), [overlayHeight]);
-
   // Tek duyuru kanalı: iOS'ta (gecikmeli) announceForAccessibility; Android'de aşağıdaki canlı
   // bölge. Metin ayrıca ekranda görünür (hiçbir bilgi yalnızca sesle verilmez).
   useDelayedAnnounce(announceText, noticeTick);
@@ -289,15 +303,17 @@ function HomeContent() {
         accuracy: Location.Accuracy.Balanced,
       });
       setLocateFailed(false);
-      mapRef.current?.animateTo({
-        latitude: position.coords.latitude,
-        longitude: position.coords.longitude,
-      });
+      moveCamera(() =>
+        mapRef.current?.animateTo({
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+        }),
+      );
     } catch {
       setLocateFailed(true);
       showNotice();
     }
-  }, [locationStatus, showNotice, dismissFocusNotice]);
+  }, [locationStatus, showNotice, dismissFocusNotice, moveCamera]);
   const handleZoomIn = useCallback(() => {
     userMovedMap.current = true;
     mapRef.current?.zoomIn();

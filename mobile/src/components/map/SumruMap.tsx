@@ -242,7 +242,8 @@ function SumruMapComponent({
       zoomOut: () => zoomBy(2),
       fitTo: (coordinates: readonly MapCoordinate[], options: { minDelta: number }) => {
         if (coordinates.length === 0) return;
-        if (!cameraChecked.current) {
+        // Zaman aşımı denetimi bitirmiş olsa da hazır olmayan haritaya yapılan çağrı kaybolur.
+        if (!mapReady.current || !cameraChecked.current) {
           pendingFit.current = { coordinates, minDelta: options.minDelta };
           return;
         }

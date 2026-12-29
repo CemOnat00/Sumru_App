@@ -472,6 +472,21 @@ describe('başlangıç kamerası koruması', () => {
     expect(mapMock.fitToCoordinates).not.toHaveBeenCalled();
   });
 
+  it('harita zaman aşımından sonra hazır olursa ilk sığdırma yine uygulanır', async () => {
+    jest.useFakeTimers();
+    const { ref } = await renderGuarded();
+    await act(async () => {
+      jest.advanceTimersByTime(3000);
+    });
+    await act(async () => ref.current!.fitTo(ROUTE.coordinates, { minDelta: 0.004 }));
+    expect(mapMock.fitToCoordinates).not.toHaveBeenCalled();
+
+    await ready();
+
+    expect(mapMock.fitToCoordinates).toHaveBeenCalledTimes(1);
+    jest.useRealTimers();
+  });
+
   it('getMapBoundaries sonuçlanmasa da parmak hareketi iletilir', async () => {
     mapMock.getMapBoundaries.mockReturnValue(new Promise(() => {}));
     const { onRegionChange } = await renderGuarded();
