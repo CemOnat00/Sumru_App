@@ -141,7 +141,7 @@ describe('bina bilgi sayfası', () => {
 
     expect(titles().slice(3)).toEqual([
       'EEM/BM Güneydoğu Girişi (D Kapısı Tarafı)',
-      'EEM/BM İkincil Giriş (3. Kat)',
+      'EEM/BM İkincil Giriş (1. Kat)',
       'EEM/BM Yan Giriş (-1. Kat)',
     ]);
     expect(screen.getByTestId('entrances-toggle').props.accessibilityState.expanded).toBe(true);
