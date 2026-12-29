@@ -60,9 +60,9 @@
     {
       "id": "fixture-entrance-KTU-EEMBM-1",
       "building_id": "fixture-building-KTU-EEMBM",
-      "label": "EEM/BM Ana ve Erişilebilir Giriş (Zemin Kat)",
+      "label": "EEM/BM Ana Giriş (Zemin Kat)",
       "is_main": true,
-      "is_accessible": true,
+      "is_accessible": false,
       "description": null,
       "lat": 40.993042,
       "lng": 39.775542

@@ -74,7 +74,7 @@ const getPermission = jest.mocked(Location.getForegroundPermissionsAsync);
 const getPosition = jest.mocked(Location.getCurrentPositionAsync);
 
 const focus = places.buildings.find((b) => places.destinationBuildingIds.includes(b.id))!;
-const focusEntrance = places.entrances.find((e) => e.building_id === focus.id && e.is_accessible)!;
+const focusEntrance = places.entrances.find((e) => e.building_id === focus.id && e.is_main)!;
 const rekEntrance = places.entrances.find((e) => e.label.startsWith('Rektörlük Erişilebilir'))!;
 
 const DEST = {
@@ -1184,12 +1184,7 @@ describe('başlangıç ve hedef ekranı: erişilebilirlik', () => {
 describe('basamaksız girişi olmayan bina uyarısı', () => {
   const text = tr.route.noAccessibleEntrance;
   const spoken = `${tr.common.status.warning} ${text}`;
-  // Kendi verisi: odak binanın hiçbir girişi erişilebilir değil (ortak fixture değişmez).
-  const inaccessible = () => {
-    const data = JSON.parse(JSON.stringify(places));
-    for (const e of data.entrances) if (e.building_id === focus.id) e.is_accessible = false;
-    return data;
-  };
+  // Örnek veride odak binanın hiçbir girişi basamaksız değil (Aralık 2026 saha ölçümü).
   const warnings = () => announce.mock.calls.filter(([m]) => String(m).includes(text));
 
   afterEach(() => setFontScale(original.fontScale));
@@ -1199,7 +1194,6 @@ describe('basamaksız girişi olmayan bina uyarısı', () => {
     // Normal yazı: alt kart kapalı açılır.
     await act(async () => setFontScale(1));
     mockParams = { ...DEST, ...START_PLACE, dCode: focus.code };
-    placesMock.mockResolvedValue(inaccessible());
   });
 
   it('sonuç: kart kapalıyken görünür; "Uyarı:" etiketli; iOS özetle tek duyuruda bir kez', async () => {
@@ -1251,7 +1245,10 @@ describe('basamaksız girişi olmayan bina uyarısı', () => {
   });
 
   it('erişilebilir giriş varsa yok', async () => {
-    placesMock.mockImplementation(actualFetchPlaces);
+    // Kendi verisi: odak binanın ana girişi erişilebilir (ortak fixture değişmez).
+    const data = JSON.parse(JSON.stringify(places));
+    for (const e of data.entrances) if (e.id === focusEntrance.id) e.is_accessible = true;
+    placesMock.mockResolvedValue(data);
     await render(<RouteResultScreen />, { wrapper: createWrapper() });
 
     await screen.findByTestId('result-summary');

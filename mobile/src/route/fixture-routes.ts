@@ -36,7 +36,7 @@ const isNoRoutePoint = (p: RoutePoint, profile: RouteProfile) =>
 
 const clone = (r: unknown): RouteResponse => JSON.parse(JSON.stringify(r)) as RouteResponse;
 
-// Adayların hepsi aynı odak binanın erişilebilir girişinde biter (kaynak: focus_buildings json).
+// Adayların hepsi aynı odak binanın ana girişinde biter (kaynak: focus_buildings json).
 // Merdivenli rota yalnızca standart profile aittir; hareket_kisitli rotaları merdivensizdir.
 const CANDIDATES: { data: unknown; profiles: RouteProfile[] }[] = [
   { data: restrictedLong, profiles: ['hareket_kisitli'] },
