@@ -78,6 +78,8 @@ eğimi %8'i geçen bölümler ve kapalı yollar işaretlenir. Bunlar bu CSV'lere
 - **Bina içi asansör T-107 düzeltmesi main'e ve canlıya geçmeden yüklenmemeli.** Eski eşitleme
   fonksiyonu asansörü dışarıdaki merdivenin geçişi sayıyor. Kampüs kapıları `other` kategorisinde
   olduğu için uygulamanın başlangıç listesinde henüz görünmez (liste `transit` ve `parking` alıyor).
+- Bina içi asansör ve engelli WC, zemin kat planı OSM bina şekline oturtularak yerleştirildi; kuzeybatı
+  rampası fotoğraftaki yerine, 6 basamağın duvar tarafına alındı. Sapma asansörde 3-4 m, ötekilerde 2 m kadar olabilir.
 - Kapı ve rampa koordinatları telefon GPS'i ya da haritadan; 5 m doğruluk hepsinde sağlanmadı.
 - **Makine kantini rampası bilerek girilmedi** (40.9935015, 39.7749291; %7, 164 cm). Eğimi uygun
   olduğu için `sync_approved_accessibility_points` onu 13 m uzaktaki 10 basamaklı merdivenin
