@@ -1,5 +1,7 @@
-import { parseDescription } from '@/building/description';
+import { isNearestToElevator, parseDescription } from '@/building/description';
 import { matchPointsToEntrances } from '@/building/match-points';
+import { ENTRANCE_MATCH_M } from '@/config/building-info';
+import places from '@/route/fixtures/places.json';
 
 describe('parseDescription', () => {
   it('satırlı metin: etiket/değer satırları; boş satırlar atlanır', () => {
@@ -62,12 +64,40 @@ describe('parseDescription', () => {
   });
 });
 
+describe('isNearestToElevator', () => {
+  it('tek satırda, "Etiket: değer" satırında ve büyük harfle bulunur', () => {
+    for (const text of [
+      'Zemin kat. Asansöre en yakın giriş.',
+      'Kat: Zemin kat\nAsansör: Asansöre en yakın giriş\nKapı: 89 cm',
+      'ASANSÖRE EN YAKIN GİRİŞ',
+      'asansöre en yakın giriş, kapı ağır',
+    ]) {
+      expect(isNearestToElevator(text)).toBe(true);
+    }
+  });
+
+  it('olumsuz veya başka girişi anlatan devam eşleşmez', () => {
+    for (const text of [
+      'Asansöre en yakın giriş değil.',
+      'ASANSÖRE EN YAKIN GİRİŞ DEĞİLDİR',
+      'Asansöre en yakın giriş: Hayır',
+      'Asansöre en yakın girişten girin.',
+      'Kapı: 89 cm',
+      '',
+      null,
+      undefined,
+    ]) {
+      expect(isNearestToElevator(text)).toBe(false);
+    }
+  });
+});
+
 describe('matchPointsToEntrances', () => {
   // 1 derece enlem ~111 195 m.
   const north = (m: number) => 41 + m / 111_195;
   const entrances = [
     { id: 'a', building_id: 'b1', lat: 41, lng: 39 },
-    { id: 'b', building_id: 'b2', lat: north(40), lng: 39 },
+    { id: 'b', building_id: 'b2', lat: north(60), lng: 39 },
   ];
   const point = (id: string, m: number, extra = {}) => ({
     id,
@@ -78,14 +108,26 @@ describe('matchPointsToEntrances', () => {
     ...extra,
   });
   const ids = (points: ReturnType<typeof point>[], list = entrances) =>
-    matchPointsToEntrances(points, list, 30).map((x) => [x.point.id, x.entrance.id]);
+    matchPointsToEntrances(points, list, ENTRANCE_MATCH_M).map((x) => [x.point.id, x.entrance.id]);
 
   it('sınırın içindeki eşleşir, dışındaki eşleşmez', () => {
-    expect(ids([point('in', -29.9), point('out', -30.1)])).toEqual([['in', 'a']]);
+    expect(ids([point('in', -44.9), point('out', -45.1)])).toEqual([['in', 'a']]);
+  });
+
+  it('sahadaki EEM/BM asansörü ve engelli WC binaya bağlanır', () => {
+    const real = [
+      { ...point('asansor', 0), lat: 40.9927915, lng: 39.7752843 },
+      { ...point('wc', 0, { type: 'accessible_wc' }), lat: 40.9931254, lng: 39.774888 },
+    ];
+    const matched = matchPointsToEntrances(real, places.entrances, ENTRANCE_MATCH_M);
+    expect(matched.map((m) => [m.point.id, m.entrance.building_id])).toEqual([
+      ['asansor', 'fixture-building-KTU-EEMBM'],
+      ['wc', 'fixture-building-KTU-EEMBM'],
+    ]);
   });
 
   it('başka binanın girişine daha yakınsa o binaya aittir', () => {
-    expect(ids([point('p', 25)])).toEqual([['p', 'b']]);
+    expect(ids([point('p', 35)])).toEqual([['p', 'b']]);
   });
 
   it('onaylanmamış ve başka türdeki noktalar hariç', () => {

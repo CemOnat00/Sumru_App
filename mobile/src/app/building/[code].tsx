@@ -5,6 +5,7 @@ import { type HostInstance, ScrollView, StyleSheet, Text, View } from 'react-nat
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { FOCUS_DELAY_MS, focusNode, useFocusOnMount } from '@/a11y/focus';
+import { isNearestToElevator } from '@/building/description';
 import { matchPointsToEntrances } from '@/building/match-points';
 import { ActionButton } from '@/components/ActionButton';
 import { DescriptionCard } from '@/components/building/DescriptionCard';
@@ -57,17 +58,11 @@ function NoStepFreeWarning() {
   );
 }
 
-function Entrances({
-  entrances,
-  elevatorEntranceIds,
-}: {
-  entrances: EntranceRow[];
-  elevatorEntranceIds: Set<string>;
-}) {
+function Entrances({ entrances }: { entrances: EntranceRow[] }) {
   const { t } = useTranslation();
   const [expanded, setExpanded] = useState(false);
   const rank = (e: EntranceRow) =>
-    e.is_accessible ? 0 : elevatorEntranceIds.has(e.id) ? 1 : e.is_main ? 2 : 3;
+    e.is_accessible ? 0 : isNearestToElevator(e.description) ? 1 : e.is_main ? 2 : 3;
   const sorted = [...entrances].sort(
     (a, b) => rank(a) - rank(b) || a.label.localeCompare(b.label, 'tr'),
   );
@@ -84,7 +79,6 @@ function Entrances({
           key={e.id}
           title={e.label}
           description={e.description}
-          nearElevator={elevatorEntranceIds.has(e.id)}
           accessibleEntrance={e.is_accessible}
           focusTitle={expanded && i === VISIBLE_ENTRANCES}
           testID={`entrance-card-${e.id}`}
@@ -231,7 +225,6 @@ function BuildingContent({
     (m) => m.entrance.building_id === building.id,
   );
   const ofType = (type: AccessibilityPointType) => matches.filter((m) => m.point.type === type);
-  const elevators = ofType('elevator');
 
   return (
     <>
@@ -246,15 +239,12 @@ function BuildingContent({
           {building.name}
         </Text>
         {own.length > 0 && !own.some((e) => e.is_accessible) ? <NoStepFreeWarning /> : null}
-        <Entrances
-          entrances={own}
-          elevatorEntranceIds={new Set(elevators.map((m) => m.entrance.id))}
-        />
+        <Entrances entrances={own} />
         {points.data ? (
           <>
             <PointSection
               kind="elevator"
-              descriptions={elevators.map((m) => m.point)}
+              descriptions={ofType('elevator').map((m) => m.point)}
               titleRef={elevatorRef}
             />
             <PointSection kind="wc" descriptions={ofType('accessible_wc').map((m) => m.point)} />

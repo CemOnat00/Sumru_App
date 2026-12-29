@@ -3,4 +3,6 @@
 export const BUILDING_INFO_CODES: string[] = ['KTU-EEMBM'];
 
 // Asansör / engelli WC noktası, kampüsteki en yakın girişin binasına bu mesafeye (metre) kadar aittir.
-export const ENTRANCE_MATCH_M = 30;
+// Bina içi noktalar girişten uzakta olabilir. Bu eşleşme yalnızca noktanın hangi binaya ait olduğunu
+// söyler; "en yakın giriş" bilgisi değildir (o, girişin saha açıklamasından gelir).
+export const ENTRANCE_MATCH_M = 45;

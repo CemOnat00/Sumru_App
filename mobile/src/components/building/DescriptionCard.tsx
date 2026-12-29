@@ -69,8 +69,6 @@ function Line({ line }: { line: DescriptionLine }) {
 interface DescriptionCardProps {
   title?: string;
   description: string | null;
-  /** Verilirse kartta asansör satırı (açıklamada zaten geçiyorsa yazılmaz). */
-  nearElevator?: boolean;
   /** Basamaksız, uygun giriş: ikon + metin. */
   accessibleEntrance?: boolean;
   /** Bağlanınca ekran okuyucu odağı başlığa gider. */
@@ -81,7 +79,6 @@ interface DescriptionCardProps {
 export function DescriptionCard({
   title,
   description,
-  nearElevator = false,
   accessibleEntrance = false,
   focusTitle = false,
   testID,
@@ -89,16 +86,7 @@ export function DescriptionCard({
   const { t } = useTranslation();
   const titleRef = useFocusOnMount(focusTitle);
   const parsed = parseDescription(description);
-  const note = t('buildingInfo.nearElevator');
-  const lower = (s: string) => s.toLocaleLowerCase('tr-TR');
-  const showNote =
-    nearElevator && !lower(description ?? '').includes(lower(note).replace(/\.$/, ''));
-
   const lines = parsed.kind === 'lines' ? parsed.lines : [];
-  // Asansör satırı uyarılardan önce gelir.
-  const firstWarning = lines.findIndex((l) => l.type === 'warning');
-  const split = firstWarning < 0 ? lines.length : firstWarning;
-  const render = (l: DescriptionLine, i: number) => <Line key={i} line={l} />;
 
   return (
     <View style={styles.card} testID={testID}>
@@ -118,9 +106,9 @@ export function DescriptionCard({
       ) : null}
       {parsed.kind === 'empty' ? <Paragraph text={t('buildingInfo.noDetails')} /> : null}
       {parsed.kind === 'paragraph' ? <Paragraph text={parsed.text} /> : null}
-      {lines.slice(0, split).map(render)}
-      {showNote ? <IconNote icon="elevator" text={note} /> : null}
-      {lines.slice(split).map((l, i) => render(l, split + i))}
+      {lines.map((l, i) => (
+        <Line key={i} line={l} />
+      ))}
     </View>
   );
 }
