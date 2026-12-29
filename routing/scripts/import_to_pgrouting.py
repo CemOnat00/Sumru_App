@@ -312,6 +312,8 @@ def classify_edge(props: dict, cfg: dict, profile: str = "hareket_kisitli"):
 
     return {
         "is_stairs": is_stairs,
+        "has_ramp": has_ramp,
+        "osm_wheelchair": wheelchair or None,
         "slope_pct": slope_pct,
         "width_cm": width_cm,
         "curb_height_cm": curb_height_cm,
@@ -510,6 +512,8 @@ def main():
             tgt_id,
             coords_to_wkt_linestring(coords),
             c_info["is_stairs"],
+            c_info["has_ramp"],
+            c_info["osm_wheelchair"],
             c_info["slope_pct"],
             c_info["width_cm"],
             c_info["curb_height_cm"],
@@ -531,7 +535,7 @@ def main():
         """
         INSERT INTO routing.outdoor_edges (
             campus_id, source, target, geom, length_m,
-            is_stairs, slope_pct, width_cm, curb_height_cm, surface,
+            is_stairs, has_ramp, osm_wheelchair, slope_pct, width_cm, curb_height_cm, surface,
             has_tactile_paving, has_handrail, is_safe_crossing,
             source_type, confidence_level,
             osm_id, road_name, highway,
@@ -539,7 +543,7 @@ def main():
         )
         SELECT
             v.campus_id, v.source, v.target, v.geom, v.len_m,
-            v.is_stairs, v.slope_pct, v.width_cm, v.curb_height_cm, v.surface,
+            v.is_stairs, v.has_ramp, v.osm_wheelchair, v.slope_pct, v.width_cm, v.curb_height_cm, v.surface,
             v.has_tactile_paving, v.has_handrail, v.is_safe_crossing,
             v.source_type, v.confidence_level,
             v.osm_id, v.road_name, v.highway,
@@ -552,19 +556,19 @@ def main():
                 campus_id, source, target,
                 extensions.ST_GeomFromText(wkt, 4326) AS geom,
                 ROUND(extensions.ST_Length(extensions.ST_GeomFromText(wkt, 4326)::extensions.geography)::numeric, 2) AS len_m,
-                is_stairs, slope_pct, width_cm, curb_height_cm, surface,
+                is_stairs, has_ramp, osm_wheelchair, slope_pct, width_cm, curb_height_cm, surface,
                 has_tactile_paving, has_handrail, is_safe_crossing,
                 source_type, confidence_level, osm_id, road_name, highway, fwd_mult, rev_mult
             FROM (VALUES %s) AS t(
                 campus_id, source, target, wkt,
-                is_stairs, slope_pct, width_cm, curb_height_cm, surface,
+                is_stairs, has_ramp, osm_wheelchair, slope_pct, width_cm, curb_height_cm, surface,
                 has_tactile_paving, has_handrail, is_safe_crossing,
                 source_type, confidence_level, osm_id, road_name, highway, fwd_mult, rev_mult
             )
         ) v
         """ % (min_c, min_c, min_c, min_c, "%s"),
         edge_rows,
-        template="(%s::uuid,%s::bigint,%s::bigint,%s,%s::boolean,%s::numeric,%s::numeric,%s::numeric,%s,%s::boolean,%s::boolean,%s::boolean,%s,%s,%s::bigint,%s,%s,%s::double precision,%s::double precision)",
+        template="(%s::uuid,%s::bigint,%s::bigint,%s,%s::boolean,%s::boolean,%s,%s::numeric,%s::numeric,%s::numeric,%s,%s::boolean,%s::boolean,%s::boolean,%s,%s,%s::bigint,%s,%s,%s::double precision,%s::double precision)",
     )
 
     # 4. Connected components via parameterized format(%%L)

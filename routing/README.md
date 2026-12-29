@@ -52,11 +52,11 @@ python routing/scripts/import_to_pgrouting.py \
 * **`public.calculate_route_to_poi(p_campus_slug, p_start_lat, p_start_lng, p_poi_id, p_profile DEFAULT 'hareket_kisitli')`**
 * **`public.calculate_route_between_buildings(p_campus_slug, p_start_building_code, p_end_building_code, p_profile DEFAULT 'hareket_kisitli')`**
 * **Yetki:** `SECURITY DEFINER`, `GRANT EXECUTE ... TO anon, authenticated`.
-* **Profiller:** `'hareket_kisitli'` (varsayılan, `is_stairs = TRUE` ve geçilemez kenarları dışlar, onaylı rampa/asansörleri geçiş olarak kullanır) ve `'standart'` (H1 kıyaslama). Diğer profiller (ör. `'gorme_engelli'`) için açık `SQLSTATE 22023` hatası döner.
+* **Profiller:** `'hareket_kisitli'` (varsayılan, `is_stairs = TRUE` ve geçilemez kenarları dışlar, yalnızca eğimi ölçülmüş onaylı dış rampaları geçiş olarak kullanır; bina içi asansörler dış yol ağına baypas eklemez) ve `'standart'` (H1 kıyaslama). Diğer profiller (ör. `'gorme_engelli'`) için açık `SQLSTATE 22023` hatası döner.
 * **Hata anahtarları (`error.details`):** `route.error.invalid_profile`, `route.error.invalid_coordinates`, `route.error.campus_not_found`, `route.error.out_of_campus`, `route.error.too_far_from_path`, `route.error.no_route`, `route.error.building_not_found`, `route.error.poi_not_found`. Başlangıç ve bitiş aynı noktadaysa hata yerine 0 m varış (`already_at_destination: true`) yanıtı döner.
 * **Duyarlılık analizi (`T-66`):** `python routing/scripts/sensitivity_analysis.py --campus-slug ktu-kanuni` komutu eşikleri kod değiştirmeden `-20% / 0% / +20%` ölçekleyerek rota değişimini raporlar.
 * **i18n uyumu:** Her adım yapılandırılmış alanlar (`turn`, `highway_key`, `road_name`, `distance_m`, `is_steps`, `accessibility_feature`, `instruction_key`, `instruction_params`) içerir; mobil uygulama metni kendi i18n dosyasından kurar, `instruction` alanı sesle okunabilir Türkçe yedek metindir.
-* **H1 Kıyaslama Ölçütü (`KTU-REK` → `KTU-EEMBM`):** `standart` = **723,4 m** (2 merdiven, 17 adım) vs. `hareket_kisitli` = **844,6 m** (0 merdiven, 8 adım).
+* **Ham OSM Ön H1 Ölçütü (`KTU-REK` → `KTU-EEMBM`):** `standart` = **723,4 m** (2 merdiven, 17 adım) vs. `hareket_kisitli` = **844,6 m** (0 merdiven, 8 adım). *(Uyarı — 28 Aralık 2026 `T-59` saha bulgusu: EEM/BM ana zemin girişinde 15,5 cm basamak ve tüm yaklaşımlarda merdiven bulunduğu, ilk ölçümün kapıdan 16,3 m ötedeki merdiven önü kaldırımına snap'lediği saptanmıştır; ayrıntı [docs/ROTA_TEST_RAPORU_T68.md](docs/ROTA_TEST_RAPORU_T68.md) içindedir. İzole giriş kuralı netleştirilip `T-68` yeniden çalıştırılana kadar bu değer teze alınmamalıdır.)*
 
 ## 4. Belgeler
 * Rotalama API Sözleşmesi (`T-67`, TypeScript tipleri, i18n anahtarları ve hata kodları): [docs/ROTA_API_SOZLESMESI.md](docs/ROTA_API_SOZLESMESI.md)
