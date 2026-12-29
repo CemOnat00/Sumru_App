@@ -197,7 +197,7 @@ class SeedFieldDataTests(unittest.TestCase):
                 lat=40.9928,
                 lng=39.7751,
                 building_code="KTU-EEMBM",
-                entrance_label="EEM/BM İkincil Giriş (3. Kat)",
+                entrance_label="EEM/BM İkincil Giriş (1. Kat)",
             ),
             sfd.SeedPoi(name="Ana Kapı", category="other", lat=40.995, lng=39.768),
         ]
@@ -206,7 +206,7 @@ class SeedFieldDataTests(unittest.TestCase):
         self.assertLess(sql.index("UPDATE public.building_entrances"), sql.index("INSERT INTO public.pois"))
         self.assertEqual(sql.count("INSERT INTO public.building_entrances"), 2)
         self.assertIn("RAISE EXCEPTION 'Bina bulunamadı: %', 'KTU-EEMBM';", sql)
-        self.assertIn("label = 'EEM/BM İkincil Giriş (3. Kat)';", sql)
+        self.assertIn("label = 'EEM/BM İkincil Giriş (1. Kat)';", sql)
         self.assertIn("RAISE EXCEPTION 'Giriş bulunamadı: % / %'", sql)
         # --reset girişleri silmez (rota düğümleri girişlere bağlı).
         self.assertNotIn("DELETE FROM public.building_entrances", sql)

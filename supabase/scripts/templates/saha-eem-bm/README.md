@@ -27,8 +27,10 @@ rotada `too_far_from_path` hatası verir. `building_code` ve `entrance_label` bo
 ## 2. EEM/BM girişleri → `entrances.csv`
 
 Bütün girişler: `label`, kapının tam önündeki `lat`/`lng`, `is_main`, `is_accessible`.
-`description` biçimi: `Kat. Basamak: N. Rampa: var/yok, eğim %X. Kapı genişliği: N cm. Otomatik kapı: evet/hayır.`
-Kayıtlı iki giriş (zemin kat ana, 3. kat ikincil) dosyada; yerinde doğrulayın.
+`description` biçimi: her bilgi ayrı satırda `Etiket: değer`; etiketler sırayla `Kat`, `Basamak`, `Rampa`,
+`Kapı`, gerekirse `Not` ve `Uyarı`. Bina bilgisi sayfası (T-110) bu satırları ayırarak gösterir. Asansör ve
+engelli WC açıklamaları (`points.csv`) tek satır kalır, haritada nokta adı olarak kullanılıyor.
+Kayıtlı iki giriş (zemin kat ana, 1. kat ikincil) dosyada; yerinde doğrulayın.
 Etiket değişirse eski satır güncellenmez, yeni giriş eklenir: mevcut etiketleri olduğu gibi
 bırakın ya da değişikliği Ali'ye bildirin.
 
