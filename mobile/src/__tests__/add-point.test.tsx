@@ -404,6 +404,44 @@ describe('AddPointScreen — E1 konum', () => {
     expect(screen.getByTestId('add-point-nudge-status').props.children).toContain('doğuya');
   });
 
+  it('ilerleme değeri 0 tabanlıdır: 1. adım %25', async () => {
+    await openAddPoint();
+    expect(screen.getByTestId('add-point-step-1').props.accessibilityValue).toEqual({
+      min: 0,
+      max: 4,
+      now: 1,
+    });
+  });
+
+  it('harita en az 160 pt kalır; harita alçalınca yakınlaştırma düğmeleri yan yana dizilir', async () => {
+    await openAddPoint();
+    const area = screen.getByTestId('add-point-map-area');
+    expect(StyleSheet.flatten(area.props.style)).toMatchObject({
+      minHeight: 160,
+      overflow: 'hidden',
+    });
+    const direction = () =>
+      StyleSheet.flatten(screen.getByTestId('add-point-zoom-controls').props.style).flexDirection;
+    const setHeight = (height: number) =>
+      act(async () => {
+        area.props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 390, height } } });
+      });
+
+    await setHeight(500);
+    expect(direction()).toBeUndefined();
+    await setHeight(180);
+    expect(direction()).toBe('row');
+  });
+
+  it('büyük yazıda altbilgide yalnızca "Bu konumu seç" kalır; diğer düğme içerikle kayar', async () => {
+    mockFontScale(2);
+    await openAddPoint();
+    const scroll = within(screen.getByTestId('add-point-sheet-scroll'));
+    expect(scroll.getByTestId('add-point-use-current')).toBeTruthy();
+    expect(scroll.queryByTestId('add-point-select-location')).toBeNull();
+    expect(screen.getByTestId('add-point-select-location')).toBeTruthy();
+  });
+
   it('koordinat metni canlı bölge değildir (harita hareketinde duyurulmaz)', async () => {
     await openAddPoint();
     expect(screen.getByTestId('add-point-coords').props.accessibilityLiveRegion).toBeUndefined();
