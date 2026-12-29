@@ -17,6 +17,16 @@ const ROW = /^([^:]+):\s+(.+)$/;
 // Harf sınıfı açık yazılır (ı/I/i): cihaz diline göre büyük-küçük harf çevirisine dayanılmaz.
 const WARNING = /^uyar[ıiI]\s*:/i;
 
+// Saha açıklamasındaki ifade (veri, ekran metni değil). Kuş uçuşu mesafe duvar ve kat yüzünden
+// yanıltır. Harf sınıfları açık: cihaz dili kullanılmaz. "… giriş değil / : Hayır" ve "girişten"
+// gibi devamlar eşleşmez.
+const NEAREST_TO_ELEVATOR =
+  /[Aa][Ss][Aa][Nn][Ss][öÖ][Rr][Ee]\s+[Ee][Nn]\s+[Yy][Aa][Kk][ıI][Nn]\s+[Gg][İi][Rr][İi][Şş](?![A-Za-zÇĞİÖŞÜçğıöşü])(?![^\S\r\n]*[:,]?[^\S\r\n]*(?:[Dd][Ee][ĞğGg][İi][Ll]|[Hh][Aa][Yy][ıI][Rr]))/;
+
+export function isNearestToElevator(description: string | null | undefined): boolean {
+  return NEAREST_TO_ELEVATOR.test(description ?? '');
+}
+
 function parseLine(line: string): DescriptionLine {
   if (WARNING.test(line)) return { type: 'warning', text: line };
   const match = ROW.exec(line);

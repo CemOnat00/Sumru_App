@@ -113,7 +113,7 @@
       "label": "EEM/BM Kuzeybatı Girişi (Zemin Kat)",
       "is_main": false,
       "is_accessible": false,
-      "description": "Kat: Zemin kat\nBasamak: Kapıda yok\nRampa: Gelen yollarda, çok dik\nKapı: 89 cm\nUyarı: Kapıya gelen yollar merdivenli, yanlarındaki rampalar çok dik (%23–%53).",
+      "description": "Kat: Zemin kat\nBasamak: Kapıda yok\nRampa: Gelen yollarda, çok dik\nKapı: 89 cm\nAsansöre en yakın giriş.\nUyarı: Kapıya gelen yollar merdivenli, yanlarındaki rampalar çok dik (%23–%53).",
       "lat": 40.9932133,
       "lng": 39.7749636
     },

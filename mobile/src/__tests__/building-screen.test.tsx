@@ -123,7 +123,7 @@ describe('bina bilgi sayfası', () => {
     expect(screen.queryByText(tr.route.noAccessibleEntranceInfo)).toBeNull();
   });
 
-  it('sıra: asansör girişi, ana giriş, ada göre; ilk 3 kart, düğme hepsini açar', async () => {
+  it('sıra: açıklaması asansöre en yakın diyen giriş, ana giriş, ada göre; ilk 3 kart, düğme hepsini açar', async () => {
     await open();
 
     expect(titles()).toEqual([
@@ -167,30 +167,28 @@ describe('bina bilgi sayfası', () => {
     expect(card.getByTestId('icon-warning', { includeHiddenElements: true })).toBeTruthy();
   });
 
-  it('asansör satırı yalnızca eşleşen girişte; açıklamada geçiyorsa yinelenmez', async () => {
+  it('sahadaki koordinatlar: bölümler dolu; "asansöre en yakın" açıklamadan, ana girişte yok', async () => {
+    pointsMock.mockResolvedValue([
+      { ...ELEVATOR, lat: 40.9927915, lng: 39.7752843 },
+      { ...WC, lat: 40.9931254, lng: 39.774888 },
+    ]);
     await open();
-    expect(screen.getAllByText(tr.buildingInfo.nearElevator)).toHaveLength(1);
+
+    expect(screen.getByText(ELEVATOR.description)).toBeTruthy();
+    expect(screen.getByText(WC.description)).toBeTruthy();
+    // Kuş uçuşu en yakın giriş Ana Giriş olsa da sıra ve yazı saha açıklamasından gelir.
+    expect(titles().slice(0, 2)).toEqual([northWest.label, 'EEM/BM Ana Giriş (Zemin Kat)']);
+    expect(screen.getAllByText(/Asansöre en yakın giriş/)).toHaveLength(1);
     expect(
       within(screen.getByTestId(`entrance-card-${northWest.id}`)).getByText(
-        tr.buildingInfo.nearElevator,
+        'Asansöre en yakın giriş.',
       ),
     ).toBeTruthy();
   });
 
-  it('asansör bilgisi açıklamada geçiyorsa ayrı satır yok', async () => {
-    const d = data();
-    d.entrances.find((e) => e.id === northWest.id)!.description =
-      'Zemin kat. Asansöre en yakın giriş.';
-    placesMock.mockResolvedValue(d);
-    await open();
-
-    expect(screen.getByText('Zemin kat. Asansöre en yakın giriş.')).toBeTruthy();
-    expect(screen.queryByText(tr.buildingInfo.nearElevator)).toBeNull();
-  });
-
   it('boş açıklama', async () => {
     const d = data();
-    d.entrances.find((e) => e.id === northWest.id)!.description = null;
+    d.entrances.find((e) => e.id === own.find((o) => o.is_main)!.id)!.description = null;
     placesMock.mockResolvedValue(d);
     await open();
 
@@ -216,7 +214,6 @@ describe('bina bilgi sayfası', () => {
 
     expect(screen.getByText(tr.buildingInfo.noElevator)).toBeTruthy();
     expect(screen.getByText(tr.buildingInfo.noWc)).toBeTruthy();
-    expect(screen.queryByText(tr.buildingInfo.nearElevator)).toBeNull();
   });
 
   it('nokta sorgusu hatası: tek uyarı ve tek düğme; "kayıt yok" yazılmaz', async () => {
