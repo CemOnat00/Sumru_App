@@ -10,6 +10,7 @@ import { createWrapper } from '@/test/query-wrapper';
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush }),
+  useFocusEffect: jest.fn(),
   useLocalSearchParams: () => ({}),
 }));
 jest.mock('@/points/api', () => ({ fetchPointsInBbox: jest.fn() }));

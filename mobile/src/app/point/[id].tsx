@@ -24,6 +24,7 @@ import { ScreenHeader } from '@/components/ScreenHeader';
 import { StateMessage } from '@/components/StateMessage';
 import i18n from '@/i18n';
 import { useGuardedPush } from '@/navigation/useGuardedPush';
+import { formatNumber } from '@/points/distance';
 import { errorMessageKey } from '@/points/errors';
 import { formatCreatedDate } from '@/points/format';
 import { usePointDetail } from '@/points/hooks';
@@ -173,12 +174,12 @@ function PointDetailContent({
           value={
             point.slope_pct === null
               ? none
-              : t('points.detail.slopeValue', { value: point.slope_pct })
+              : t('points.detail.slopeValue', { value: formatNumber(point.slope_pct) })
           }
           spokenValue={
             point.slope_pct === null
               ? undefined
-              : t('points.detail.slopeValueA11y', { value: point.slope_pct })
+              : t('points.detail.slopeValueA11y', { value: formatNumber(point.slope_pct) })
           }
         />
         <DetailRow
@@ -186,12 +187,12 @@ function PointDetailContent({
           value={
             point.width_cm === null
               ? none
-              : t('points.detail.widthValue', { value: point.width_cm })
+              : t('points.detail.widthValue', { value: formatNumber(point.width_cm) })
           }
           spokenValue={
             point.width_cm === null
               ? undefined
-              : t('points.detail.widthValueA11y', { value: point.width_cm })
+              : t('points.detail.widthValueA11y', { value: formatNumber(point.width_cm) })
           }
         />
         {/* Oylama yok (Dönem 2); sayılar yalnızca salt okunur bilgi. */}

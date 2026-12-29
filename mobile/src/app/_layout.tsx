@@ -24,7 +24,9 @@ export default function RootLayout() {
         <DraftCleaner />
         <ProfileProvider>
           <StatusBar style="dark" />
-          <Stack screenOptions={{ headerShown: false }}>
+          {/* iOS'ta durum çubuğu görünümü ekran denetleyicisine bağlıdır (expo-status-bar etkisiz):
+              koyu temalı telefonda da beyaz sayfada koyu simgeler. */}
+          <Stack screenOptions={{ headerShown: false, statusBarStyle: 'dark' }}>
             {/* İlk açılış sorusu geri hareketiyle kapanmaz; Android geri tuşu "Daha sonra" sayılır. */}
             <Stack.Screen name="onboarding/profile" options={{ gestureEnabled: false }} />
             {/* Konum izni ön ekranı (F3) geri hareketiyle kapanmaz; Android geri tuşu "Şimdi değil" sayılır. */}

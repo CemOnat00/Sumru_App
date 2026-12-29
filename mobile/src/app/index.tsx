@@ -1,5 +1,5 @@
 import * as Location from 'expo-location';
-import { Redirect, useLocalSearchParams } from 'expo-router';
+import { Redirect, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -126,20 +126,87 @@ function HomeContent() {
     focusTick?: string | string[];
   }>();
   const focus = parseFocusParams(params);
-  const focusNotice = focus ? t('map.focused') : null;
+  const focusKey = focus?.key;
+  // "Ortalandı" kartı kalıcı değildir: ekrandan ayrılınca, harita kaydırılınca ve "Konumuma git"e
+  // basınca kalkar. Yeni basışın anahtarı farklı olduğu için kart yeniden gelir.
+  const [dismissedFocusKey, setDismissedFocusKey] = useState<string | undefined>(undefined);
+  const focusKeyRef = useRef(focusKey);
+  useEffect(() => {
+    focusKeyRef.current = focusKey;
+  }, [focusKey]);
+  // Kart kalkınca üst alan kısalır; mapPadding küçülürse kamera zıplar. Bu yüzden kartın yol
+  // açtığı ilk küçülme dolguya yansıtılmaz.
+  const focusCardShown = useRef(false);
+  const holdPadding = useRef(false);
+  const dismissFocusNotice = useCallback(() => {
+    if (focusCardShown.current) holdPadding.current = true;
+    focusCardShown.current = false;
+    setDismissedFocusKey(focusKeyRef.current);
+  }, []);
+  useFocusEffect(useCallback(() => dismissFocusNotice, [dismissFocusNotice]));
+  const focusNotice = focus && focusKey !== dismissedFocusKey ? t('map.focused') : null;
+  useEffect(() => {
+    focusCardShown.current = focusNotice !== null;
+  }, [focusNotice]);
   // Aynı noktaya yeniden basışta da yeniden duyurulsun: anahtardan sayı türetilir.
   const focusTick = [...(focus?.key ?? '')].reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) | 0, 0);
   useDelayedAnnounce(focusNotice, focusTick);
-  const focusKey = focus?.key;
+  // Üst kartların kapladığı yükseklik kadar harita dolgusu: Google'ın konum düğmesi durum
+  // çubuğunun ve kartların altına, görünür ve erişilebilir alana iner.
+  const [overlayHeight, setOverlayHeight] = useState(0);
+  const measuredOverlayHeight = useRef(0);
+  const handleOverlayLayout = useCallback((e: LayoutChangeEvent) => {
+    const next = e.nativeEvent.layout.height;
+    measuredOverlayHeight.current = next;
+    const hold = holdPadding.current;
+    holdPadding.current = false;
+    setOverlayHeight((prev) => (prev === next || (hold && next < prev) ? prev : next));
+  }, []);
+  const mapPadding = useMemo(() => ({ top: overlayHeight }), [overlayHeight]);
+
+  // Programlı kamera hareketi tutulan dolguyla ortalanmasın: dolgu gerçek yüksekliğe eşitlenir,
+  // hareket bu dolgu haritaya uygulandıktan sonra (effect'te) yapılır.
+  const [cameraMove, setCameraMove] = useState<{ run: () => void } | null>(null);
+  const moveCamera = useCallback((run: () => void) => {
+    holdPadding.current = false;
+    setOverlayHeight(measuredOverlayHeight.current);
+    setCameraMove({ run });
+  }, []);
+  useEffect(() => cameraMove?.run(), [cameraMove]);
+
   useEffect(() => {
     if (!focus) return;
-    mapRef.current?.animateTo(
-      { latitude: focus.latitude, longitude: focus.longitude },
-      { maxDelta: FOCUS_MAX_DELTA },
+    moveCamera(() =>
+      mapRef.current?.animateTo(
+        { latitude: focus.latitude, longitude: focus.longitude },
+        { maxDelta: FOCUS_MAX_DELTA },
+      ),
     );
     // Yalnızca anahtar değişince (yeni hedef ya da yeniden basış) çalışır.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusKey]);
+  // İlk nokta yanıtında harita bir kez kayıtlı noktalara sığar (odak parametresi yoksa ve
+  // kullanıcı haritayı elle ya da düğmeyle oynatmadıysa). Sonraki sorgular haritayı oynatmaz.
+  const autoFitDone = useRef(false);
+  const userMovedMap = useRef(false);
+  const hasFocus = focus !== null;
+  useEffect(() => {
+    if (autoFitDone.current || !points.data) return;
+    autoFitDone.current = true;
+    if (hasFocus || userMovedMap.current) return;
+    mapRef.current?.fitTo(
+      markers.map((m) => m.coordinate),
+      { minDelta: FOCUS_MAX_DELTA },
+    );
+  }, [points.data, markers, hasFocus]);
+  // Sürükleme sürerken gelen ilk nokta yanıtı da haritayı kullanıcının elinden almasın.
+  const handleUserGestureStart = useCallback(() => {
+    userMovedMap.current = true;
+  }, []);
+  const handleUserGesture = useCallback(() => {
+    userMovedMap.current = true;
+    dismissFocusNotice();
+  }, [dismissFocusNotice]);
   // "Konumuma git" konumu alamazsa görünen/duyurulan hata metni için.
   const [locateFailed, setLocateFailed] = useState(false);
   // "Konumuma git"e her basışta artar: mesaj yeniden duyurulur (iOS: effect, Android: kart
@@ -207,15 +274,6 @@ function HomeContent() {
   // de görünür kalsın diye). Duyuru metni türü de söyler.
   const announceText = message ? `${t(`common.status.${bannerVariant}`)} ${message}` : null;
 
-  // Üst kartların kapladığı yükseklik kadar harita dolgusu: Google'ın konum düğmesi durum
-  // çubuğunun ve kartların altına, görünür ve erişilebilir alana iner.
-  const [overlayHeight, setOverlayHeight] = useState(0);
-  const handleOverlayLayout = useCallback((e: LayoutChangeEvent) => {
-    const next = e.nativeEvent.layout.height;
-    setOverlayHeight((prev) => (prev === next ? prev : next));
-  }, []);
-  const mapPadding = useMemo(() => ({ top: overlayHeight }), [overlayHeight]);
-
   // Tek duyuru kanalı: iOS'ta (gecikmeli) announceForAccessibility; Android'de aşağıdaki canlı
   // bölge. Metin ayrıca ekranda görünür (hiçbir bilgi yalnızca sesle verilmez).
   useDelayedAnnounce(announceText, noticeTick);
@@ -229,6 +287,8 @@ function HomeContent() {
   }, []);
 
   const handleLocate = useCallback(async () => {
+    userMovedMap.current = true;
+    dismissFocusNotice();
     if (locationStatus === 'pending') {
       setPendingNotice(true);
       showNotice();
@@ -243,17 +303,25 @@ function HomeContent() {
         accuracy: Location.Accuracy.Balanced,
       });
       setLocateFailed(false);
-      mapRef.current?.animateTo({
-        latitude: position.coords.latitude,
-        longitude: position.coords.longitude,
-      });
+      moveCamera(() =>
+        mapRef.current?.animateTo({
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+        }),
+      );
     } catch {
       setLocateFailed(true);
       showNotice();
     }
-  }, [locationStatus, showNotice]);
-  const handleZoomIn = useCallback(() => mapRef.current?.zoomIn(), []);
-  const handleZoomOut = useCallback(() => mapRef.current?.zoomOut(), []);
+  }, [locationStatus, showNotice, dismissFocusNotice, moveCamera]);
+  const handleZoomIn = useCallback(() => {
+    userMovedMap.current = true;
+    mapRef.current?.zoomIn();
+  }, []);
+  const handleZoomOut = useCallback(() => {
+    userMovedMap.current = true;
+    mapRef.current?.zoomOut();
+  }, []);
 
   // İçerik kaydırılabilir olduğunda kaydırma çubuğu kısa süre görünür (ipucu).
   const flashScrollbar = useCallback(() => scrollRef.current?.flashScrollIndicators?.(), []);
@@ -404,6 +472,9 @@ function HomeContent() {
         markers={markers}
         onMarkerPress={handleMarkerPress}
         onRegionChange={setRegion}
+        onUserGesture={handleUserGesture}
+        onUserGestureStart={handleUserGestureStart}
+        focusedMarkerId={focus?.focusId}
         showsUserLocation={locationStatus === 'granted'}
         mapPadding={mapPadding}
       >

@@ -19,6 +19,11 @@ export function haversineMeters(a: MapCoordinate, b: MapCoordinate): number {
   return 2 * EARTH_RADIUS_M * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
+// Ondalık ayırıcı dile göre ("39,2").
+export function formatNumber(value: number): string {
+  return new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 }).format(value);
+}
+
 // Önce metreye yuvarlanır; 1000 m'ye yuvarlananlar ve üstü 1 ondalıklı km, altı tam metre. a11y: "X metre" / "X kilometre" (kısaltmasız).
 export function formatDistance(meters: number, t: TFunction, a11y = false): string {
   const suffix = a11y ? 'A11y' : '';

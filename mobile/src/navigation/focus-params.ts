@@ -1,6 +1,8 @@
 export interface FocusTarget {
   latitude: number;
   longitude: number;
+  /** Odaklanan noktanın id'si (parametre yoksa undefined). */
+  focusId?: string;
   /** Aynı hedefe yeniden basışı ayırt eder (parametre değişmese de harita yeniden ortalanır). */
   key: string;
 }
@@ -31,6 +33,7 @@ export function parseFocusParams(params: {
   return {
     latitude,
     longitude,
+    focusId: first(params.focusId) || undefined,
     key: [first(params.focusId) ?? '', latitude, longitude, first(params.focusTick) ?? ''].join(
       '|',
     ),

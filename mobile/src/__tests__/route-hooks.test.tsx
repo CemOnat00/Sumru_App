@@ -338,6 +338,39 @@ describe('yer listeleri', () => {
   });
 });
 
+describe('toDestinations: binayla aynı adlı POI', () => {
+  const building = (id: string, name: string) => ({ id, code: null, name, lat: 1, lng: 1 });
+  const poi = (id: string, building_id: string | null, name: string) => ({
+    id,
+    building_id,
+    default_entrance_id: null,
+    name,
+    category: 'academic',
+    lat: 1,
+    lng: 1,
+  });
+  const data = {
+    buildings: [building('b1', 'Isı ve İnşaat'), building('b2', 'Kütüphane')],
+    entrances: [],
+    pois: [
+      poi('same', 'b1', '  ISI  ve inşaat '),
+      poi('other', 'b1', 'Isı Laboratuvarı'),
+      poi('foreign', 'b2', 'Isı ve İnşaat'),
+      poi('free', null, 'Kütüphane'),
+    ],
+  };
+  const ids = (list: { id: string }[]) => list.map((p) => p.id).sort();
+
+  it('yalnızca bağlı binasıyla aynı adlı POI elenir', () => {
+    expect(ids(toDestinations(data))).toEqual(['b1', 'b2', 'foreign', 'free', 'other']);
+  });
+
+  it('bina listede değilse POI elenmez', () => {
+    const places = toDestinations({ ...data, destinationBuildingIds: ['b2'] });
+    expect(ids(places)).toEqual(['b2', 'foreign']);
+  });
+});
+
 describe('lacksAccessibleEntrance', () => {
   const entrance = (id: string, accessible: boolean, lat: number) => ({
     id,

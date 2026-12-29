@@ -13,6 +13,7 @@ const mockPush = jest.fn();
 let mockSearchParams: Record<string, string> = {};
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush }),
+  useFocusEffect: jest.fn(),
   useLocalSearchParams: () => mockSearchParams,
 }));
 jest.mock('@/points/api', () => ({ fetchPointsInBbox: jest.fn() }));

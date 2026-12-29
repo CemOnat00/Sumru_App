@@ -9,7 +9,7 @@ import type { IconName } from '@/components/icons/paths';
 import { isActiveProfile, PROFILE_CODES, type ProfileCode } from '@/profile/types';
 import { colors, radius, space, stroke, typography } from '@/theme/tokens';
 
-const PROFILE_ICON: Record<ProfileCode, IconName> = {
+export const PROFILE_ICON: Record<ProfileCode, IconName> = {
   hareket_kisitli: 'accessible',
   gorme_engelli: 'visibility',
   isitme_engelli: 'hearing',

@@ -90,6 +90,15 @@ describe('PointDetailScreen', () => {
     );
   });
 
+  it('ondalık eğim virgülle yazılır ve okunur', async () => {
+    fetchDetail.mockResolvedValue({ ...DETAIL, slope_pct: 39.2 });
+    await render(<PointDetailScreen />, { wrapper: createWrapper() });
+
+    await screen.findByTestId('point-detail');
+    expect(rowLabel(tr.points.detail.slope, 'yüzde 39,2')).toBeTruthy();
+    expect(screen.getByText('%39,2')).toBeTruthy();
+  });
+
   it('veri: tür başlıkta (header rolü); durum yazıyla; eğim, genişlik, foto sayısı, oylar', async () => {
     fetchDetail.mockResolvedValue(DETAIL);
     await renderScreen();
@@ -98,7 +107,7 @@ describe('PointDetailScreen', () => {
     expect(screen.getByRole('header')).toHaveTextContent('Rampa');
     expect(screen.getByTestId('status-badge-pending')).toBeTruthy();
     expect(rowLabel(tr.points.detail.description, 'Giriş rampası')).toBeTruthy();
-    expect(rowLabel(tr.points.detail.slope, 'yüzde 6.5')).toBeTruthy();
+    expect(rowLabel(tr.points.detail.slope, 'yüzde 6,5')).toBeTruthy();
     expect(rowLabel(tr.points.detail.width, '120 santimetre')).toBeTruthy();
     expect(rowLabel(tr.points.detail.approvals, '3')).toBeTruthy();
     expect(rowLabel(tr.points.detail.rejections, '1')).toBeTruthy();

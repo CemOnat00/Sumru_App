@@ -14,6 +14,7 @@ import { mapMock } from '@/test/map-mock';
 
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: jest.fn() }),
+  useFocusEffect: jest.fn(),
   useLocalSearchParams: () => ({}),
 }));
 jest.mock('@/points/api', () => ({ fetchPointsInBbox: jest.fn(async () => []) }));
@@ -151,6 +152,9 @@ describe('harita düğmeleri', () => {
       const d = DEFAULT_REGION.latitudeDelta;
       const fire = (r: object) =>
         screen.getByTestId('mock-map-view').props.onRegionChangeComplete(r);
+      await act(async () => {
+        screen.getByTestId('mock-map-view').props.onMapReady();
+      });
 
       await fireEvent.press(button(tr.map.controls.zoomIn));
       // Eski bölgeyle gelen (iptal edilen/ara animasyon) olay yok sayılır.

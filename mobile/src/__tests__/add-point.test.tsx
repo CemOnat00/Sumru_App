@@ -109,7 +109,13 @@ function renderWithProviders(initialUser: AuthUser | null = TEST_USER) {
 
 async function openAddPoint(user: AuthUser | null = TEST_USER) {
   await renderWithProviders(user);
-  if (user) await screen.findByTestId('add-point-step-1');
+  if (user) {
+    await screen.findByTestId('add-point-step-1');
+    // Bölge olayları harita hazır olup kamera doğrulanana kadar yok sayılır.
+    await act(async () => {
+      screen.getByTestId('mock-map-view').props.onMapReady();
+    });
+  }
 }
 
 async function advanceToDetails() {
@@ -396,6 +402,134 @@ describe('AddPointScreen — E1 konum', () => {
 
     await fireEvent.press(screen.getByTestId('add-point-nudge-east'));
     expect(screen.getByTestId('add-point-nudge-status').props.children).toContain('doğuya');
+  });
+
+  it('ilerleme değeri 0 tabanlıdır: 1. adım %25', async () => {
+    await openAddPoint();
+    expect(screen.getByTestId('add-point-step-1').props.accessibilityValue).toEqual({
+      min: 0,
+      max: 4,
+      now: 1,
+    });
+  });
+
+  it('harita en az 160 pt kalır; harita alçalınca yakınlaştırma düğmeleri yan yana dizilir', async () => {
+    await openAddPoint();
+    const area = screen.getByTestId('add-point-map-area');
+    expect(StyleSheet.flatten(area.props.style)).toMatchObject({
+      minHeight: 160,
+      overflow: 'hidden',
+    });
+    const direction = () =>
+      StyleSheet.flatten(screen.getByTestId('add-point-zoom-controls').props.style).flexDirection;
+    const setHeight = (height: number) =>
+      act(async () => {
+        area.props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 390, height } } });
+      });
+
+    await setHeight(500);
+    expect(direction()).toBeUndefined();
+    await setHeight(180);
+    expect(direction()).toBe('row');
+  });
+
+  it('büyük yazıda altbilgide yalnızca "Bu konumu seç" kalır; diğer düğme içerikle kayar', async () => {
+    mockFontScale(2);
+    await openAddPoint();
+    const scroll = within(screen.getByTestId('add-point-sheet-scroll'));
+    expect(scroll.getByTestId('add-point-use-current')).toBeTruthy();
+    expect(scroll.queryByTestId('add-point-select-location')).toBeNull();
+    expect(screen.getByTestId('add-point-select-location')).toBeTruthy();
+  });
+
+  const coords = () => screen.getByTestId('add-point-coords');
+  const DRAGGED = {
+    latitude: 41.001,
+    longitude: 39.771,
+    latitudeDelta: 0.01,
+    longitudeDelta: 0.01,
+  };
+  const draggedText = () =>
+    tr.points.add.location.coordinates
+      .replace('{{lat}}', '41.00100')
+      .replace('{{lng}}', '39.77100');
+
+  it('onMapReady hiç gelmese de parmakla seçilen koordinat yazılır', async () => {
+    await renderWithProviders();
+    await screen.findByTestId('add-point-step-1');
+
+    await act(async () => {
+      screen
+        .getByTestId('mock-map-view')
+        .props.onRegionChangeComplete(DRAGGED, { isGesture: true });
+    });
+
+    expect(coords()).toHaveTextContent(draggedText());
+  });
+
+  it('kamera denetiminden sonra programlı bölge olayı da koordinatı günceller', async () => {
+    await openAddPoint();
+
+    await act(async () => {
+      screen.getByTestId('mock-map-view').props.onRegionChangeComplete(DRAGGED);
+    });
+
+    expect(coords()).toHaveTextContent(draggedText());
+  });
+
+  it.each([1, 2])('yazı ölçeği %s: kampüs dışı uyarısı görünen yere kaydırılır', async (scale) => {
+    const spy = mockFontScale(scale);
+    const scrollTo = jest.spyOn(rn.ScrollView.prototype as never, 'scrollTo' as never);
+    await openAddPoint();
+    await act(async () => {
+      screen
+        .getByTestId('mock-map-view')
+        .props.onRegionChangeComplete({ ...DRAGGED, latitude: 10 });
+    });
+    await act(async () => {
+      screen
+        .getByTestId('add-point-notice-area')
+        .props.onLayout({ nativeEvent: { layout: { y: 320 } } });
+    });
+    scrollTo.mockClear();
+
+    await fireEvent.press(screen.getByTestId('add-point-select-location'));
+
+    expect(scrollTo).toHaveBeenCalledWith({ y: 320, animated: false });
+    scrollTo.mockRestore();
+    spy.mockRestore();
+  });
+
+  it('uyarı kalkınca bekleyen kaydırma düşer: sonraki içerik değişimi listeyi oynatmaz', async () => {
+    const scrollTo = jest.spyOn(rn.ScrollView.prototype as never, 'scrollTo' as never);
+    await openAddPoint();
+    await act(async () => {
+      screen
+        .getByTestId('mock-map-view')
+        .props.onRegionChangeComplete({ ...DRAGGED, latitude: 10 });
+    });
+    await fireEvent.press(screen.getByTestId('add-point-select-location'));
+    await fireEvent.press(screen.getByTestId('add-point-nudge-north'));
+    scrollTo.mockClear();
+
+    await act(async () => {
+      screen.getByTestId('add-point-sheet-scroll').props.onContentSizeChange(400, 900);
+    });
+
+    expect(scrollTo).not.toHaveBeenCalled();
+    scrollTo.mockRestore();
+  });
+
+  it('büyük yazıda konum uyarısı "Bulunduğum yeri kullan"ın hemen üstündedir', async () => {
+    const spy = mockFontScale(2);
+    await openAddPoint();
+
+    const area = screen.getByTestId('add-point-notice-area');
+    const siblings = area.parent!.children.map((c) => (typeof c === 'string' ? c : c.props.testID));
+    expect(siblings.indexOf('add-point-use-current')).toBe(
+      siblings.indexOf('add-point-notice-area') + 1,
+    );
+    spy.mockRestore();
   });
 
   it('koordinat metni canlı bölge değildir (harita hareketinde duyurulmaz)', async () => {

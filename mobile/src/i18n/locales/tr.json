@@ -44,6 +44,7 @@
     },
     "a11yLabel": "{{type}}, {{name}}",
     "a11yLabelPending": "{{label}}, onay bekliyor",
+    "a11yLabelSelected": "{{label}}, seçili nokta",
     "list": {
       "title": "Kampüsteki noktalar",
       "open": "Listede gör",
@@ -530,7 +531,8 @@
       "changeHint": "Profil ekranını açar; seçiminizi buradan değiştirebilirsiniz",
       "a11y": "Rota profili: {{name}}",
       "changeA11y": "Profili değiştir",
-      "unsupported": "Seçtiğiniz profil henüz rota için desteklenmiyor; merdivensiz rota gösteriliyor."
+      "selected": "Seçtiğiniz profil: {{name}}",
+      "unsupported": "Bu profil henüz hazır değil. Merdivensiz rota hesaplanır."
     },
     "kind": {
       "building": "Bina",
