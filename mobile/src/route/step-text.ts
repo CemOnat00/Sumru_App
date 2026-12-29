@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next';
 
-import { formatDistance } from '@/points/distance';
+import { formatDistance, formatNumber } from '@/points/distance';
 
 import type { RouteStep } from './types';
 
@@ -122,7 +122,9 @@ function sentence(step: RouteStep, t: TFunction, a11y: boolean): string {
       const text = place
         ? t('route.step.rampNamed', { distance, name: place })
         : t('route.step.ramp', { distance });
-      return typeof slope === 'number' ? `${text} ${t('route.slope', { value: slope })}` : text;
+      return typeof slope === 'number'
+        ? `${text} ${t('route.slope', { value: formatNumber(slope) })}`
+        : text;
     }
     case 'route.step.elevator':
       return place ? t('route.step.elevatorNamed', { name: place }) : t('route.step.elevator');

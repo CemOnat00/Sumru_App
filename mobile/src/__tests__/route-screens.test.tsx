@@ -24,7 +24,10 @@ import alreadyFixture from '@/route/fixtures/route-already-at-destination.json';
 import routeErrors from '@/route/fixtures/route-errors.json';
 import places from '@/route/fixtures/places.json';
 import stairsFixture from '@/route/fixtures/route-standard-stairs.json';
+
 import type { RouteResponse } from '@/route/types';
+
+const HIDDEN_ICONS = { includeHiddenElements: true };
 
 // Not: router, harita, konum ve AccessibilityInfo taklittir. Testler "doğru çağrı/prop/etiket"i
 // sınar; ekran okuyucunun gerçekte ne okuduğu ve okuma sırası cihazda doğrulanmadı.
@@ -560,8 +563,12 @@ describe('rota sonucu (C4, C5, C7)', () => {
     await screen.findByTestId('result-summary');
     expect(calc.mock.calls[0][0].profile).toBe('hareket_kisitli');
     expect(screen.getAllByTestId('route-profile-name')[0].props.children).toBe(
-      'Profil: Hareket kısıtlı',
+      'Profil: Görme engelli',
     );
+    expect(screen.getByTestId('route-profile-unsupported')).toHaveTextContent(
+      'Bu profil henüz hazır değil. Rota, hareket kısıtlı profiline göre hesaplanır.',
+    );
+    expect(screen.getByTestId('icon-visibility', HIDDEN_ICONS)).toBeTruthy();
   });
 
   it('canlı kaynakta fixture şeridi yok', async () => {
@@ -851,8 +858,9 @@ describe('rota sonucu: konum paylaşımı, duyuru, uyarılar', () => {
     await render(<RouteResultScreen />, { wrapper: createWrapper() });
     await screen.findByTestId('result-summary');
     const strip = screen.getByTestId('route-profile-unsupported');
-    expect(strip.props.accessibilityLabel).toBe(tr.route.profileLine.unsupported);
-    expect(screen.getByText(tr.route.profileLine.unsupported)).toBeTruthy();
+    // Kutusuz tek metin: kenarlık yok, ekran okuyucuda metnin kendisi okunur.
+    expect(StyleSheet.flatten(strip.props.style).borderWidth).toBeUndefined();
+    expect(strip).toHaveTextContent(/hareket kısıtlı profiline göre hesaplanır\./);
   });
 
   it('"Değiştir" düğmesinin etiketi "Profili değiştir"', async () => {

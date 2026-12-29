@@ -99,7 +99,9 @@ export function toPointsApiError(error: unknown): PointsApiError {
 
 // Nokta ekleme API'si için (create/attach): oy eşlemesine düşmez.
 export function toCreateApiError(error: unknown): PointsApiError {
-  return error instanceof PointsApiError ? error : new PointsApiError(pointsErrorKey(error, 'create'));
+  return error instanceof PointsApiError
+    ? error
+    : new PointsApiError(pointsErrorKey(error, 'create'));
 }
 
 // Ekranda gösterilecek i18n anahtarı (herhangi bir hata değeri için).

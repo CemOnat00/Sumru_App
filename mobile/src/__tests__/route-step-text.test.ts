@@ -182,6 +182,11 @@ describe('null / boş etiket yedekleri', () => {
       params: { destination: d },
     });
 
+  it('ramp: ondalık eğim virgülle okunur', () => {
+    const s = step({ instruction_key: 'route.step.ramp', distance_m: 18, slope_pct: 39.2 });
+    expect(buildStepA11yText(s, t)).toContain('Eğim yüzde 39,2.');
+  });
+
   it.each([null, undefined, '', '   '])('start_label %p -> "Başlangıç noktası"', (v) => {
     expect(buildStepText(start(v), t)).toMatch(/^Başlangıç noktası yakınından/);
   });

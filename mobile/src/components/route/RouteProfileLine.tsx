@@ -1,26 +1,27 @@
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { InfoStrip } from '@/components/InfoStrip';
-import { MaterialIcon } from '@/components/icons/MaterialIcon';
 import { FocusPressable } from '@/components/FocusPressable';
+import { MaterialIcon } from '@/components/icons/MaterialIcon';
+import { PROFILE_ICON } from '@/components/profile/ProfileOptionList';
 import { useGuardedPush } from '@/navigation/useGuardedPush';
 import { useProfile } from '@/profile/ProfileProvider';
 import { colors, minTarget, space, typography } from '@/theme/tokens';
 
-// "Profil: Hareket kısıtlı · Değiştir". Rotaya giden profili (etkin değilse yedek) gösterir ve
-// profil ekranına götürür. Profil adı yazıyla verilir; simge yalnızca süstür.
+// "Profil: Görme engelli · Değiştir". Kullanıcının seçtiği profili gösterir ve profil ekranına
+// götürür; seçim henüz desteklenmiyorsa rotanın hangi profille hesaplandığı altında yazar.
+// Profil adı yazıyla verilir; simge yalnızca süstür.
 export function RouteProfileLine() {
   const { t } = useTranslation();
   const { profile, routeProfile } = useProfile();
   const push = useGuardedPush();
-  const name = t(`profile.options.${routeProfile}.name`);
+  const name = t(`profile.options.${profile}.name`);
   // Seçilen profil rotaya gitmiyorsa (yedek profil kullanılıyor) açıkça söylenir.
   const unsupported = profile !== routeProfile;
   return (
     <View style={styles.wrap}>
       <View style={styles.row} testID="route-profile-line">
-        <MaterialIcon name="accessible" size={24} color={colors.icon.primary} />
+        <MaterialIcon name={PROFILE_ICON[profile]} size={24} color={colors.icon.primary} />
         <Text
           accessible
           accessibilityLabel={t('route.profileLine.a11y', { name })}
@@ -44,7 +45,11 @@ export function RouteProfileLine() {
         </FocusPressable>
       </View>
       {unsupported ? (
-        <InfoStrip text={t('route.profileLine.unsupported')} testID="route-profile-unsupported" />
+        <Text maxFontSizeMultiplier={2} style={styles.note} testID="route-profile-unsupported">
+          {t('route.profileLine.unsupported', {
+            name: t(`profile.options.${routeProfile}.name`).toLocaleLowerCase('tr-TR'),
+          })}
+        </Text>
       ) : null}
     </View>
   );
@@ -52,6 +57,7 @@ export function RouteProfileLine() {
 
 const styles = StyleSheet.create({
   wrap: { gap: space[2] },
+  note: { ...typography.note, color: colors.text.secondary },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[2] },
   text: { ...typography.label, flexShrink: 1, color: colors.text.primary },
   change: {

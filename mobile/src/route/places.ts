@@ -109,7 +109,11 @@ const isGatePoi = (p: PoiRow) => p.category === 'other' && !p.building_id;
 
 const codeMap = (data: PlacesData) => new Map(data.buildings.map((b) => [b.id, b.code]));
 
-// Hedef listesi: binalar + POI'ler.
+// Ad karşılaştırma: boşluk ve büyük-küçük harf farkı önemsiz (Türkçe İ/I).
+const nameKey = (name: string) => name.trim().replace(/\s+/g, ' ').toLocaleLowerCase('tr-TR');
+
+// Hedef listesi: binalar + POI'ler. Listedeki bağlı binasıyla aynı adı taşıyan POI (ör. binanın
+// "academic" kaydı) aynı hedefi iki kez göstereceği için alınmaz.
 export function toDestinations(
   data: PlacesData,
   profile: RouteProfile = 'hareket_kisitli',
@@ -117,7 +121,12 @@ export function toDestinations(
   const codeOf = codeMap(data);
   const allowed = data.destinationBuildingIds ? new Set(data.destinationBuildingIds) : null;
   const buildings = data.buildings.filter((b) => !allowed || allowed.has(b.id));
-  const pois = data.pois.filter((p) => !allowed || (p.building_id && allowed.has(p.building_id)));
+  const listed = new Map(buildings.map((b) => [b.id, nameKey(b.name)]));
+  const pois = data.pois.filter(
+    (p) =>
+      (!allowed || (p.building_id && allowed.has(p.building_id))) &&
+      !(p.building_id && listed.get(p.building_id) === nameKey(p.name)),
+  );
   return [
     ...buildings.map((b) => buildingPlace(data, b, profile)),
     ...pois.map((p) => poiPlace(p, codeOf)),

@@ -530,7 +530,7 @@
       "changeHint": "Profil ekranını açar; seçiminizi buradan değiştirebilirsiniz",
       "a11y": "Rota profili: {{name}}",
       "changeA11y": "Profili değiştir",
-      "unsupported": "Seçtiğiniz profil henüz rota için desteklenmiyor; merdivensiz rota gösteriliyor."
+      "unsupported": "Bu profil henüz hazır değil. Rota, {{name}} profiline göre hesaplanır."
     },
     "kind": {
       "building": "Bina",
