@@ -6,7 +6,9 @@ import { SumruMap, type MapMarkerData, type SumruMapHandle } from '@/components/
 import { clampPadding, regionContains, withMinSpan } from '@/components/map/camera';
 import { groupMarkers } from '@/components/map/group-markers';
 import { MARKER_GROUP_DISTANCE_M } from '@/config/map-markers';
+import tr from '@/i18n/locales/tr.json';
 import { mapMock } from '@/test/map-mock';
+import { colors } from '@/theme/tokens';
 
 // Not: react-native-maps taklittir; anchor kaydırması, zIndex ve sığdırmanın cihazdaki görünümü
 // doğrulanmadı.
@@ -93,7 +95,50 @@ describe('gruplanan işaretçiler', () => {
       />,
     );
 
-    expect(markerById('ramp').props.zIndex).toBeGreaterThan(markerById('wc').props.zIndex);
+    const selected = markerById('ramp, seçili nokta');
+    expect(selected.props.zIndex).toBeGreaterThan(markerById('wc').props.zIndex);
+  });
+
+  it('seçili nokta koyu dış çerçeveyle çizilir; merkez kaymaz, diğerlerinde çerçeve yoktur', async () => {
+    await render(
+      <SumruMap
+        accessibilityLabel="harita"
+        markers={[point('wc', 0), point('far', 100)]}
+        focusedMarkerId="wc"
+      />,
+    );
+
+    const frames = screen.getAllByTestId('point-marker-selected', HIDDEN);
+    expect(frames).toHaveLength(1);
+    const style = StyleSheet.flatten(frames[0].props.style);
+    expect(style.borderWidth).toBeGreaterThanOrEqual(4);
+    expect(style.borderColor).toBe(colors.border.strong);
+    expect(markerById('wc, seçili nokta').props.anchor).toEqual({ x: 0.5, y: 0.5 });
+  });
+
+  it('satırda en çok 3 işaretçi; fazlası alt satıra, satır 320 pt ekrana sığar', async () => {
+    const original = Dimensions.get('window');
+    await act(async () => {
+      Dimensions.set({ window: { ...original, width: 320, fontScale: 2 } });
+    });
+    const ids = ['a', 'b', 'c', 'd', 'e'];
+    await render(
+      <SumruMap accessibilityLabel="harita" markers={ids.map((id, i) => point(id, i))} />,
+    );
+
+    expect(ids.map((id) => markerById(id).props.anchor)).toEqual([
+      { x: 1.5, y: 0.5 },
+      { x: 0.5, y: 0.5 },
+      { x: -0.5, y: 0.5 },
+      { x: 1, y: -0.5 },
+      { x: 0, y: -0.5 },
+    ]);
+    const width = StyleSheet.flatten(screen.getAllByTestId(/^point-marker-/, HIDDEN)[0].props.style)
+      .width as number;
+    expect(width * 3).toBeLessThanOrEqual(320);
+    await act(async () => {
+      Dimensions.set({ window: original });
+    });
   });
 });
 
@@ -106,44 +151,91 @@ describe('harita açıklaması', () => {
     expect(label.props.pointerEvents).toBe('none');
     expect(screen.queryByText('açıklama')).toBeNull();
     const style = StyleSheet.flatten(label.props.style);
-    expect(style).toMatchObject({ position: 'absolute', left: 0, right: 0 });
+    expect(style).toMatchObject({ position: 'absolute', left: 0, right: 0, top: 0 });
     expect(style.height).toBeGreaterThanOrEqual(24);
     expect(style.backgroundColor).toBeUndefined();
   });
+
+  it('haritanın üst kenarında (mapPadding.top altında) ve haritadan önce durur', async () => {
+    await render(<SumruMap accessibilityLabel="açıklama" mapPadding={{ top: 120 }} />);
+
+    const label = screen.getByTestId('map-label');
+    expect(StyleSheet.flatten(label.props.style).top).toBe(120);
+    expect(StyleSheet.flatten(label.props.style).bottom).toBeUndefined();
+    const siblings = label.parent!.children.map((c) =>
+      typeof c === 'string' ? c : c.props.testID,
+    );
+    expect(siblings.indexOf('map-label')).toBeLessThan(siblings.indexOf('mock-map-view'));
+  });
 });
 
+describe('atıf', () => {
+  it('harita ekranın altına değmiyorsa güvenli alan payı almaz; sol altta logoya yer bırakır', async () => {
+    const { rerender } = await render(<SumruMap accessibilityLabel="harita" />);
+    expect(screen.getByTestId('map-bottom-area').props.edges).toEqual({
+      bottom: 'additive',
+      top: 'off',
+      left: 'off',
+      right: 'off',
+    });
+    const attribution = StyleSheet.flatten(screen.getByText(tr.map.attribution).props.style);
+    expect(attribution.alignSelf).toBe('flex-end');
+    expect(attribution.marginLeft).toBeGreaterThanOrEqual(80);
+
+    await rerender(<SumruMap accessibilityLabel="harita" atScreenBottom={false} />);
+    expect(screen.getByTestId('map-bottom-area').props.edges).toEqual({
+      bottom: 'off',
+      top: 'off',
+      left: 'off',
+      right: 'off',
+    });
+  });
+});
+
+const ROUTE = {
+  coordinates: [
+    { latitude: 1, longitude: 2 },
+    { latitude: 3, longitude: 4 },
+  ],
+  startLabel: 'a',
+  endLabel: 'b',
+};
+// Alt alan 100 pt, atıf alanı 56. pt'den başlar: altta 44 pt dolu; üstü denetimlerdir.
+const measure = (mapHeight: number) =>
+  act(async () => {
+    screen.getByTestId('map-bottom-area').props.onLayout(layout(400, 100));
+    screen
+      .getByTestId('map-info-area')
+      .props.onLayout({ nativeEvent: { layout: { x: 0, y: 56, width: 400, height: 36 } } });
+    mapView().parent!.props.onLayout(layout(400, mapHeight));
+  });
+const lastPadding = () => mapMock.fitToCoordinates.mock.lastCall![1].edgePadding;
+
 describe('sığdırma kenar boşluğu', () => {
-  const ROUTE = {
-    coordinates: [
-      { latitude: 1, longitude: 2 },
-      { latitude: 3, longitude: 4 },
-    ],
-    startLabel: 'a',
-    endLabel: 'b',
-  };
   const renderRoute = async (mapHeight: number) => {
     await render(
       <SumruMap accessibilityLabel="harita" routeLine={ROUTE}>
         <Text>denetim</Text>
       </SumruMap>,
     );
-    await act(async () => {
-      screen.getByTestId('map-bottom-area').props.onLayout(layout(400, 100));
-      mapView().parent!.props.onLayout(layout(400, mapHeight));
-    });
+    await measure(mapHeight);
     await ready();
-    return mapMock.fitToCoordinates.mock.lastCall![1].edgePadding;
+    return lastPadding();
   };
 
-  it('alt alanın yüksekliği alta, denetim genişliği sağa eklenir', async () => {
-    expect(await renderRoute(800)).toEqual({ top: 56, left: 56, right: 104, bottom: 156 });
+  it('altta yalnızca atıf alanı, sağda denetim genişliği eklenir (düğme yüksekliği girmez)', async () => {
+    expect(await renderRoute(800)).toEqual({ top: 56, left: 56, right: 104, bottom: 100 });
   });
 
-  it('küçük haritada boşlukların toplamı haritayı aşmaz', async () => {
-    const p = await renderRoute(250);
+  it.each([
+    [431, 52, 96],
+    [277, 33, 77],
+    [160, 18, 61],
+  ])('%i pt haritada rotaya alanın en az yarısı kalır', async (height, top, bottom) => {
+    const p = await renderRoute(height);
 
-    expect(p.top + p.bottom).toBeLessThanOrEqual(150);
-    expect(p.bottom).toBeGreaterThan(p.top);
+    expect({ top: p.top, bottom: p.bottom }).toEqual({ top, bottom });
+    expect(height - p.top - p.bottom).toBeGreaterThanOrEqual(height / 2);
   });
 
   it('mapPadding kullanılabilir alandan düşülür', () => {
@@ -152,7 +244,92 @@ describe('sığdırma kenar boşluğu', () => {
       { width: 400, height: 600 },
       { top: 400, right: 0, bottom: 0, left: 0 },
     );
-    expect(p.top + p.bottom).toBeLessThanOrEqual(120);
+    expect(p.top + p.bottom).toBeLessThanOrEqual(100);
+  });
+});
+
+describe('harita boyutu değişince', () => {
+  const resize = (height: number) =>
+    act(async () => {
+      mapView().parent!.props.onLayout(layout(400, height));
+    });
+  const region = { latitude: 2, longitude: 3, latitudeDelta: 1, longitudeDelta: 1 };
+  const renderFitted = async () => {
+    const ref = createRef<SumruMapHandle>();
+    await render(<SumruMap ref={ref} accessibilityLabel="harita" routeLine={ROUTE} />);
+    await measure(431);
+    await ready();
+    mapMock.fitToCoordinates.mockClear();
+    return ref;
+  };
+
+  it('rota yeni boyutla animasyonsuz yeniden sığdırılır; aynı boyut tekrar sığdırmaz', async () => {
+    await renderFitted();
+
+    await resize(277);
+    expect(mapMock.fitToCoordinates).toHaveBeenCalledTimes(1);
+    expect(mapMock.fitToCoordinates.mock.lastCall![0]).toEqual(ROUTE.coordinates);
+    expect(mapMock.fitToCoordinates.mock.lastCall![1].animated).toBe(false);
+    expect(lastPadding().top).toBe(33);
+
+    await resize(277);
+    expect(mapMock.fitToCoordinates).toHaveBeenCalledTimes(1);
+  });
+
+  it('fitTo ile yapılan sığdırma da yeniden uygulanır', async () => {
+    const ref = createRef<SumruMapHandle>();
+    await render(<SumruMap ref={ref} accessibilityLabel="harita" />);
+    await measure(431);
+    await ready();
+    await act(async () => ref.current!.fitTo([ROUTE.coordinates[0]], { minDelta: 0.004 }));
+    mapMock.fitToCoordinates.mockClear();
+
+    await resize(277);
+
+    expect(mapMock.fitToCoordinates).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    [
+      'parmak hareketi başlayınca',
+      () => mapView().props.onRegionChangeStart(region, { isGesture: true }),
+    ],
+    [
+      'parmak hareketi bitince',
+      () => mapView().props.onRegionChangeComplete(region, { isGesture: true }),
+    ],
+  ])('%s yeniden sığdırmaz', async (_name, gesture) => {
+    await renderFitted();
+    await act(async () => gesture());
+
+    await resize(277);
+
+    expect(mapMock.fitToCoordinates).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['yakınlaştırma', (h: SumruMapHandle) => h.zoomIn()],
+    ['uzaklaştırma', (h: SumruMapHandle) => h.zoomOut()],
+    ['animateTo', (h: SumruMapHandle) => h.animateTo(ROUTE.coordinates[0])],
+  ])('%s sonrası yeniden sığdırmaz', async (_name, use) => {
+    const ref = await renderFitted();
+    await act(async () => use(ref.current!));
+
+    await resize(277);
+
+    expect(mapMock.fitToCoordinates).not.toHaveBeenCalled();
+  });
+
+  it('programlı bölge olayı yeniden sığdırmayı iptal etmez', async () => {
+    await renderFitted();
+    await act(async () => {
+      mapView().props.onRegionChangeStart(region, { isGesture: false });
+      mapView().props.onRegionChangeComplete(region, { isGesture: false });
+    });
+
+    await resize(277);
+
+    expect(mapMock.fitToCoordinates).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -207,6 +384,74 @@ describe('başlangıç kamerası koruması', () => {
 
     expect(mapView().props.initialRegion).toEqual(START);
     expect(mapMock.animateToRegion.mock.calls.map((c) => c[0].latitude)).toEqual([40, 41]);
+  });
+
+  const renderGuarded = async () => {
+    const ref = createRef<SumruMapHandle>();
+    const onRegionChange = jest.fn();
+    await render(
+      <SumruMap
+        ref={ref}
+        accessibilityLabel="harita"
+        initialRegion={START}
+        onRegionChange={onRegionChange}
+      />,
+    );
+    return { ref, onRegionChange };
+  };
+  const moved = { ...START, latitude: 40.005 };
+
+  it('onMapReady hiç gelmese de parmak hareketi iletilir', async () => {
+    const { ref, onRegionChange } = await renderGuarded();
+    ref.current!.fitTo(ROUTE.coordinates, { minDelta: 0.004 });
+
+    await act(async () => mapView().props.onRegionChangeComplete(moved, { isGesture: true }));
+
+    expect(onRegionChange).toHaveBeenCalledWith(moved);
+    await ready();
+    expect(mapMock.fitToCoordinates).not.toHaveBeenCalled();
+  });
+
+  it('getMapBoundaries sonuçlanmasa da parmak hareketi iletilir', async () => {
+    mapMock.getMapBoundaries.mockReturnValue(new Promise(() => {}));
+    const { onRegionChange } = await renderGuarded();
+    await ready();
+
+    await act(async () => mapView().props.onRegionChangeComplete(moved, { isGesture: true }));
+
+    expect(onRegionChange).toHaveBeenCalledWith(moved);
+  });
+
+  it('zaman aşımından sonra olaylar iletilir', async () => {
+    jest.useFakeTimers();
+    const { onRegionChange } = await renderGuarded();
+    await act(async () => mapView().props.onRegionChangeComplete(moved));
+    expect(onRegionChange).not.toHaveBeenCalled();
+
+    await act(async () => {
+      jest.advanceTimersByTime(3000);
+    });
+    await act(async () => mapView().props.onRegionChangeComplete(moved));
+
+    expect(onRegionChange).toHaveBeenCalledWith(moved);
+    jest.useRealTimers();
+  });
+
+  it.each([
+    ['animateTo', (h: SumruMapHandle) => h.animateTo({ latitude: 41, longitude: 31 })],
+    ['yakınlaştırma', (h: SumruMapHandle) => h.zoomIn()],
+  ])('okuma sürerken %s çağrıldıysa başlangıç bölgesi geri uygulanmaz', async (_name, use) => {
+    let resolve!: (b: ReturnType<typeof bounds>) => void;
+    mapMock.getMapBoundaries.mockReturnValue(new Promise((r) => (resolve = r)));
+    const { ref, onRegionChange } = await renderGuarded();
+    await ready();
+    await act(async () => use(ref.current!));
+
+    await act(async () => resolve(bounds(50.25, -1.82)));
+
+    expect(mapMock.animateToRegion).toHaveBeenCalledTimes(1);
+    expect(mapMock.animateToRegion.mock.calls[0][0]).not.toEqual(START);
+    expect(onRegionChange).not.toHaveBeenCalled();
   });
 
   it('regionContains 180. boylamı geçen görünümde de doğru', () => {

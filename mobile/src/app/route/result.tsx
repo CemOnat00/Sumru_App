@@ -339,6 +339,7 @@ export default function RouteResultScreen() {
       ref={mapRef}
       accessibilityLabel={routeLine ? t('route.result.mapLabel') : t('route.result.mapLabelEmpty')}
       routeLine={routeLine}
+      atScreenBottom={false}
       showsUserLocation={locationStatus === 'granted'}
     >
       <MapControls

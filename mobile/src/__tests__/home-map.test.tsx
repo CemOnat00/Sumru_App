@@ -67,6 +67,18 @@ describe('ana harita açılışı', () => {
     expect(mapMock.fitToCoordinates).not.toHaveBeenCalled();
   });
 
+  it('parmakla sürükleme sürerken gelen ilk yanıt haritayı oynatmaz', async () => {
+    let resolve!: (rows: typeof SAMPLE_POINT_ROWS) => void;
+    fetchPoints.mockReturnValue(new Promise((r) => (resolve = r as typeof resolve)));
+    await renderHome();
+    await ready();
+    await act(async () => mapView().props.onRegionChangeStart({}, { isGesture: true }));
+    await act(async () => resolve(SAMPLE_POINT_ROWS));
+    await pointsShown();
+
+    expect(mapMock.fitToCoordinates).not.toHaveBeenCalled();
+  });
+
   it('kullanıcı önce denetim kullandıysa sığdırmaz', async () => {
     let resolve!: (rows: typeof SAMPLE_POINT_ROWS) => void;
     fetchPoints.mockReturnValue(new Promise((r) => (resolve = r as typeof resolve)));
@@ -106,6 +118,23 @@ describe('"Ortalandı" kartı', () => {
     expect(card()).not.toBeNull();
     await act(async () => mapView().props.onRegionChangeComplete(region, { isGesture: true }));
     expect(card()).toBeNull();
+  });
+
+  it('kart kalkınca harita dolgusu küçülmez (kamera zıplamaz), sonraki değişimler uygulanır', async () => {
+    mockSearchParams = FOCUS;
+    await renderHome();
+    const overlay = (height: number) =>
+      act(async () => {
+        screen.getByTestId('home-overlay').props.onLayout({ nativeEvent: { layout: { height } } });
+      });
+    await overlay(300);
+
+    await act(async () => mockBlur!());
+    await overlay(240);
+    expect(mapView().props.mapPadding.top).toBe(300);
+
+    await overlay(260);
+    expect(mapView().props.mapPadding.top).toBe(260);
   });
 
   it('"Konumuma git"e basınca kalkar', async () => {

@@ -51,8 +51,8 @@ export interface SumruMapHandle {
   animateTo: (coordinate: MapCoordinate, options?: { maxDelta?: number }) => void;
   /**
    * Haritayı animasyonsuz olarak koordinatların hepsine sığdırır; görünür alan `minDelta`dan
-   * (derece) dar olmaz. Harita hazır olmadan çağrılırsa bekler; araya giren animateTo veya
-   * yakınlaştırma bekleyen sığdırmayı iptal eder.
+   * (derece) dar olmaz. Harita hazır olmadan çağrılırsa bekler. Harita boyutu değişince yeni
+   * boyutla yeniden uygulanır; araya giren parmak hareketi, animateTo veya yakınlaştırma iptal eder.
    */
   fitTo: (coordinates: readonly MapCoordinate[], options: { minDelta: number }) => void;
 }
@@ -98,7 +98,17 @@ export interface SumruMapProps {
   onRegionChange?: (region: MapRegion) => void;
   /** Kullanıcı haritayı parmakla kaydırdığında/yakınlaştırdığında (hareket bitince). */
   onUserGesture?: () => void;
-  /** Bu id'li işaretçi diğerlerinin üstünde çizilir. */
+  /** Kullanıcı parmakla harita hareketine başladığında (hareket sürerken). */
+  onUserGestureStart?: () => void;
+  /**
+   * Harita ekranın alt kenarına değiyor mu; değiyorsa alt denetimler ve atıf güvenli alan payı
+   * alır. Varsayılan: true.
+   */
+  atScreenBottom?: boolean;
+  /**
+   * Bu id'li işaretçi diğerlerinin üstünde, koyu dış çerçeveyle çizilir; ekran okuyucu
+   * etiketine "seçili nokta" eklenir.
+   */
   focusedMarkerId?: string;
   /** Bir işaretçiye dokunulduğunda (veya ekran okuyucuyla etkinleştirildiğinde) id ile çağrılır. */
   onMarkerPress?: (id: string) => void;

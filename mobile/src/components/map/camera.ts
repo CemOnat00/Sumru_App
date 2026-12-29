@@ -1,7 +1,18 @@
 import type { MapCoordinate, MapEdgePadding, MapRegion } from './types';
 
 // Sığdırmada kenar boşlukları haritanın en çok bu oranını kaplar; kalanı noktalara/rotaya kalır.
-const MAX_PADDING_RATIO = 0.6;
+const MAX_PADDING_RATIO = 0.5;
+// Taban boşluk: büyük haritada en çok, alçak haritada yüksekliğin bu oranı kadar küçülür.
+const BASE_PADDING = 56;
+const MIN_BASE_PADDING = 16;
+const BASE_PADDING_RATIO = 0.12;
+
+export function fitBasePadding(size: { height: number }, mapPadding: MapEdgePadding): number {
+  if (size.height <= 0) return BASE_PADDING;
+  const usable = size.height - mapPadding.top - mapPadding.bottom;
+  const scaled = Math.round(usable * BASE_PADDING_RATIO);
+  return Math.min(BASE_PADDING, Math.max(MIN_BASE_PADDING, scaled));
+}
 
 export function regionFromBounds(northEast: MapCoordinate, southWest: MapCoordinate): MapRegion {
   let lngDelta = northEast.longitude - southWest.longitude;

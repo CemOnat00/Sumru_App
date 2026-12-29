@@ -24,7 +24,13 @@ import { MARKER_GROUP_DISTANCE_M } from '@/config/map-markers';
 import { isGoogleMapsConfigured } from '@/config/maps';
 import { colors, size } from '@/theme/tokens';
 
-import { clampPadding, regionContains, regionFromBounds, withMinSpan } from './camera';
+import {
+  clampPadding,
+  fitBasePadding,
+  regionContains,
+  regionFromBounds,
+  withMinSpan,
+} from './camera';
 import { groupMarkers } from './group-markers';
 import { MapPointMarker } from './MapPointMarker';
 import { groupedMarkerWidth } from './PointMarkerView';
@@ -36,7 +42,10 @@ const ROUTE_WIDTH = 6;
 // Beyaz kenarlık: çizgi altlıktan renge bağlı kalmadan ayrılır.
 const ROUTE_CASING_COLOR = colors.border.onMap;
 const ROUTE_CASING_WIDTH = 10;
-const ROUTE_FIT_PADDING_POINTS = 56;
+// Sol alttaki Google logosu için ayrılan boşluk: atıf (büyük yazıda satır kırarak) onu örtmez.
+const GOOGLE_LOGO_WIDTH = 80;
+// onMapReady ya da getMapBoundaries hiç sonuçlanmazsa bölge olayları en çok bu kadar yutulur.
+const CAMERA_CHECK_TIMEOUT_MS = 3000;
 // Görünmez harita açıklamasının yüksekliği (ekran okuyucu odağı için sıfır olamaz).
 const CAPTION_HEIGHT = 24;
 
@@ -64,6 +73,8 @@ function SumruMapComponent({
   mapPadding,
   onRegionChange,
   onUserGesture,
+  onUserGestureStart,
+  atScreenBottom = true,
   onMarkerPress,
   focusedMarkerId,
   testID,
@@ -71,7 +82,7 @@ function SumruMapComponent({
   const { t } = useTranslation();
   const googleConfigured = isGoogleMapsConfigured();
   const mapRef = useRef<MapView>(null);
-  const { fontScale } = useWindowDimensions();
+  const { fontScale, width: windowWidth } = useWindowDimensions();
   // İlk bağlanıştaki başlangıç bölgesi; prop sonradan değişse de (konum seçme) sabit kalır.
   const [startRegion] = useState<MapRegion>(initialRegion);
   // Hedef bölge; art arda basışlar animasyon bitmeden de doğru birikir.
@@ -81,15 +92,21 @@ function SumruMapComponent({
   const pendingFit = useRef<{ coordinates: readonly MapCoordinate[]; minDelta: number } | null>(
     null,
   );
+  // Son sığdırılan koordinatlar: harita boyutu değişince yeniden sığdırılır. Kullanıcı haritayı
+  // devraldıysa (parmak, yakınlaştırma düğmesi, animateTo) null olur.
+  const lastFit = useRef<readonly MapCoordinate[] | null>(null);
+  const userMoved = useRef(false);
+  // Kamera kodla her oynatıldığında artar.
+  const moveCount = useRef(0);
   // Sığdırma kenar boşlukları için ölçülen boyutlar.
   const mapSize = useRef({ width: 0, height: 0 });
-  const bottomAreaHeight = useRef(0);
-  const handleContainerLayout = useCallback((e: LayoutChangeEvent) => {
-    const { width, height } = e.nativeEvent.layout;
-    mapSize.current = { width, height };
-  }, []);
+  // Alt alanın yüksekliği ve atfın (varsa anahtar notunun) bu alan içindeki üst kenarı.
+  const bottomArea = useRef({ height: 0, infoTop: 0 });
   const handleBottomAreaLayout = useCallback((e: LayoutChangeEvent) => {
-    bottomAreaHeight.current = e.nativeEvent.layout.height;
+    bottomArea.current.height = e.nativeEvent.layout.height;
+  }, []);
+  const handleInfoLayout = useCallback((e: LayoutChangeEvent) => {
+    bottomArea.current.infoTop = e.nativeEvent.layout.y;
   }, []);
   const ignoreRegionEventsUntil = useRef(0);
   // Harita hazır olmadan gelen odak hedefi kaybolmasın: hazır olunca uygulanır.
@@ -119,6 +136,7 @@ function SumruMapComponent({
   const go = useCallback((region: MapRegion, animated = true) => {
     const duration = !animated || reduceMotion.current ? 0 : ZOOM_ANIMATION_MS;
     regionRef.current = region;
+    moveCount.current += 1;
     ignoreRegionEventsUntil.current = Date.now() + duration + REGION_EVENT_GRACE_MS;
     mapRef.current?.animateToRegion(region, duration);
   }, []);
@@ -140,22 +158,24 @@ function SumruMapComponent({
 
   // Koordinatların hepsini görünür yapar. Hedef bölge önceden bilinmediği için olay yok sayma
   // penceresi kapatılır: sığdırma bitince gelen onRegionChangeComplete bölge durumunu günceller
-  // (yakınlaştır/uzaklaştır sığdırılmış görünümden devam eder). Alt kenarda alt alan (denetimler,
-  // atıf), sağda denetim genişliği boş bırakılır. edgePadding iki platformda da point/dp'dir
+  // (yakınlaştır/uzaklaştır sığdırılmış görünümden devam eder). Altta yalnızca atıf alanı boş
+  // bırakılır; denetimleri sağdaki boşluk korur. edgePadding iki platformda da point/dp'dir
   // (react-native-maps Android'de yoğunlukla kendisi çarpar).
   const applyFit = useCallback(
     (coordinates: readonly MapCoordinate[], animated = true) => {
-      const base = ROUTE_FIT_PADDING_POINTS;
+      const base = fitBasePadding(mapSize.current, mapPaddingRef.current);
+      const { height, infoTop } = bottomArea.current;
       const edgePadding = clampPadding(
         {
           top: base,
           left: base,
           right: base + (hasControls ? size.mapControl : 0),
-          bottom: base + bottomAreaHeight.current,
+          bottom: base + Math.max(0, height - infoTop),
         },
         mapSize.current,
         mapPaddingRef.current,
       );
+      lastFit.current = coordinates;
       ignoreRegionEventsUntil.current = 0;
       mapRef.current?.fitToCoordinates(
         coordinates.map((c) => ({ latitude: c.latitude, longitude: c.longitude })),
@@ -164,10 +184,25 @@ function SumruMapComponent({
     },
     [hasControls],
   );
+  const handleContainerLayout = useCallback(
+    (e: LayoutChangeEvent) => {
+      const { width, height } = e.nativeEvent.layout;
+      const changed = width !== mapSize.current.width || height !== mapSize.current.height;
+      mapSize.current = { width, height };
+      if (changed && mapReady.current && lastFit.current) applyFit(lastFit.current, false);
+    },
+    [applyFit],
+  );
+  // Kullanıcı (ya da onun adına bir düğme) haritayı devraldı: bekleyen ve saklanan sığdırma düşer.
+  const takeOver = useCallback(() => {
+    userMoved.current = true;
+    lastFit.current = null;
+    pendingFit.current = null;
+  }, []);
 
   useImperativeHandle(ref, () => {
     const zoomBy = (factor: number) => {
-      pendingFit.current = null;
+      takeOver();
       const r = regionRef.current;
       go({
         ...r,
@@ -207,15 +242,18 @@ function SumruMapComponent({
         fitNow(coordinates, options.minDelta);
       },
       animateTo: (c: MapCoordinate, options?: { maxDelta?: number }) => {
-        pendingFit.current = null;
         if (!mapReady.current) {
+          // Harita henüz açılmadı: başlangıç bölgesi denetimi yine yapılır, hedef sonra uygulanır.
+          pendingFit.current = null;
+          lastFit.current = null;
           pendingTarget.current = { c, maxDelta: options?.maxDelta };
           return;
         }
+        takeOver();
         applyTarget(c, options?.maxDelta);
       },
     };
-  }, [go, applyFit]);
+  }, [go, applyFit, takeOver]);
 
   const reportRegion = useCallback(
     (region: MapRegion) => {
@@ -230,13 +268,31 @@ function SumruMapComponent({
     },
     [onRegionChange],
   );
+  // Parmak hareketi kamera denetimini de bitirir: kullanıcının götürdüğü bölge yutulmaz.
+  const takeOverByGesture = useCallback(() => {
+    takeOver();
+    pendingTarget.current = null;
+    cameraChecked.current = true;
+    ignoreRegionEventsUntil.current = 0;
+  }, [takeOver]);
+  const handleRegionChangeStart = useCallback(
+    (_region: MapRegion, details?: { isGesture?: boolean }) => {
+      if (!details?.isGesture) return;
+      takeOverByGesture();
+      onUserGestureStart?.();
+    },
+    [takeOverByGesture, onUserGestureStart],
+  );
   const handleRegionChangeComplete = useCallback(
     (region: MapRegion, details?: { isGesture?: boolean }) => {
+      if (details?.isGesture) {
+        takeOverByGesture();
+        onUserGesture?.();
+      }
       if (!cameraChecked.current) return;
-      if (details?.isGesture) onUserGesture?.();
       reportRegion(region);
     },
-    [reportRegion, onUserGesture],
+    [reportRegion, onUserGesture, takeOverByGesture],
   );
 
   const routeCoordinates = useMemo(
@@ -254,6 +310,7 @@ function SumruMapComponent({
   // Rota değişince çizgiye sığdırılır (harita hazırsa); ilk sığdırma haritanın hazır olmasından
   // ve görünür alanın okunmasından sonra handleMapReady'de yapılır.
   useEffect(() => {
+    if (routeCoordinates) userMoved.current = false;
     if (mapReady.current && routeCoordinates) applyFit(routeCoordinates);
   }, [routeCoordinates, applyFit]);
 
@@ -269,12 +326,30 @@ function SumruMapComponent({
       mounted.current = false;
     };
   }, []);
+  // Kamera denetimini bitirir: olaylar artık iletilir, harita hazırsa bekleyenler uygulanır.
+  const settled = useRef(false);
+  const settleCamera = useCallback(() => {
+    if (settled.current) return;
+    cameraChecked.current = true;
+    if (!mapReady.current) return;
+    settled.current = true;
+    applyPending.current();
+    // Sığdırma, görünür alan okunduktan sonra: okuma sığdırma animasyonunun ortasına denk gelmesin.
+    if (routeCoordinatesRef.current && !userMoved.current) applyFit(routeCoordinatesRef.current);
+  }, [applyFit]);
+  useEffect(() => {
+    const id = setTimeout(settleCamera, CAMERA_CHECK_TIMEOUT_MS);
+    return () => clearTimeout(id);
+  }, [settleCamera]);
   const handleMapReady = useCallback(() => {
     mapReady.current = true;
+    const movesAtReady = moveCount.current;
     void mapRef.current
       ?.getMapBoundaries()
       .then(({ northEast, southWest }) => {
-        if (!mounted.current) return;
+        // Okuma sürerken harita oynatıldıysa bu sınırlar eskidir: başlangıç bölgesi uygulanmaz.
+        const moved = userMoved.current || moveCount.current !== movesAtReady;
+        if (!mounted.current || settled.current || moved) return;
         cameraChecked.current = true;
         const visible = regionFromBounds(northEast, southWest);
         if (regionContains(visible, startRegion)) reportRegion(visible);
@@ -282,13 +357,9 @@ function SumruMapComponent({
       })
       .catch(() => {})
       .then(() => {
-        if (!mounted.current) return;
-        cameraChecked.current = true;
-        applyPending.current();
-        // Sığdırma, görünür alan okunduktan sonra: okuma sığdırma animasyonunun ortasına denk gelmesin.
-        if (routeCoordinatesRef.current) applyFit(routeCoordinatesRef.current);
+        if (mounted.current) settleCamera();
       });
-  }, [reportRegion, applyFit, go, startRegion]);
+  }, [reportRegion, settleCamera, go, startRegion]);
 
   const polylineCoordinates = useMemo(
     () =>
@@ -321,16 +392,20 @@ function SumruMapComponent({
         if (pending && accessibilityLabel) {
           accessibilityLabel = t('points.a11yLabelPending', { label: accessibilityLabel });
         }
+        const focused = m.id === focusedMarkerId;
+        if (focused && accessibilityLabel) {
+          accessibilityLabel = t('points.a11yLabelSelected', { label: accessibilityLabel });
+        }
         const slot = groups.get(m.id);
         return (
           <MapPointMarker
             // Görünümü etkileyen alanlar (yazı ölçeği dahil) key'de: değişince Marker yeniden
             // bağlanır ve bitmap'i yeniden çizilir (bkz. MapPointMarker).
-            key={`${m.id}|${m.kind ?? ''}|${m.status ?? ''}|${accessibilityLabel ?? ''}|${fontScale}|${slot?.index ?? 0}/${slot?.size ?? 1}`}
+            key={`${m.id}|${m.kind ?? ''}|${m.status ?? ''}|${accessibilityLabel ?? ''}|${fontScale}|${windowWidth}|${slot?.index ?? 0}/${slot?.size ?? 1}`}
             groupIndex={slot?.index}
             groupSize={slot?.size}
-            width={slot ? groupedMarkerWidth(fontScale) : undefined}
-            focused={m.id === focusedMarkerId}
+            width={slot ? groupedMarkerWidth(fontScale, windowWidth) : undefined}
+            focused={focused}
             marker={m}
             accessibilityLabel={accessibilityLabel}
             kindLabel={kindLabel}
@@ -339,19 +414,31 @@ function SumruMapComponent({
           />
         );
       }),
-    [markers, t, fontScale, onMarkerPress, groups, focusedMarkerId],
+    [markers, t, fontScale, windowWidth, onMarkerPress, groups, focusedMarkerId],
   );
 
   return (
     <View style={styles.container} testID={testID} onLayout={handleContainerLayout}>
       {/*
-        Okuma sırası: harita açıklaması, atıf, sonra harita. Etiket MapView'a/sarmalayıcıya
+        Okuma sırası: harita açıklaması, denetimler, atıf, sonra harita. Etiket MapView'a/sarmalayıcıya
         verilmez (işaretçilere erişim kapanırdı); ayrı bir öğede durur. Açıklama yalnızca ekran
-        okuyucu içindir: görünür metin ve zemin çizilmez (harita içeriğini örtmesin).
+        okuyucu içindir: görünür metin ve zemin çizilmez (harita içeriğini örtmesin). Haritanın
+        üst kenarındadır (home göstergesinin üstüne düşmesin).
       */}
+      <View
+        accessible
+        accessibilityRole="text"
+        accessibilityLabel={accessibilityLabel}
+        accessibilityHint={accessibilityHint}
+        pointerEvents="none"
+        // Android boş görünümü yerleşimden atmasın (atarsa ekran okuyucu bulamaz).
+        collapsable={false}
+        style={[styles.caption, { top: nativeMapPadding.top }]}
+        testID="map-label"
+      />
       <SafeAreaView
-        edges={['bottom']}
-        style={styles.bottomArea}
+        edges={atScreenBottom ? ['bottom'] : []}
+        style={[styles.bottomArea, atScreenBottom ? null : styles.bottomAreaInner]}
         pointerEvents="box-none"
         onLayout={handleBottomAreaLayout}
         testID="map-bottom-area"
@@ -361,30 +448,21 @@ function SumruMapComponent({
             {children}
           </View>
         ) : null}
-        <View
-          accessible
-          accessibilityRole="text"
-          accessibilityLabel={accessibilityLabel}
-          accessibilityHint={accessibilityHint}
-          pointerEvents="none"
-          // Android boş görünümü yerleşimden atmasın (atarsa ekran okuyucu bulamaz).
-          collapsable={false}
-          style={styles.caption}
-          testID="map-label"
-        />
-        {__DEV__ && !googleConfigured ? (
-          <View style={styles.noKey} accessible accessibilityRole="alert">
-            <Text maxFontSizeMultiplier={OVERLAY_MAX_FONT_SCALE} style={styles.overlayText}>
-              {t('map.noKey')}
-            </Text>
-          </View>
-        ) : null}
-        <Text
-          maxFontSizeMultiplier={OVERLAY_MAX_FONT_SCALE}
-          style={[styles.overlayText, styles.attribution]}
-        >
-          {t('map.attribution')}
-        </Text>
+        <View pointerEvents="box-none" onLayout={handleInfoLayout} testID="map-info-area">
+          {__DEV__ && !googleConfigured ? (
+            <View style={styles.noKey} accessible accessibilityRole="alert">
+              <Text maxFontSizeMultiplier={OVERLAY_MAX_FONT_SCALE} style={styles.overlayText}>
+                {t('map.noKey')}
+              </Text>
+            </View>
+          ) : null}
+          <Text
+            maxFontSizeMultiplier={OVERLAY_MAX_FONT_SCALE}
+            style={[styles.overlayText, styles.attribution]}
+          >
+            {t('map.attribution')}
+          </Text>
+        </View>
       </SafeAreaView>
       <MapView
         ref={mapRef}
@@ -398,6 +476,7 @@ function SumruMapComponent({
         mapPadding={nativeMapPadding}
         toolbarEnabled={false}
         onMapReady={handleMapReady}
+        onRegionChangeStart={handleRegionChangeStart}
         onRegionChangeComplete={handleRegionChangeComplete}
       >
         {routeCoordinates ? (
@@ -457,6 +536,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingBottom: 8,
   },
+  bottomAreaInner: {
+    paddingBottom: 4,
+  },
   controls: {
     alignSelf: 'flex-end',
   },
@@ -464,7 +546,8 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 0,
     right: 0,
-    bottom: 0,
+    zIndex: 1,
+    elevation: 1,
     height: CAPTION_HEIGHT,
   },
   noKey: {
@@ -477,6 +560,8 @@ const styles = StyleSheet.create({
   attribution: {
     alignSelf: 'flex-end',
     marginTop: 8,
+    marginLeft: GOOGLE_LOGO_WIDTH,
+    textAlign: 'right',
     paddingHorizontal: 6,
     paddingVertical: 2,
     backgroundColor: colors.bg.surface,

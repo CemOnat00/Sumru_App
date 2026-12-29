@@ -1,6 +1,8 @@
 import { memo, useEffect, useState } from 'react';
 import { Marker } from 'react-native-maps';
 
+import { MARKERS_PER_ROW } from '@/config/map-markers';
+
 import { PointMarkerView } from './PointMarkerView';
 import type { MapMarkerData } from './types';
 
@@ -22,7 +24,7 @@ interface MapPointMarkerProps {
   groupSize?: number;
   /** Gruplanan işaretçinin sabit görünüm genişliği. */
   width?: number;
-  /** "Haritada göster" ile gelinen nokta: diğerlerinin üstünde çizilir. */
+  /** "Haritada göster" ile gelinen nokta: diğerlerinin üstünde, dış çerçeveyle çizilir. */
   focused?: boolean;
 }
 
@@ -46,11 +48,16 @@ function MapPointMarkerComponent({
     return () => clearTimeout(id);
   }, [hasCustomView]);
 
-  // Koordinat değişmez; anchor piksel kaydırır (0-1 dışı değer Google'da geçerli): grup,
-  // koordinatın iki yanına eşit dağılır.
+  // Koordinat değişmez; anchor piksel kaydırır (0-1 dışı değer Google'da geçerli): her satır
+  // koordinatın iki yanına eşit dağılır, sonraki satırlar aşağı iner.
+  const row = Math.floor(groupIndex / MARKERS_PER_ROW);
+  const rowSize = Math.min(MARKERS_PER_ROW, groupSize - row * MARKERS_PER_ROW);
   const anchor =
     groupSize > 1
-      ? { x: CENTER_ANCHOR.x - (groupIndex - (groupSize - 1) / 2), y: CENTER_ANCHOR.y }
+      ? {
+          x: CENTER_ANCHOR.x - ((groupIndex % MARKERS_PER_ROW) - (rowSize - 1) / 2),
+          y: CENTER_ANCHOR.y - row,
+        }
       : CENTER_ANCHOR;
 
   return (
@@ -72,6 +79,7 @@ function MapPointMarkerComponent({
           kindLabel={kindLabel}
           pendingLabel={pendingLabel ?? ''}
           width={width}
+          selected={focused}
         />
       ) : null}
     </Marker>

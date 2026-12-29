@@ -44,6 +44,7 @@
     },
     "a11yLabel": "{{type}}, {{name}}",
     "a11yLabelPending": "{{label}}, onay bekliyor",
+    "a11yLabelSelected": "{{label}}, seçili nokta",
     "list": {
       "title": "Kampüsteki noktalar",
       "open": "Listede gör",

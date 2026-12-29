@@ -134,9 +134,20 @@ function HomeContent() {
   useEffect(() => {
     focusKeyRef.current = focusKey;
   }, [focusKey]);
-  const dismissFocusNotice = useCallback(() => setDismissedFocusKey(focusKeyRef.current), []);
+  // Kart kalkınca üst alan kısalır; mapPadding küçülürse kamera zıplar. Bu yüzden kartın yol
+  // açtığı ilk küçülme dolguya yansıtılmaz.
+  const focusCardShown = useRef(false);
+  const holdPadding = useRef(false);
+  const dismissFocusNotice = useCallback(() => {
+    if (focusCardShown.current) holdPadding.current = true;
+    focusCardShown.current = false;
+    setDismissedFocusKey(focusKeyRef.current);
+  }, []);
   useFocusEffect(useCallback(() => dismissFocusNotice, [dismissFocusNotice]));
   const focusNotice = focus && focusKey !== dismissedFocusKey ? t('map.focused') : null;
+  useEffect(() => {
+    focusCardShown.current = focusNotice !== null;
+  }, [focusNotice]);
   // Aynı noktaya yeniden basışta da yeniden duyurulsun: anahtardan sayı türetilir.
   const focusTick = [...(focus?.key ?? '')].reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) | 0, 0);
   useDelayedAnnounce(focusNotice, focusTick);
@@ -163,6 +174,10 @@ function HomeContent() {
       { minDelta: FOCUS_MAX_DELTA },
     );
   }, [points.data, markers, hasFocus]);
+  // Sürükleme sürerken gelen ilk nokta yanıtı da haritayı kullanıcının elinden almasın.
+  const handleUserGestureStart = useCallback(() => {
+    userMovedMap.current = true;
+  }, []);
   const handleUserGesture = useCallback(() => {
     userMovedMap.current = true;
     dismissFocusNotice();
@@ -239,7 +254,9 @@ function HomeContent() {
   const [overlayHeight, setOverlayHeight] = useState(0);
   const handleOverlayLayout = useCallback((e: LayoutChangeEvent) => {
     const next = e.nativeEvent.layout.height;
-    setOverlayHeight((prev) => (prev === next ? prev : next));
+    const hold = holdPadding.current;
+    holdPadding.current = false;
+    setOverlayHeight((prev) => (prev === next || (hold && next < prev) ? prev : next));
   }, []);
   const mapPadding = useMemo(() => ({ top: overlayHeight }), [overlayHeight]);
 
@@ -440,6 +457,7 @@ function HomeContent() {
         onMarkerPress={handleMarkerPress}
         onRegionChange={setRegion}
         onUserGesture={handleUserGesture}
+        onUserGestureStart={handleUserGestureStart}
         focusedMarkerId={focus?.focusId}
         showsUserLocation={locationStatus === 'granted'}
         mapPadding={mapPadding}
