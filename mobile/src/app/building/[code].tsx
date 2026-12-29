@@ -1,4 +1,4 @@
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useNavigation } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type HostInstance, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -10,6 +10,7 @@ import { ActionButton } from '@/components/ActionButton';
 import { DescriptionCard } from '@/components/building/DescriptionCard';
 import { FocusPressable } from '@/components/FocusPressable';
 import { MaterialIcon } from '@/components/icons/MaterialIcon';
+import { LiveStatus } from '@/components/route/LiveStatus';
 import { SampleDataNotice } from '@/components/SampleDataNotice';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { StateMessage } from '@/components/StateMessage';
@@ -65,7 +66,8 @@ function Entrances({
 }) {
   const { t } = useTranslation();
   const [expanded, setExpanded] = useState(false);
-  const rank = (e: EntranceRow) => (elevatorEntranceIds.has(e.id) ? 0 : e.is_main ? 1 : 2);
+  const rank = (e: EntranceRow) =>
+    e.is_accessible ? 0 : elevatorEntranceIds.has(e.id) ? 1 : e.is_main ? 2 : 3;
   const sorted = [...entrances].sort(
     (a, b) => rank(a) - rank(b) || a.label.localeCompare(b.label, 'tr'),
   );
@@ -83,6 +85,7 @@ function Entrances({
           title={e.label}
           description={e.description}
           nearElevator={elevatorEntranceIds.has(e.id)}
+          accessibleEntrance={e.is_accessible}
           focusTitle={expanded && i === VISIBLE_ENTRANCES}
           testID={`entrance-card-${e.id}`}
         />
@@ -108,7 +111,9 @@ function ExpandButton({
   onPress: () => void;
 }) {
   const { t } = useTranslation();
-  const label = t('buildingInfo.allEntrances', { count });
+  const label = expanded
+    ? t('buildingInfo.fewerEntrances')
+    : t('buildingInfo.allEntrances', { count });
   return (
     <FocusPressable
       accessibilityRole="button"
@@ -131,54 +136,53 @@ function ExpandButton({
   );
 }
 
-// Asansör / engelli WC bölümü. Sorgu hatasında "kayıt yok" yazılmaz (yanlış bilgi olur).
+// Asansör / engelli WC bölümü.
 function PointSection({
   kind,
-  query,
   descriptions,
-  announce = false,
-  onRetry,
   titleRef,
 }: {
   kind: 'elevator' | 'wc';
-  query: PointsQuery;
   descriptions: { id: string; description: string }[];
-  announce?: boolean;
-  onRetry: () => void;
   titleRef?: React.Ref<HostInstance>;
 }) {
   const { t } = useTranslation();
-  let body;
-  if (query.data) {
-    body = descriptions.length ? (
-      descriptions.map((p) => (
-        <DescriptionCard key={p.id} description={p.description} testID={`${kind}-card`} />
-      ))
-    ) : (
-      <Text maxFontSizeMultiplier={2} style={styles.empty}>
-        {t(kind === 'elevator' ? 'buildingInfo.noElevator' : 'buildingInfo.noWc')}
-      </Text>
-    );
-  } else if (query.isError) {
-    body = (
-      <StatusBanner
-        variant="warning"
-        message={t(`buildingInfo.${kind}Error`)}
-        actionLabel={t('common.retry')}
-        actionHint={t(`buildingInfo.${kind}RetryHint`)}
-        onAction={onRetry}
-        actionTestID={`${kind}-retry`}
-        // İki bölüm birden duyurursa iOS'ta biri diğerini keser.
-        announceTick={announce ? query.errorUpdateCount : undefined}
-      />
-    );
-  } else {
-    body = <StateMessage text={t(`buildingInfo.${kind}Loading`)} busy />;
-  }
   return (
     <>
       <SectionTitle ref={titleRef} text={t(`buildingInfo.${kind}`)} />
-      {body}
+      {descriptions.length ? (
+        descriptions.map((p) => (
+          <DescriptionCard key={p.id} description={p.description} testID={`${kind}-card`} />
+        ))
+      ) : (
+        <Text maxFontSizeMultiplier={2} style={styles.empty}>
+          {t(kind === 'elevator' ? 'buildingInfo.noElevator' : 'buildingInfo.noWc')}
+        </Text>
+      )}
+    </>
+  );
+}
+
+// Nokta sorgusu hatası: iki bölümün yerine tek uyarı ve tek düğme. "Kayıt yok" yazılmaz (yanlış
+// bilgi olur). Yeniden denerken düğme yerinde kalır; mesaj değiştiği için yeni hata yine duyurulur.
+function PointsProblem({ points, onRetry }: { points: PointsQuery; onRetry: () => void }) {
+  const { t } = useTranslation();
+  const busy = points.isFetching;
+  return (
+    <>
+      <StatusBanner
+        variant={busy ? 'info' : 'warning'}
+        message={t(busy ? 'buildingInfo.pointsLoading' : 'buildingInfo.pointsError')}
+        announceTick={points.errorUpdateCount}
+        testID="points-problem"
+      />
+      <ActionButton
+        label={t('common.retry')}
+        hint={t('buildingInfo.pointsRetryHint')}
+        busy={busy}
+        onPress={onRetry}
+        testID="points-retry"
+      />
     </>
   );
 }
@@ -198,6 +202,15 @@ function BuildingContent({
 }) {
   const { t } = useTranslation();
   const push = useGuardedPush();
+  const navigation = useNavigation();
+  // Altta rota yığını varsa ikinci bir yığın kurulmaz: ona dönülür.
+  const routeHere = () => {
+    const { routes, index } = navigation.getState() ?? { routes: [], index: 0 };
+    push(
+      { pathname: '/route/start', params: placeToParams(place, 'd') },
+      { dismiss: routes.slice(0, index).some((r) => r.name === 'route') },
+    );
+  };
   const nameRef = useFocusOnMount(focusOnMount);
   const elevatorRef = useRef<HostInstance>(null);
   const [retried, setRetried] = useState(false);
@@ -237,20 +250,18 @@ function BuildingContent({
           entrances={own}
           elevatorEntranceIds={new Set(elevators.map((m) => m.entrance.id))}
         />
-        <PointSection
-          kind="elevator"
-          query={points}
-          descriptions={elevators.map((m) => m.point)}
-          announce
-          onRetry={retry}
-          titleRef={elevatorRef}
-        />
-        <PointSection
-          kind="wc"
-          query={points}
-          descriptions={ofType('accessible_wc').map((m) => m.point)}
-          onRetry={retry}
-        />
+        {points.data ? (
+          <>
+            <PointSection
+              kind="elevator"
+              descriptions={elevators.map((m) => m.point)}
+              titleRef={elevatorRef}
+            />
+            <PointSection kind="wc" descriptions={ofType('accessible_wc').map((m) => m.point)} />
+          </>
+        ) : (
+          <PointsProblem points={points} onRetry={retry} />
+        )}
       </ScrollView>
       <View style={styles.footer}>
         <ActionButton
@@ -259,7 +270,7 @@ function BuildingContent({
           icon="directions_walk"
           label={t('route.entry.toHere')}
           hint={t('route.entry.toHereHint')}
-          onPress={() => push({ pathname: '/route/start', params: placeToParams(place, 'd') })}
+          onPress={routeHere}
           testID="building-route-here"
         />
       </View>
@@ -275,40 +286,58 @@ function BuildingBody({ code }: { code: string }) {
   const [retried, setRetried] = useState(false);
 
   // İlk nokta yanıtı beklenir: kart sırası ekran okuyucunun altında değişmesin.
-  if (info.isPending || (points.isPending && points.errorUpdateCount === 0)) {
-    return (
-      <StateMessage
-        text={t('buildingInfo.loading')}
-        busy
-        focusOnMount={retried}
-        testID="building-loading"
-      />
-    );
-  }
-  if (info.data === undefined) {
-    return (
-      <StateMessage
-        text={t('buildingInfo.loadError')}
-        focusOnMount={retried}
-        testID="building-error"
-      >
-        <ActionButton
-          label={t('common.retry')}
-          hint={t('common.retryHint')}
-          onPress={() => {
-            setRetried(true);
-            void info.refetch();
-            if (points.isError) void points.refetch();
-          }}
-          testID="building-retry"
+  const loading = info.isPending || (points.isPending && points.errorUpdateCount === 0);
+  // Yalnızca gerçekten yükleme beklendiyse "yüklendi" duyurulur.
+  const [waited] = useState(loading);
+  const status = loading
+    ? t('buildingInfo.loading')
+    : info.data && waited
+      ? t('buildingInfo.loaded')
+      : '';
+
+  const body = loading ? null : renderBody();
+
+  return (
+    <>
+      {/* Aynı bölge yükleme ve içerik boyunca bağlı; "yüklendi" ekranda görünmez, duyurulur. */}
+      <View style={loading ? styles.loading : styles.hidden}>
+        <LiveStatus
+          text={status}
+          busy={loading}
+          testID="building-status"
+          style={loading ? styles.loadingText : styles.hiddenText}
         />
-      </StateMessage>
-    );
+      </View>
+      {body}
+    </>
+  );
+
+  function renderBody() {
+    if (info.data === undefined) {
+      return (
+        <StateMessage
+          text={t('buildingInfo.loadError')}
+          focusOnMount={retried}
+          testID="building-error"
+        >
+          <ActionButton
+            label={t('common.retry')}
+            hint={t('common.retryHint')}
+            onPress={() => {
+              setRetried(true);
+              void info.refetch();
+              if (points.isError) void points.refetch();
+            }}
+            testID="building-retry"
+          />
+        </StateMessage>
+      );
+    }
+    if (info.data === null) {
+      return <StateMessage text={t('buildingInfo.unsupported')} testID="building-unsupported" />;
+    }
+    return <BuildingContent {...info.data} points={points} focusOnMount={retried} />;
   }
-  if (info.data === null) {
-    return <StateMessage text={t('buildingInfo.unsupported')} testID="building-unsupported" />;
-  }
-  return <BuildingContent {...info.data} points={points} focusOnMount={retried} />;
 }
 
 // T-110: yola çıkmadan binanın girişleri, asansörü ve engelli WC'si. Bina içi yön tarifi yok.
@@ -334,6 +363,10 @@ const styles = StyleSheet.create({
   name: { ...typography.title, color: colors.text.primary },
   section: { ...typography.headingM, marginTop: space[2], color: colors.text.primary },
   empty: { ...typography.bodyL, color: colors.text.primary },
+  loading: { padding: space[4] },
+  loadingText: { ...typography.body },
+  hidden: { position: 'absolute', width: 1, height: 1, overflow: 'hidden' },
+  hiddenText: { color: 'transparent' },
   warning: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -349,7 +382,7 @@ const styles = StyleSheet.create({
     ...typography.bodyLStrong,
     flexGrow: 1,
     flexShrink: 1,
-    flexBasis: 220,
+    flexBasis: 200,
     color: colors.status.warningText,
   },
   expand: {

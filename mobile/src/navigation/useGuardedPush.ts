@@ -7,15 +7,17 @@ export const NAVIGATION_LOCK_MS = 800;
 // href: yol dizgesi ya da parametreli yol nesnesi.
 export type GuardedHref = string | { pathname: string; params?: Record<string, string> };
 
-export function useGuardedPush(): (href: GuardedHref) => void {
+// `dismiss`: hedef yığında varsa ona geri dönülür (dismissTo); aynı kilit geçerlidir.
+export function useGuardedPush(): (href: GuardedHref, options?: { dismiss?: boolean }) => void {
   const router = useRouter();
   const lastPush = useRef(0);
   return useCallback(
-    (href: GuardedHref) => {
+    (href: GuardedHref, options?: { dismiss?: boolean }) => {
       const now = Date.now();
       if (now - lastPush.current < NAVIGATION_LOCK_MS) return;
       lastPush.current = now;
-      router.push(href as never);
+      if (options?.dismiss) router.dismissTo(href as never);
+      else router.push(href as never);
     },
     [router],
   );

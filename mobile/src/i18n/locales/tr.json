@@ -656,16 +656,15 @@
     "noDetails": "Ayrıntı kaydı yok.",
     "elevator": "Asansör",
     "wc": "Engelli WC",
-    "noElevator": "Bu bina için kayıtlı asansör yok.",
-    "noWc": "Bu bina için kayıtlı engelli WC yok.",
-    "elevatorLoading": "Asansör bilgisi yükleniyor",
-    "wcLoading": "Engelli WC bilgisi yükleniyor",
-    "elevatorError": "Asansör bilgisi yüklenemedi.",
-    "wcError": "Engelli WC bilgisi yüklenemedi.",
-    "elevatorRetryHint": "Asansör bilgisini yeniden yükler",
-    "wcRetryHint": "Engelli WC bilgisini yeniden yükler",
+    "noElevator": "Girişlere yakın kayıtlı asansör yok.",
+    "noWc": "Girişlere yakın kayıtlı engelli WC yok.",
     "loading": "Bina bilgisi yükleniyor",
     "loadError": "Bina bilgisi yüklenemedi.",
-    "unsupported": "Bu bina için bilgi sayfası yok."
+    "unsupported": "Bu bina için bilgi sayfası yok.",
+    "fewerEntrances": "Daha az giriş göster",
+    "pointsLoading": "Asansör ve engelli WC bilgisi yükleniyor",
+    "pointsError": "Asansör ve engelli WC bilgisi yüklenemedi.",
+    "pointsRetryHint": "Asansör ve engelli WC bilgisini yeniden yükler",
+    "loaded": "Bina bilgisi yüklendi"
   }
 }

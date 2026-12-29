@@ -71,6 +71,8 @@ interface DescriptionCardProps {
   description: string | null;
   /** Verilirse kartta asansör satırı (açıklamada zaten geçiyorsa yazılmaz). */
   nearElevator?: boolean;
+  /** Basamaksız, uygun giriş: ikon + metin. */
+  accessibleEntrance?: boolean;
   /** Bağlanınca ekran okuyucu odağı başlığa gider. */
   focusTitle?: boolean;
   testID?: string;
@@ -80,6 +82,7 @@ export function DescriptionCard({
   title,
   description,
   nearElevator = false,
+  accessibleEntrance = false,
   focusTitle = false,
   testID,
 }: DescriptionCardProps) {
@@ -109,6 +112,9 @@ export function DescriptionCard({
         >
           {title}
         </Text>
+      ) : null}
+      {accessibleEntrance ? (
+        <IconNote icon="accessible" text={t('route.kind.entranceAccessible')} />
       ) : null}
       {parsed.kind === 'empty' ? <Paragraph text={t('buildingInfo.noDetails')} /> : null}
       {parsed.kind === 'paragraph' ? <Paragraph text={parsed.text} /> : null}

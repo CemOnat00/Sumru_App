@@ -1,6 +1,6 @@
 import { useEffect as mockUseEffect } from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
-import { Dimensions, StyleSheet } from 'react-native';
+import { AccessibilityInfo, Dimensions, Platform, StyleSheet } from 'react-native';
 
 import { focusNode } from '@/a11y/focus';
 import BuildingInfoScreen from '@/app/building/[code]';
@@ -24,6 +24,7 @@ jest.mock('expo-router', () => ({
     canGoBack: () => true,
   }),
   useLocalSearchParams: () => mockParams,
+  useNavigation: () => ({ getState: () => ({ index: 0, routes: [{ name: 'building/[code]' }] }) }),
   useFocusEffect: (cb: () => void) => mockUseEffect(cb, [cb]),
 }));
 // useFocusOnMount modül içinden focusNode çağırır; taklit odağı gözlenebilir kılmak için onu da yazar.
@@ -101,6 +102,7 @@ beforeEach(async () => {
   pointsMock.mockResolvedValue([ELEVATOR, WC]);
 });
 
+afterEach(() => jest.restoreAllMocks());
 afterAll(() => setFontScale(original.fontScale));
 
 describe('bina bilgi sayfası', () => {
@@ -143,6 +145,9 @@ describe('bina bilgi sayfası', () => {
       'EEM/BM Yan Giriş (-1. Kat)',
     ]);
     expect(screen.getByTestId('entrances-toggle').props.accessibilityState.expanded).toBe(true);
+    expect(screen.getByTestId('entrances-toggle').props.accessibilityLabel).toBe(
+      tr.buildingInfo.fewerEntrances,
+    );
     // Test ağacında düğüm örneği: odak verilenler arasında 4. kartın başlığı olmalı.
     await waitFor(() => expect(focused()).toContain('EEM/BM Güneydoğu Girişi (D Kapısı Tarafı)'));
   });
@@ -214,21 +219,83 @@ describe('bina bilgi sayfası', () => {
     expect(screen.queryByText(tr.buildingInfo.nearElevator)).toBeNull();
   });
 
-  it('nokta sorgusu hatası: girişler görünür, "kayıt yok" yazılmaz, tekrar dene', async () => {
-    pointsMock.mockRejectedValueOnce(new PointsApiError('errors.network'));
+  it('nokta sorgusu hatası: tek uyarı ve tek düğme; "kayıt yok" yazılmaz', async () => {
+    pointsMock.mockRejectedValue(new PointsApiError('errors.network'));
     await open();
 
     expect(titles()).toHaveLength(3);
-    expect(screen.getByText(tr.buildingInfo.elevatorError)).toBeTruthy();
-    expect(screen.getByText(tr.buildingInfo.wcError)).toBeTruthy();
+    expect(screen.getAllByText(tr.buildingInfo.pointsError)).toHaveLength(1);
+    expect(screen.getAllByText(tr.common.retry)).toHaveLength(1);
     expect(screen.queryByText(tr.buildingInfo.noElevator)).toBeNull();
     expect(screen.queryByText(tr.buildingInfo.noWc)).toBeNull();
+  });
 
-    await fireEvent.press(screen.getByTestId('elevator-retry'));
+  it('tekrar dene: düğme meşgul kalır, yine hata duyurulur, başarıda odak "Asansör"de', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    const announce = jest
+      .spyOn(AccessibilityInfo, 'announceForAccessibility')
+      .mockImplementation(() => {});
+    const errors = () =>
+      announce.mock.calls.filter(([m]) => m === tr.buildingInfo.pointsError).length;
+    pointsMock.mockRejectedValueOnce(new PointsApiError('errors.network'));
+    await open();
+    await waitFor(() => expect(errors()).toBe(1));
 
+    let fail!: (e: Error) => void;
+    pointsMock.mockReturnValueOnce(new Promise((_, reject) => (fail = reject)));
+    await fireEvent.press(screen.getByTestId('points-retry'));
+    await waitFor(() =>
+      expect(screen.getByTestId('points-retry').props.accessibilityState.busy).toBe(true),
+    );
+    expect(screen.getByText(tr.buildingInfo.pointsLoading)).toBeTruthy();
+    expect(screen.queryByText(tr.buildingInfo.noElevator)).toBeNull();
+
+    await act(async () => fail(new PointsApiError('errors.network')));
+    expect(await screen.findByText(tr.buildingInfo.pointsError)).toBeTruthy();
+    await waitFor(() => expect(errors()).toBe(2));
+    expect(focused()).not.toContain(tr.buildingInfo.elevator);
+
+    await fireEvent.press(screen.getByTestId('points-retry'));
     expect(await screen.findByText(ELEVATOR.description)).toBeTruthy();
-    expect(screen.queryByText(tr.buildingInfo.elevatorError)).toBeNull();
+    expect(screen.queryByTestId('points-retry')).toBeNull();
     await waitFor(() => expect(focused()).toContain(tr.buildingInfo.elevator));
+  });
+
+  it('erişilebilir giriş en üstte; ikon ve metinle belirtilir', async () => {
+    const d = data();
+    const side = d.entrances.find((e) => e.label.includes('Yan Giriş'))!;
+    side.is_accessible = true;
+    placesMock.mockResolvedValue(d);
+    await open();
+
+    expect(titles().slice(0, 3)).toEqual([
+      side.label,
+      'EEM/BM Kuzeybatı Girişi (Zemin Kat)',
+      'EEM/BM Ana Giriş (Zemin Kat)',
+    ]);
+    expect(screen.getAllByText(tr.route.kind.entranceAccessible)).toHaveLength(1);
+    const card = within(screen.getByTestId(`entrance-card-${side.id}`));
+    expect(card.getByLabelText(tr.route.kind.entranceAccessible)).toBeTruthy();
+    expect(card.getByTestId('icon-accessible', { includeHiddenElements: true })).toBeTruthy();
+  });
+
+  it('ilk yükleme: aynı durum bölgesi "yüklendi" duyurur, görünür ek metin yok', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    const announce = jest
+      .spyOn(AccessibilityInfo, 'announceForAccessibility')
+      .mockImplementation(() => {});
+    let release!: () => void;
+    placesMock.mockReturnValue(new Promise((r) => (release = () => r(data()))));
+    await render(<BuildingInfoScreen />, { wrapper: createWrapper() });
+
+    const region = screen.getByTestId('building-status');
+    expect(region.props.children).toBe(tr.buildingInfo.loading);
+    await act(async () => release());
+
+    await screen.findByText(eem.name);
+    expect(screen.getByTestId('building-status').props.children).toBe(tr.buildingInfo.loaded);
+    expect(StyleSheet.flatten(region.props.style).color).toBe('transparent');
+    await waitFor(() => expect(announce).toHaveBeenCalledWith(tr.buildingInfo.loaded));
   });
 
   it('yer sorgusu hatası: tekrar dene ile yüklenir', async () => {

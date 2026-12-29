@@ -40,6 +40,15 @@ describe('parseDescription', () => {
     });
   });
 
+  it('tek satırlık "Uyarı:" bölünmeden uyarı olur', () => {
+    for (const text of ['Uyarı: Kart ister. Kapı: ağır.', 'UYARI: Kart ister.', 'uyari : x']) {
+      expect(parseDescription(text)).toEqual({
+        kind: 'lines',
+        lines: [{ type: 'warning', text }],
+      });
+    }
+  });
+
   it('boş, boşluk ve null', () => {
     for (const v of [null, undefined, '', '  \n ']) {
       expect(parseDescription(v)).toEqual({ kind: 'empty' });

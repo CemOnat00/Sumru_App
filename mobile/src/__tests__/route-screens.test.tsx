@@ -1221,11 +1221,13 @@ describe('basamaksız girişi olmayan bina uyarısı', () => {
     expect(announce).not.toHaveBeenCalled();
   });
 
-  it('adım listesi: uyarı listeden önce', async () => {
+  it('adım listesi: uyarı listeden önce; düğme olmadığı için kısa cümle', async () => {
     await render(<RouteStepsScreen />, { wrapper: createWrapper() });
 
     await screen.findByTestId('steps-list');
     expect(await screen.findByTestId('steps-entrance-warning')).toBeTruthy();
+    expect(screen.getByText(tr.route.noAccessibleEntrance)).toBeTruthy();
+    expect(screen.queryByText(text)).toBeNull();
     const tree = JSON.stringify(screen.toJSON());
     expect(tree.indexOf('steps-entrance-warning')).toBeLessThan(tree.indexOf('steps-list'));
   });
@@ -1307,6 +1309,34 @@ describe('bina bilgisi düğmeleri ve uyarı cümlesi (T-110)', () => {
 
     await fireEvent.press(await screen.findByTestId('result-building-info'));
     expect(mockPush).toHaveBeenCalledWith(goInfo);
+  });
+
+  it('sonuç: uyarı, "Adımları göster", "Bina bilgisi", "Ayrıntıları göster" sırası', async () => {
+    await act(async () => setFontScale(1));
+    mockParams = { ...DEST, ...START_PLACE, dCode: focus.code };
+    await render(<RouteResultScreen />, { wrapper: createWrapper() });
+    await screen.findByTestId('result-entrance-warning');
+
+    const tree = JSON.stringify(screen.toJSON());
+    const order = [
+      'result-entrance-warning',
+      'result-show-steps',
+      'result-building-info',
+      'result-toggle',
+    ].map((id) => tree.indexOf(`"${id}"`));
+    expect(order.every((i) => i >= 0)).toBe(true);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    await act(async () => setFontScale(original.fontScale));
+  });
+
+  it.each(['hata', 'zaten hedefte'])('sonuç (%s): düğme yine görünür', async (state) => {
+    if (state === 'hata') calc.mockRejectedValue(new RouteApiError('route.error.no_route'));
+    else calc.mockResolvedValue(alreadyFixture as RouteResponse);
+    mockParams = { ...DEST, ...START_PLACE, dCode: focus.code };
+    await render(<RouteResultScreen />, { wrapper: createWrapper() });
+
+    await screen.findByTestId(state === 'hata' ? 'result-no-route-reason' : 'result-already');
+    expect(screen.getAllByTestId('result-building-info')).toHaveLength(1);
   });
 
   it('sonuç: liste boşsa düğme yok, kısa uyarı cümlesi', async () => {

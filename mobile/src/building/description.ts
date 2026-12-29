@@ -14,10 +14,11 @@ export type ParsedDescription =
 // İki noktadan sonra boşluk şart: "08:00" gibi değerler etiket sayılmaz.
 const ROW = /^([^:]+):\s+(.+)$/;
 // Veri biçimindeki etiket (ekran metni değil): bu etiketli satır uyarı olarak gösterilir.
-const WARNING = /^uyarı\s*:/;
+// Harf sınıfı açık yazılır (ı/I/i): cihaz diline göre büyük-küçük harf çevirisine dayanılmaz.
+const WARNING = /^uyar[ıiI]\s*:/i;
 
 function parseLine(line: string): DescriptionLine {
-  if (WARNING.test(line.toLocaleLowerCase('tr-TR'))) return { type: 'warning', text: line };
+  if (WARNING.test(line)) return { type: 'warning', text: line };
   const match = ROW.exec(line);
   return match
     ? { type: 'row', label: match[1].trim(), value: match[2] }
@@ -30,6 +31,7 @@ export function parseDescription(description: string | null | undefined): Parsed
     .map((l) => l.trim())
     .filter(Boolean);
   if (lines.length === 0) return { kind: 'empty' };
-  if (lines.length === 1) return { kind: 'paragraph', text: lines[0] };
+  // Tek satır bölünmez; "Uyarı:" ile başlıyorsa bütün olarak uyarı görünümü alır.
+  if (lines.length === 1 && !WARNING.test(lines[0])) return { kind: 'paragraph', text: lines[0] };
   return { kind: 'lines', lines: lines.map(parseLine) };
 }

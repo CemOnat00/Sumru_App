@@ -123,6 +123,15 @@ export default function RouteResultScreen() {
     </>
   );
 
+  const infoButton = infoCode ? (
+    <ActionButton
+      label={t('buildingInfo.title')}
+      hint={t('buildingInfo.openHint')}
+      onPress={() => push({ pathname: '/building/[code]', params: { code: infoCode } })}
+      testID="result-building-info"
+    />
+  ) : null;
+
   let sheet;
   if (!hasSelection || !destination) {
     sheet = (
@@ -193,6 +202,7 @@ export default function RouteResultScreen() {
       readyBlock = (
         <>
           {showStepsButton}
+          {infoButton}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t(expanded ? 'route.result.toggleHide' : 'route.result.toggleShow')}
@@ -302,16 +312,10 @@ export default function RouteResultScreen() {
           message={entranceWarning}
           testID="result-entrance-warning"
         />
-        {infoCode ? (
-          <ActionButton
-            label={t('buildingInfo.title')}
-            hint={t('buildingInfo.openHint')}
-            onPress={() => push({ pathname: '/building/[code]', params: { code: infoCode } })}
-            testID="result-building-info"
-          />
-        ) : null}
         {readyBlock}
         {problem}
+        {/* Rota yokken (yükleniyor, hata) de erişilebilir; rota varken readyBlock içindedir. */}
+        {readyBlock ? null : infoButton}
       </View>
     );
   }
