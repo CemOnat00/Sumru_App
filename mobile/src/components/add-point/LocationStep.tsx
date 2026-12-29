@@ -1,5 +1,5 @@
 import * as Location from 'expo-location';
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -19,14 +19,16 @@ import { SampleDataNotice } from '@/components/SampleDataNotice';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { StatusBanner } from '@/components/StatusBanner';
 import { LARGE_FONT_SCALE, LOCATION_NUDGE_STEP_M } from '@/config/add-point';
-import { isWithinCampusBbox } from '@/config/campus';
+import { CAMPUS_BBOX, isWithinCampusBbox } from '@/config/campus';
 import { DEFAULT_REGION } from '@/config/default-region';
 import {
   checkForegroundLocationStatus,
   openAppSettings,
 } from '@/location/useForegroundLocationStatus';
 import { useGuardedPush } from '@/navigation/useGuardedPush';
+import { usePointsInFixedBbox } from '@/points/hooks';
 import { offsetCoordinate, type NudgeDirection } from '@/points/nudge';
+import { toMapMarkers } from '@/points/to-map-markers';
 import { colors, minTarget, radius, size, space, stroke, typography } from '@/theme/tokens';
 
 interface LocationStepProps {
@@ -57,6 +59,12 @@ export function LocationStep({
   const { fontScale } = useWindowDimensions();
   const push = useGuardedPush();
   const mapRef = useRef<SumruMapHandle>(null);
+
+  // Aynı nokta ikinci kez eklenmesin diye mevcut noktalar gösterilir. Liste ekranıyla aynı sabit
+  // kampüs sorgusu: harita kayınca yeni istek gitmez.
+  const points = usePointsInFixedBbox(CAMPUS_BBOX);
+  const markers = useMemo(() => toMapMarkers(points.data ?? []), [points.data]);
+  const pointsLoadFailed = points.isError && points.data === undefined;
 
   // Büyük yazıda alt sayfa genişlemiş açılır; "Bu konumu seç" altbilgide sabit olduğu için
   // kaydırmadan görünür.
@@ -156,6 +164,8 @@ export function LocationStep({
             longitude: coordinate.longitude,
           }}
           onRegionChange={handleRegionChange}
+          // onMarkerPress bilerek yok: işaretçi yalnızca bilgi verir, formdan çıkarmaz.
+          markers={markers}
           testID="add-point-map"
         >
           <View style={styles.zoomControls} pointerEvents="box-none">
@@ -227,6 +237,13 @@ export function LocationStep({
             testID="add-point-step-1"
           />
           <SampleDataNotice text={t('points.add.sampleData.notice')} />
+          {/* Boş harita "burada nokta yok" sanılmasın. */}
+          <StatusBanner
+            variant="warning"
+            message={pointsLoadFailed ? t('points.add.location.pointsLoadFailed') : null}
+            announceTick={0}
+            testID="add-point-points-notice"
+          />
           <Text maxFontSizeMultiplier={2} style={styles.bodyText}>
             {t('points.add.location.instruction')}
           </Text>

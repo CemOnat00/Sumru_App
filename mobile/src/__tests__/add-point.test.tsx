@@ -17,8 +17,10 @@ import AddPointScreen from '@/app/add-point';
 import HomeScreen from '@/app/index';
 import { useClearDraftOnSignOut } from '@/points/useClearDraftOnSignOut';
 import { LOCATION_NUDGE_STEP_M } from '@/config/add-point';
+import { CAMPUS_BBOX } from '@/config/campus';
 import tr from '@/i18n/locales/tr.json';
 import { fetchPointsInBbox } from '@/points/api';
+import { roundBbox } from '@/points/bbox';
 import { checkNearbyPoints, submitPointWithPhotos } from '@/points/create-api';
 import {
   addPointDraftKey,
@@ -34,6 +36,7 @@ import {
   PartialSubmitError,
   PointsApiError,
 } from '@/points/errors';
+import { SAMPLE_POINT_ROWS } from '@/points/sample-points';
 import { createWrapper } from '@/test/query-wrapper';
 
 const mockPush = jest.fn();
@@ -428,6 +431,69 @@ describe('AddPointScreen — E1 konum', () => {
     } finally {
       spy.mockReturnValue({ width: 400, height: 800, scale: 2, fontScale: 1 });
     }
+  });
+});
+
+describe('AddPointScreen — E1 kayıtlı noktalar', () => {
+  const [approved, pending, other] = SAMPLE_POINT_ROWS;
+  const rows = [approved, pending, { ...other, status: 'rejected' as const }];
+
+  it('onaylı ve onay bekleyen nokta haritada görünür, reddedilen görünmez', async () => {
+    mockFetchPoints.mockResolvedValue(rows);
+    await openAddPoint();
+
+    const markers = await screen.findAllByTestId('mock-marker');
+    expect(markers.map((m) => m.props.accessibilityLabel)).toEqual([
+      `Rampa, ${approved.description}`,
+      `Rampa, ${pending.description}, onay bekliyor`,
+    ]);
+    expect(mockFetchPoints).toHaveBeenCalledWith(roundBbox(CAMPUS_BBOX));
+    expect(screen.queryByTestId('add-point-points-notice')).toBeNull();
+  });
+
+  it('işaretçiye basınca yönlendirme olmaz ve form adımı değişmez', async () => {
+    mockFetchPoints.mockResolvedValue(rows);
+    await openAddPoint();
+
+    const [marker] = await screen.findAllByTestId('mock-marker');
+    expect(marker.props.onPress).toBeUndefined();
+    await fireEvent.press(marker);
+
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(mockReplace).not.toHaveBeenCalled();
+    expect(screen.getByTestId('add-point-step-1')).toBeTruthy();
+  });
+
+  it('harita kaydırılınca nokta sorgusu yeniden çağrılmaz', async () => {
+    mockFetchPoints.mockResolvedValue(rows);
+    await openAddPoint();
+    await screen.findAllByTestId('mock-marker');
+
+    await act(async () => {
+      screen.getByTestId('mock-map-view').props.onRegionChangeComplete({
+        latitude: 40.996,
+        longitude: 39.772,
+        latitudeDelta: 0.002,
+        longitudeDelta: 0.002,
+      });
+    });
+
+    expect(screen.getByTestId('add-point-coords').props.children).toContain('40.99600');
+    expect(screen.getAllByTestId('mock-marker')).toHaveLength(2);
+    expect(mockFetchPoints).toHaveBeenCalledTimes(1);
+  });
+
+  it('noktalar yüklenemezse uyarı gösterir; "Bu konumu seç" yine çalışır', async () => {
+    mockFetchPoints.mockRejectedValue(new PointsApiError(ERROR_KEY_NETWORK));
+    await openAddPoint();
+
+    expect(await screen.findByTestId('add-point-points-notice')).toHaveTextContent(
+      tr.points.add.location.pointsLoadFailed,
+    );
+    expect(screen.queryByTestId('add-point-location-notice')).toBeNull();
+
+    await fireEvent.press(screen.getByTestId('add-point-select-location'));
+    expect(screen.getByTestId('add-point-step-2')).toBeTruthy();
   });
 });
 

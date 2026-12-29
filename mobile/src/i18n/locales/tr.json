@@ -127,6 +127,7 @@
         "title": "Nokta nerede?",
         "instruction": "Haritayı kaydırarak iğneyi noktanın tam üstüne getirin ya da bulunduğunuz yeri kullanın.",
         "mapLabel": "Konum seçme haritası. Haritayı kaydırarak iğneyi noktanın üstüne getirin.",
+        "pointsLoadFailed": "Kayıtlı noktalar yüklenemedi. Konumu yine seçebilirsiniz.",
         "expand": "Genişlet",
         "collapse": "Daralt",
         "useCurrent": "Bulunduğum yeri kullan",
