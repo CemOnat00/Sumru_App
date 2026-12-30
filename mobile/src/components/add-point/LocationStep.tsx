@@ -94,15 +94,22 @@ export function LocationStep({
   const scrollRef = useRef<ScrollViewInstance>(null);
   const noticeY = useRef(0);
   const scrollPending = useRef(false);
-  const scrollToNotice = () => scrollRef.current?.scrollTo({ y: noticeY.current, animated: false });
-  useEffect(() => {
-    if (notice) scrollToNotice();
-  }, [notice]);
-  // Uyarı yerleşince içerik uzar: o anda bir kez daha kaydırılır.
-  const handleContentSizeChange = () => {
-    if (!scrollPending.current) return;
+  // Sarmalayıcı uyarıyla birlikte yerleşti mi (noticeY geçerli mi).
+  const noticeLaidOut = useRef(false);
+  const scrollToNotice = () => {
     scrollPending.current = false;
-    scrollToNotice();
+    scrollRef.current?.scrollTo({ y: noticeY.current, animated: false });
+  };
+  // Uyarı zaten yerleşikken yenisi gelirse (ör. aynı uyarı ikinci kez) onLayout gelmez.
+  useEffect(() => {
+    if (!notice) noticeLaidOut.current = false;
+    else if (noticeLaidOut.current) scrollToNotice();
+  }, [notice]);
+  // İlk görünüşte konum ancak yerleşimden sonra bilinir: kaydırma burada yapılır.
+  const handleNoticeLayout = (e: LayoutChangeEvent) => {
+    noticeY.current = e.nativeEvent.layout.y;
+    noticeLaidOut.current = notice !== null;
+    if (notice && scrollPending.current) scrollToNotice();
   };
 
   // Kalkan uyarı için bekleyen kaydırma da düşer: sonraki içerik değişimi listeyi zıplatmasın.
@@ -203,9 +210,7 @@ export function LocationStep({
     <View
       // Uyarı yokken akış dışında: içerik aralığına boşluk eklemez.
       style={notice ? null : styles.noticeEmpty}
-      onLayout={(e) => {
-        noticeY.current = e.nativeEvent.layout.y;
-      }}
+      onLayout={handleNoticeLayout}
       testID="add-point-notice-area"
     >
       <StatusBanner
@@ -311,7 +316,6 @@ export function LocationStep({
         </View>
         <ScrollView
           ref={scrollRef}
-          onContentSizeChange={handleContentSizeChange}
           contentContainerStyle={styles.sheetContent}
           style={styles.sheetScroll}
           testID="add-point-sheet-scroll"

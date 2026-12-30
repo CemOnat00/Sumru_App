@@ -118,6 +118,11 @@ async function openAddPoint(user: AuthUser | null = TEST_USER) {
   }
 }
 
+const layoutNotice = (y: number) =>
+  act(async () => {
+    screen.getByTestId('add-point-notice-area').props.onLayout({ nativeEvent: { layout: { y } } });
+  });
+
 async function advanceToDetails() {
   await fireEvent.press(screen.getByTestId('add-point-select-location'));
   await fireEvent.press(screen.getByTestId('point-type-ramp'));
@@ -525,21 +530,24 @@ describe('AddPointScreen — E1 konum', () => {
         .getByTestId('mock-map-view')
         .props.onRegionChangeComplete({ ...DRAGGED, latitude: 10 });
     });
-    await act(async () => {
-      screen
-        .getByTestId('add-point-notice-area')
-        .props.onLayout({ nativeEvent: { layout: { y: 320 } } });
-    });
     scrollTo.mockClear();
 
     await fireEvent.press(screen.getByTestId('add-point-select-location'));
+    // Cihazdaki sıra: önce içerik boyutu değişir (konum henüz eski), sonra uyarı yerleşir.
+    await fireEvent(screen.getByTestId('add-point-sheet-scroll'), 'contentSizeChange', 400, 900);
+    expect(scrollTo).not.toHaveBeenCalled();
+    await layoutNotice(320);
+    expect(scrollTo).toHaveBeenLastCalledWith({ y: 320, animated: false });
 
+    // Aynı uyarı ikinci kez: yerleşim değişmez, onLayout gelmez.
+    scrollTo.mockClear();
+    await fireEvent.press(screen.getByTestId('add-point-select-location'));
     expect(scrollTo).toHaveBeenCalledWith({ y: 320, animated: false });
     scrollTo.mockRestore();
     spy.mockRestore();
   });
 
-  it('uyarı kalkınca bekleyen kaydırma düşer: sonraki içerik değişimi listeyi oynatmaz', async () => {
+  it('uyarı kalkınca bekleyen kaydırma düşer: sonraki yerleşim listeyi oynatmaz', async () => {
     const scrollTo = jest.spyOn(rn.ScrollView.prototype as never, 'scrollTo' as never);
     await openAddPoint();
     await act(async () => {
@@ -551,9 +559,7 @@ describe('AddPointScreen — E1 konum', () => {
     await fireEvent.press(screen.getByTestId('add-point-nudge-north'));
     scrollTo.mockClear();
 
-    await act(async () => {
-      screen.getByTestId('add-point-sheet-scroll').props.onContentSizeChange(400, 900);
-    });
+    await layoutNotice(320);
 
     expect(scrollTo).not.toHaveBeenCalled();
     scrollTo.mockRestore();
