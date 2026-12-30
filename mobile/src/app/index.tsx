@@ -360,6 +360,15 @@ function HomeContent() {
 
   return (
     <View style={styles.container}>
+      {/* Harita yazıları saat/pil satırının altında okunmaz kalmasın. Yalnızca görsel: dokunmayı
+          engellemez, ekran okuyucudan gizli, harita dolgusunu etkilemez. */}
+      <View
+        pointerEvents="none"
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        style={[styles.statusBarScrim, { height: insets?.top ?? 0 }]}
+        testID="home-status-scrim"
+      />
       {/* zIndex yalnızca kartları görsel olarak haritanın üstünde tutar; Android okuma sırasını
           değiştirmez (geometrik sıralanır, bkz. tech-debt.md TD-11). */}
       <SafeAreaView
@@ -410,12 +419,16 @@ function HomeContent() {
               text={t('points.loading')}
               busy
               focusOnMount={retried}
+              flush
+              style={styles.notice}
               testID="map-points-loading"
             />
           ) : points.isError && points.data === undefined ? (
             <StateMessage
               text={t(errorMessageKey(points.error))}
               focusOnMount={retried}
+              flush
+              style={styles.notice}
               testID="map-points-error"
             >
               <ActionButton
@@ -429,6 +442,8 @@ function HomeContent() {
             <StateMessage
               text={t('points.empty')}
               focusOnMount={retried}
+              flush
+              style={styles.notice}
               testID="map-points-empty"
             />
           ) : null}
@@ -525,6 +540,14 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.bg.surface,
+  },
+  statusBarScrim: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 1,
+    backgroundColor: colors.bg.statusScrim,
   },
   overlay: {
     position: 'absolute',

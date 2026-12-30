@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import * as Location from 'expo-location';
-import { AccessibilityInfo, Dimensions, Platform } from 'react-native';
+import { AccessibilityInfo, Dimensions, Platform, StyleSheet } from 'react-native';
 
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import HomeScreen from '@/app/index';
@@ -9,6 +9,7 @@ import tr from '@/i18n/locales/tr.json';
 import { fetchPointsInBbox } from '@/points/api';
 import { SAMPLE_POINT_ROWS } from '@/points/sample-points';
 import { createWrapper } from '@/test/query-wrapper';
+import { colors } from '@/theme/tokens';
 
 const mockPush = jest.fn();
 let mockSearchParams: Record<string, string> = {};
@@ -69,6 +70,24 @@ beforeEach(() => {
 afterEach(() => jest.restoreAllMocks());
 
 describe('HomeScreen', () => {
+  it('durum çubuğu şeridi güvenli alan yüksekliğinde; dokunmayı engellemez, okuyucudan gizli', async () => {
+    await render(
+      <SafeAreaInsetsContext.Provider value={{ top: 47, bottom: 34, left: 0, right: 0 }}>
+        <HomeScreen />
+      </SafeAreaInsetsContext.Provider>,
+      { wrapper: createWrapper() },
+    );
+
+    const scrim = await screen.findByTestId('home-status-scrim', { includeHiddenElements: true });
+    expect(StyleSheet.flatten(scrim.props.style)).toMatchObject({
+      height: 47,
+      backgroundColor: colors.bg.statusScrim,
+    });
+    expect(scrim.props.pointerEvents).toBe('none');
+    expect(scrim.props.accessibilityElementsHidden).toBe(true);
+    expect(scrim.props.importantForAccessibility).toBe('no-hide-descendants');
+  });
+
   it('başlığı başlık rolüyle ve çeviri dosyasındaki metinle gösterir', async () => {
     await render(<HomeScreen />, { wrapper: createWrapper() });
 

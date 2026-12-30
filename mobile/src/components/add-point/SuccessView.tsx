@@ -27,7 +27,6 @@ export function SuccessView({ onBackToMap, onAddAnother }: SuccessViewProps) {
         title={t('points.add.title')}
         mode="close"
         onBack={onBackToMap}
-        bordered
         autoFocus={false}
       />
       <ScrollView contentContainerStyle={styles.content}>

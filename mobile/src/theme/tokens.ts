@@ -52,6 +52,8 @@ export const colors = {
     inverse: '#121a2b',
     selected: '#e3ecf9',
     muted: '#f3f4f8',
+    // Harita üstünde durum çubuğu (saat/pil) arkası; yarı saydam beyaz.
+    statusScrim: 'rgba(255, 255, 255, 0.8)',
   },
 } as const;
 

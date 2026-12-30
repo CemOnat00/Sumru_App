@@ -153,7 +153,6 @@ export function DetailsStep({
         mode={locked ? 'close' : 'back'}
         onBack={onBack}
         disabled={submitting}
-        bordered
         autoFocus={false}
       />
       <KeyboardAvoidingView
