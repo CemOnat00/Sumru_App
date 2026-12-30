@@ -429,6 +429,43 @@ describe('HomeScreen büyük yazı ve kart sırası (O1)', () => {
     },
   );
 
+  it.each([
+    [1, 'row', 1],
+    [1.235, undefined, undefined],
+    [2, undefined, undefined],
+  ])(
+    'yazı ölçeği %s: düğme sırası sabit, sütun düzeni ölçeğe uyar',
+    async (fontScale, direction, flex) => {
+      Dimensions.set({ window: { ...original, width: 375, height: 667, fontScale } });
+      await render(<HomeScreen />, { wrapper: createWrapper() });
+
+      const ids = ['open-route', 'open-points-list', 'open-add-point', 'open-profile', 'open-auth'];
+      const order: string[] = [];
+      const walk = (n: unknown) => {
+        if (!n || typeof n === 'string') return;
+        const node = n as Json;
+        const id = node.props?.testID as string;
+        if (ids.includes(id)) order.push(id);
+        childNodes(node).forEach(walk);
+      };
+      walk(screen.toJSON());
+      expect(order).toEqual(ids);
+      for (const testID of ['home-actions-points', 'home-actions-account']) {
+        const row = screen.getByTestId(testID);
+        expect(row.props.pointerEvents).toBe('box-none');
+        expect(StyleSheet.flatten(row.props.style).flexDirection).toBe(direction);
+        for (const cell of row.children) {
+          if (typeof cell === 'string') continue;
+          expect(cell.props.pointerEvents).toBe('box-none');
+          expect(StyleSheet.flatten(cell.props.style)?.flex).toBe(flex);
+        }
+      }
+      for (const id of ids.slice(1)) {
+        expect(StyleSheet.flatten(screen.getByTestId(id).props.style).width).toBe('100%');
+      }
+    },
+  );
+
   it('hata kartı düğmelerden önce gelir', async () => {
     fetchPoints.mockRejectedValue(new Error('x'));
     await render(<HomeScreen />, { wrapper: createWrapper() });

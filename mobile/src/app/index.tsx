@@ -47,6 +47,9 @@ const OVERLAY_MIN_HEIGHT_RATIO = 0.4;
 // Büyük yazıda (fontScale > 1,5) üst alan 0,6'ya kadar büyür; harita yine görünür kalır.
 const LARGE_FONT_SCALE = 1.5;
 const OVERLAY_MAX_HEIGHT_RATIO_LARGE = 0.6;
+// İki sütunlu düğmeler bu ölçeğe kadar: üstünde 375 pt ekranda "Listede gör" ikiye bölünür, bu
+// yüzden LocationStep'teki 1,5'ten düşüktür.
+const TWO_COLUMN_MAX_FONT_SCALE = 1.2;
 // WCAG 1.4.4: gövde metni %200'e kadar büyüyebilmeli; taşmayı ScrollView + maxHeight karşılar.
 const BODY_MAX_FONT_SCALE = 2;
 const TITLE_MAX_FONT_SCALE = 1.3;
@@ -84,6 +87,9 @@ function HomeContent() {
       ? // Büyük yazıda sınır normal yazıdakinden küçük kalmaz.
         Math.max(height * OVERLAY_MAX_HEIGHT_RATIO_LARGE, safeHeight - MAP_RESERVED_HEIGHT)
       : Math.max(height * OVERLAY_MIN_HEIGHT_RATIO, safeHeight - MAP_RESERVED_HEIGHT);
+  const twoColumns = fontScale <= TWO_COLUMN_MAX_FONT_SCALE;
+  const pairStyle = twoColumns ? styles.pairRow : styles.pairColumn;
+  const cellStyle = twoColumns ? styles.pairCell : null;
   const locationStatus = useForegroundLocationStatus();
   const push = useGuardedPush();
   const { user, isLoading: authLoading } = useAuth();
@@ -462,10 +468,10 @@ function HomeContent() {
               />
             </View>
           ) : null}
-          {/* Okuma sırası: başlık, hata ve bildirim kartları, sonra düğmeler ("Nereye?", "Listede gör",
-              giriş/hesap, profil). Kart önce: büyük yazıda düğmeler kartları aşağı itip gizlemesin.
-              Düğmeler haritanın alt çocuklarında değil, üstteki kartlarda durur. */}
-          <View style={styles.actionRow} pointerEvents="box-none">
+          {/* Okuma sırası: başlık, hata ve bildirim kartları, sonra düğmeler ("Nereye?"; "Listede
+              gör", "Nokta ekle"; profil, giriş/hesap). Kart önce: büyük yazıda düğmeler kartları aşağı
+              itip gizlemesin. Düğmeler haritanın alt çocuklarında değil, üstteki kartlarda durur. */}
+          <View style={styles.actions} pointerEvents="box-none">
             <FormButton
               variant="primary"
               label={t('route.entry.where')}
@@ -474,42 +480,62 @@ function HomeContent() {
               onPress={handleOpenRoute}
               testID="open-route"
             />
-            <ActionButton
-              icon="list"
-              label={t('points.list.open')}
-              hint={t('points.list.openHint')}
-              onPress={handleOpenList}
-              testID="open-points-list"
-            />
-            <ActionButton
-              icon="person"
-              label={user ? t('auth.homeButton.account') : t('auth.homeButton.signIn')}
-              hint={
-                authLoading
-                  ? t('auth.homeButton.loading')
-                  : user
-                    ? t('auth.homeButton.accountHint')
-                    : t('auth.homeButton.signInHint')
-              }
-              onPress={handleOpenAuth}
-              // Oturum okunurken "Giriş yap" bir an görünüp "Hesabım"a dönmesin diye beklenir.
-              busy={authLoading}
-              testID="open-auth"
-            />
-            <ActionButton
-              icon="accessible"
-              label={t('home.profileOpen')}
-              hint={t('home.profileOpenHint')}
-              onPress={handleOpenProfile}
-              testID="open-profile"
-            />
-            <ActionButton
-              icon="add_location_alt"
-              label={t('points.add.open')}
-              hint={t('points.add.openHint')}
-              onPress={handleOpenAddPoint}
-              testID="open-add-point"
-            />
+            <View style={pairStyle} pointerEvents="box-none" testID="home-actions-points">
+              <View style={cellStyle} pointerEvents="box-none">
+                <ActionButton
+                  icon="list"
+                  fullWidth
+                  compact={twoColumns}
+                  label={t('points.list.open')}
+                  hint={t('points.list.openHint')}
+                  onPress={handleOpenList}
+                  testID="open-points-list"
+                />
+              </View>
+              <View style={cellStyle} pointerEvents="box-none">
+                <ActionButton
+                  icon="add_location_alt"
+                  fullWidth
+                  compact={twoColumns}
+                  label={t('points.add.open')}
+                  hint={t('points.add.openHint')}
+                  onPress={handleOpenAddPoint}
+                  testID="open-add-point"
+                />
+              </View>
+            </View>
+            <View style={pairStyle} pointerEvents="box-none" testID="home-actions-account">
+              <View style={cellStyle} pointerEvents="box-none">
+                <ActionButton
+                  icon="accessible"
+                  fullWidth
+                  compact={twoColumns}
+                  label={t('home.profileOpen')}
+                  hint={t('home.profileOpenHint')}
+                  onPress={handleOpenProfile}
+                  testID="open-profile"
+                />
+              </View>
+              <View style={cellStyle} pointerEvents="box-none">
+                <ActionButton
+                  icon="person"
+                  fullWidth
+                  compact={twoColumns}
+                  label={user ? t('auth.homeButton.account') : t('auth.homeButton.signIn')}
+                  hint={
+                    authLoading
+                      ? t('auth.homeButton.loading')
+                      : user
+                        ? t('auth.homeButton.accountHint')
+                        : t('auth.homeButton.signInHint')
+                  }
+                  onPress={handleOpenAuth}
+                  // Oturum okunurken "Giriş yap" bir an görünüp "Hesabım"a dönmesin diye beklenir.
+                  busy={authLoading}
+                  testID="open-auth"
+                />
+              </View>
+            </View>
           </View>
         </ScrollView>
       </SafeAreaView>
@@ -567,12 +593,13 @@ const styles = StyleSheet.create({
   notice: {
     marginTop: 8,
   },
-  actionRow: {
+  actions: {
     marginTop: 8,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
     gap: space[2],
   },
+  pairRow: { flexDirection: 'row', gap: space[2] },
+  pairColumn: { gap: space[2] },
+  pairCell: { flex: 1 },
   banner: {
     marginTop: 8,
   },
