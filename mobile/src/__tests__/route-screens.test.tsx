@@ -3,7 +3,14 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import * as Location from 'expo-location';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { AccessibilityInfo, Dimensions, Linking, Platform, StyleSheet } from 'react-native';
+import {
+  AccessibilityInfo,
+  Dimensions,
+  Linking,
+  Platform,
+  ScrollView,
+  StyleSheet,
+} from 'react-native';
 
 import RouteDestinationScreen from '@/app/route/destination';
 import RouteResultScreen from '@/app/route/result';
@@ -139,7 +146,8 @@ describe('hedef seçimi (C1)', () => {
     expect(style.height).toBeUndefined();
     expect(style.maxHeight).toBeUndefined();
     expect(style.minHeight).toBeGreaterThanOrEqual(Math.ceil(16 * 2 * 1.3) + 16);
-    expect(style.lineHeight).toBeGreaterThanOrEqual(16 * 2);
+    // RN lineHeight'ı yazı ölçeğiyle kendisi büyütür; elle verilirse iki kez büyüyüp metni keser.
+    expect(style.lineHeight).toBeUndefined();
     expect(style.paddingVertical).toBeGreaterThan(0);
     await act(async () => setFontScale(original.fontScale));
   });
@@ -198,6 +206,8 @@ describe('hedef seçimi (C1)', () => {
     await fireEvent.changeText(screen.getByTestId('destination-search'), 'zzzz');
 
     const empty = await screen.findByTestId('destination-empty');
+    // İçerik zaten dolgulu: kutu ayrıca içeride durmaz.
+    expect(StyleSheet.flatten(empty.props.style).margin).toBe(0);
     expect(empty).toBeTruthy();
     expect(screen.getByText(/zzzz/)).toBeTruthy();
     // O3: sonuç 0 iken sayaç yok; yalnızca "sonuç yok" mesajı duyurulur.
@@ -548,6 +558,41 @@ describe('rota sonucu (C4, C5, C7)', () => {
 
     expect(screen.getByTestId('result-missing')).toBeTruthy();
     expect(calc).not.toHaveBeenCalled();
+  });
+
+  it('ayrıntılar açılınca kart büyür ve ayrıntıların başına kayar; kapanınca başa döner', async () => {
+    setFontScale(1);
+    const reduce = jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(false);
+    await render(<RouteResultScreen />, { wrapper: createWrapper() });
+    await screen.findByTestId('result-summary');
+    const sheet = () => screen.getByTestId('result-sheet');
+    const maxHeight = () => StyleSheet.flatten(sheet().props.style).maxHeight as number;
+    const scrollTo = jest.spyOn(ScrollView.prototype as never, 'scrollTo' as never);
+    const closed = maxHeight();
+    const layout = (testID: string, y: number) =>
+      fireEvent(screen.getByTestId(testID), 'layout', { nativeEvent: { layout: { y } } });
+    await layout('result-summary', 12);
+    await layout('result-toggle', 100);
+
+    await fireEvent.press(screen.getByTestId('result-toggle'));
+    expect(maxHeight()).toBeCloseTo(closed * 1.5);
+    await fireEvent(sheet(), 'contentSizeChange', 390, 900);
+    await waitFor(() => expect(scrollTo).toHaveBeenLastCalledWith({ y: 112, animated: true }));
+
+    reduce.mockResolvedValue(true);
+    await fireEvent.press(screen.getByTestId('result-toggle'));
+    expect(maxHeight()).toBeCloseTo(closed);
+    await fireEvent(sheet(), 'contentSizeChange', 390, 300);
+    await waitFor(() => expect(scrollTo).toHaveBeenLastCalledWith({ y: 0, animated: false }));
+  });
+
+  it('hedef yokken düğme "Hedef seç"', async () => {
+    mockParams = {};
+    await render(<RouteResultScreen />, { wrapper: createWrapper() });
+
+    const button = screen.getByTestId('result-missing-action');
+    expect(button.props.accessibilityLabel).toBe(tr.route.result.chooseDestination);
+    expect(button.props.accessibilityHint).toBe(tr.route.result.chooseDestinationHint);
   });
 
   it('profil satırı "Değiştir" ile profil ekranını açar', async () => {

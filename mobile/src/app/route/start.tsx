@@ -214,11 +214,12 @@ export default function RouteStartScreen() {
           ? renderGroup('route.start.sectionParking', groups.parking)
           : null}
         {places.isPending ? (
-          <StateMessage text={t('route.start.loading')} busy testID="start-loading" />
+          <StateMessage text={t('route.start.loading')} busy flush testID="start-loading" />
         ) : places.isError ? (
           <StateMessage
             text={t(errorMessageKey(places.error))}
             focusOnMount={retried}
+            flush
             testID="start-error"
           >
             <ActionButton

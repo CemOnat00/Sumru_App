@@ -53,7 +53,7 @@ export default function RouteStepsScreen() {
   let list = null;
   if (!hasSelection) {
     problem = (
-      <StateMessage text={t('route.result.missing')} testID="steps-missing">
+      <StateMessage text={t('route.result.missing')} flush testID="steps-missing">
         <ActionButton
           label={t('route.result.changeDestination')}
           hint={t('route.result.changeDestinationHint')}
@@ -64,7 +64,7 @@ export default function RouteStepsScreen() {
     );
   } else if (locateFailed) {
     problem = (
-      <StateMessage text={t('route.result.locateFailed')} testID="steps-locate-failed">
+      <StateMessage text={t('route.result.locateFailed')} flush testID="steps-locate-failed">
         {exitButtons}
       </StateMessage>
     );
@@ -73,7 +73,7 @@ export default function RouteStepsScreen() {
   } else if (query.isError || !route) {
     const key = errorMessageKey(query.error);
     problem = (
-      <StateMessage text={t(key)} focusOnMount={retried} testID="steps-error">
+      <StateMessage text={t(key)} focusOnMount={retried} flush testID="steps-error">
         {isPermanentRouteError(key) ? (
           exitButtons
         ) : (

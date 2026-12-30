@@ -1,7 +1,16 @@
 import * as Location from 'expo-location';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import {
+  AccessibilityInfo,
+  Pressable,
+  ScrollView,
+  type ScrollViewInstance,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ActionButton } from '@/components/ActionButton';
@@ -28,6 +37,8 @@ import { useRouteResult } from '@/route/useRouteResult';
 import { colors, minTarget, radius, space, stroke, typography } from '@/theme/tokens';
 
 const SHEET_MAX_HEIGHT_RATIO = 0.5;
+// Ayrıntılar açıkken kart büyür; haritanın en az yüksekliği (styles.map) yine korunur.
+const SHEET_MAX_HEIGHT_RATIO_EXPANDED = 0.75;
 // WCAG 1.4.4: bu ölçeğin üstünde ekran tek ScrollView olur, harita küçük sabit yükseklikte kalır.
 const LARGE_FONT_SCALE = 1.5;
 const SMALL_MAP_HEIGHT = 320;
@@ -61,6 +72,25 @@ export default function RouteResultScreen() {
   // Kullanıcı seçimi sonrası ölçek değişse de seçim korunur.
   const [expandedChoice, setExpandedChoice] = useState<boolean | null>(null);
   const expanded = expandedChoice ?? largeText;
+  // Aç/kapat sonrası kart, yeni içerik boyutu belli olunca kaydırılır: açılınca ayrıntıların
+  // başına (düğme görünür kalır), kapanınca en başa.
+  const sheetRef = useRef<ScrollViewInstance>(null);
+  const cardY = useRef(0);
+  const toggleY = useRef(0);
+  const pendingScroll = useRef<'details' | 'top' | null>(null);
+  const toggleDetails = () => {
+    pendingScroll.current = expanded ? 'top' : 'details';
+    setExpandedChoice(!expanded);
+  };
+  const scrollAfterToggle = () => {
+    const target = pendingScroll.current;
+    if (!target) return;
+    pendingScroll.current = null;
+    const y = target === 'top' ? 0 : cardY.current + toggleY.current;
+    void AccessibilityInfo.isReduceMotionEnabled().then((reduce) =>
+      sheetRef.current?.scrollTo({ y, animated: !reduce }),
+    );
+  };
   // "Konumuma git" konumu alamazsa görünen metin; her basışta yeniden bağlanır (odak + duyuru).
   const [locateNotice, setLocateNotice] = useState<{ key: string; n: number } | null>(null);
 
@@ -135,10 +165,16 @@ export default function RouteResultScreen() {
   let sheet;
   if (!hasSelection || !destination) {
     sheet = (
-      <StateMessage text={t('route.result.missing')} testID="result-missing">
+      <StateMessage text={t('route.result.missing')} flush testID="result-missing">
         <ActionButton
-          label={t('route.result.changeDestination')}
-          hint={t('route.result.changeDestinationHint')}
+          label={t(
+            destination ? 'route.result.changeDestination' : 'route.result.chooseDestination',
+          )}
+          hint={t(
+            destination
+              ? 'route.result.changeDestinationHint'
+              : 'route.result.chooseDestinationHint',
+          )}
           onPress={changeDestination}
           testID="result-missing-action"
         />
@@ -210,7 +246,10 @@ export default function RouteResultScreen() {
               expanded ? 'route.result.toggleHideHint' : 'route.result.toggleShowHint',
             )}
             accessibilityState={{ expanded }}
-            onPress={() => setExpandedChoice(!expanded)}
+            onPress={toggleDetails}
+            onLayout={(e) => {
+              toggleY.current = e.nativeEvent.layout.y;
+            }}
             style={styles.toggle}
             testID="result-toggle"
           >
@@ -254,7 +293,7 @@ export default function RouteResultScreen() {
     let problem = null;
     if (locateFailed) {
       problem = (
-        <StateMessage text={t('route.result.locateFailed')} testID="result-locate-failed">
+        <StateMessage text={t('route.result.locateFailed')} flush testID="result-locate-failed">
           {changeButtons}
         </StateMessage>
       );
@@ -264,6 +303,7 @@ export default function RouteResultScreen() {
         <StateMessage
           text={t(errorKey)}
           focusOnMount={retried}
+          flush
           testID={noRoute ? 'result-no-route-reason' : 'result-error'}
         >
           {permanent ? null : (
@@ -285,6 +325,9 @@ export default function RouteResultScreen() {
     sheet = (
       <View
         style={styles.card}
+        onLayout={(e) => {
+          cardY.current = e.nativeEvent.layout.y;
+        }}
         testID={noRoute ? 'result-no-route' : ready ? 'result-summary' : undefined}
       >
         <Text
@@ -327,6 +370,7 @@ export default function RouteResultScreen() {
           key={locateNotice.n}
           text={t(locateNotice.key)}
           focusOnMount
+          flush
           testID="result-locate-notice"
         />
       ) : null}
@@ -372,7 +416,15 @@ export default function RouteResultScreen() {
           {/* Metin özeti ağaçta önce (ekran okuyucu önce okur); column-reverse ile görsel olarak altta. */}
           <View style={styles.body}>
             <ScrollView
-              style={[styles.sheet, { maxHeight: height * SHEET_MAX_HEIGHT_RATIO }]}
+              ref={sheetRef}
+              onContentSizeChange={scrollAfterToggle}
+              style={[
+                styles.sheet,
+                {
+                  maxHeight:
+                    height * (expanded ? SHEET_MAX_HEIGHT_RATIO_EXPANDED : SHEET_MAX_HEIGHT_RATIO),
+                },
+              ]}
               contentContainerStyle={styles.sheetContent}
               testID="result-sheet"
             >
@@ -388,20 +440,20 @@ export default function RouteResultScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg.surface },
-  banner: { paddingHorizontal: space[4], paddingBottom: space[2] },
+  banner: { paddingHorizontal: space[4], paddingVertical: space[2] },
   body: { flex: 1, flexDirection: 'column-reverse' },
   map: { flex: 1, minHeight: 160 },
   smallMap: { height: SMALL_MAP_HEIGHT },
   largeContent: { paddingBottom: space[4] },
   sheet: {
     flexGrow: 0,
-    borderTopWidth: stroke.strong,
-    borderTopColor: colors.border.strong,
-    borderTopLeftRadius: radius.md,
-    borderTopRightRadius: radius.md,
+    borderTopWidth: stroke.default,
+    borderTopColor: colors.border.subtle,
+    borderTopLeftRadius: radius.lg,
+    borderTopRightRadius: radius.lg,
     backgroundColor: colors.bg.surface,
   },
-  sheetContent: { padding: space[3], gap: space[2] },
+  sheetContent: { padding: space[4], gap: space[2] },
   card: { gap: space[3] },
   toggle: {
     minHeight: minTarget,
