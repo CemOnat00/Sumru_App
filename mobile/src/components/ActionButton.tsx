@@ -12,6 +12,8 @@ interface ActionButtonProps {
   icon?: IconName;
   variant?: 'secondary' | 'primary';
   fullWidth?: boolean;
+  /** Dar (yan yana iki sütun) yerleşimde yatay iç boşluk küçülür. */
+  compact?: boolean;
   onPress: () => void;
   disabled?: boolean;
   // Yükleniyor: etiket korunur, tekrar basılamaz, ekran okuyucuya busy bildirilir.
@@ -28,6 +30,7 @@ export function ActionButton({
   icon,
   variant = 'secondary',
   fullWidth = false,
+  compact = false,
   onPress,
   disabled = false,
   busy = false,
@@ -52,6 +55,7 @@ export function ActionButton({
         styles.button,
         isPrimary ? styles.primary : styles.secondary,
         fullWidth ? styles.fullWidth : null,
+        compact ? styles.compact : null,
         disabled && !busy ? styles.disabled : null,
         disabled && !busy && !isPrimary ? styles.disabledSecondary : null,
       ]}
@@ -95,6 +99,9 @@ const styles = StyleSheet.create({
   },
   fullWidth: {
     width: '100%',
+  },
+  compact: {
+    paddingHorizontal: space[2],
   },
   disabled: {
     opacity: 0.6,

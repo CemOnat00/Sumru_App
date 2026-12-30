@@ -404,6 +404,29 @@ describe('AddPointScreen — E1 konum', () => {
     expect(screen.getByTestId('add-point-nudge-status').props.children).toContain('doğuya');
   });
 
+  it.each([
+    { fontScale: 1, style: { flexBasis: '45%', flexGrow: 1 } },
+    { fontScale: 2, style: { width: '100%' } },
+  ])(
+    'ince ayar: yazı ölçeği $fontScale için sütun düzeni, sıra Kuzey-Güney-Doğu-Batı',
+    async ({ fontScale, style }) => {
+      const spy = mockFontScale(fontScale);
+      try {
+        await openAddPoint();
+        const cells = screen.getAllByTestId(/^add-point-nudge-cell-/);
+        expect(cells.map((c) => c.props.testID.split('-').pop())).toEqual([
+          'north',
+          'south',
+          'east',
+          'west',
+        ]);
+        cells.forEach((c) => expect(StyleSheet.flatten(c.props.style)).toEqual(style));
+      } finally {
+        spy.mockRestore();
+      }
+    },
+  );
+
   it('ilerleme değeri 0 tabanlıdır: 1. adım %25', async () => {
     await openAddPoint();
     expect(screen.getByTestId('add-point-step-1').props.accessibilityValue).toEqual({
