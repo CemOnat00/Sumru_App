@@ -114,7 +114,7 @@ export interface SumruMapProps {
   onMarkerPress?: (id: string) => void;
   /** Haritanın sağ altında, atıfın üstünde dizilen denetimler (ör. MapControls). */
   children?: ReactNode;
-  /** Denetimler yan yana diziliyse true: sığdırma sağda değil altta yer bırakır. */
+  /** Denetimler yan yana diziliyse true: sığdırma sağda düğme sırası kadar, altta yalnızca atıf için yer bırakır. */
   controlsInRow?: boolean;
   ref?: Ref<SumruMapHandle>;
   testID?: string;
