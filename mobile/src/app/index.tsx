@@ -47,8 +47,8 @@ const OVERLAY_MIN_HEIGHT_RATIO = 0.4;
 // Büyük yazıda (fontScale > 1,5) üst alan 0,6'ya kadar büyür; harita yine görünür kalır.
 const LARGE_FONT_SCALE = 1.5;
 const OVERLAY_MAX_HEIGHT_RATIO_LARGE = 0.6;
-// İki sütunlu düğmeler bu ölçeğe kadar: üstünde 375 pt ekranda "Listede gör" ikiye bölünür, bu
-// yüzden LocationStep'teki 1,5'ten düşüktür.
+// Eşit iki sütun bu ölçeğe kadar: üstünde 375 pt ekranda "Listede gör" ikiye bölünür. Üstünde
+// düğmeler doğal genişliktedir; sığan çift yan yana kalır, sığmayan alt alta geçer.
 const TWO_COLUMN_MAX_FONT_SCALE = 1.2;
 // WCAG 1.4.4: gövde metni %200'e kadar büyüyebilmeli; taşmayı ScrollView + maxHeight karşılar.
 const BODY_MAX_FONT_SCALE = 2;
@@ -88,8 +88,7 @@ function HomeContent() {
         Math.max(height * OVERLAY_MAX_HEIGHT_RATIO_LARGE, safeHeight - MAP_RESERVED_HEIGHT)
       : Math.max(height * OVERLAY_MIN_HEIGHT_RATIO, safeHeight - MAP_RESERVED_HEIGHT);
   const twoColumns = fontScale <= TWO_COLUMN_MAX_FONT_SCALE;
-  const pairStyle = twoColumns ? styles.pairRow : styles.pairColumn;
-  const cellStyle = twoColumns ? styles.pairCell : null;
+  const cellStyle = twoColumns ? styles.pairCell : styles.pairCellNatural;
   const locationStatus = useForegroundLocationStatus();
   const push = useGuardedPush();
   const { user, isLoading: authLoading } = useAuth();
@@ -480,12 +479,11 @@ function HomeContent() {
               onPress={handleOpenRoute}
               testID="open-route"
             />
-            <View style={pairStyle} pointerEvents="box-none" testID="home-actions-points">
+            <View style={styles.pairRow} pointerEvents="box-none" testID="home-actions-points">
               <View style={cellStyle} pointerEvents="box-none">
                 <ActionButton
                   icon="list"
-                  fullWidth
-                  compact={twoColumns}
+                  compact
                   label={t('points.list.open')}
                   hint={t('points.list.openHint')}
                   onPress={handleOpenList}
@@ -495,8 +493,7 @@ function HomeContent() {
               <View style={cellStyle} pointerEvents="box-none">
                 <ActionButton
                   icon="add_location_alt"
-                  fullWidth
-                  compact={twoColumns}
+                  compact
                   label={t('points.add.open')}
                   hint={t('points.add.openHint')}
                   onPress={handleOpenAddPoint}
@@ -504,12 +501,11 @@ function HomeContent() {
                 />
               </View>
             </View>
-            <View style={pairStyle} pointerEvents="box-none" testID="home-actions-account">
+            <View style={styles.pairRow} pointerEvents="box-none" testID="home-actions-account">
               <View style={cellStyle} pointerEvents="box-none">
                 <ActionButton
                   icon="accessible"
-                  fullWidth
-                  compact={twoColumns}
+                  compact
                   label={t('home.profileOpen')}
                   hint={t('home.profileOpenHint')}
                   onPress={handleOpenProfile}
@@ -519,8 +515,7 @@ function HomeContent() {
               <View style={cellStyle} pointerEvents="box-none">
                 <ActionButton
                   icon="person"
-                  fullWidth
-                  compact={twoColumns}
+                  compact
                   label={user ? t('auth.homeButton.account') : t('auth.homeButton.signIn')}
                   hint={
                     authLoading
@@ -597,9 +592,9 @@ const styles = StyleSheet.create({
     marginTop: 8,
     gap: space[2],
   },
-  pairRow: { flexDirection: 'row', gap: space[2] },
-  pairColumn: { gap: space[2] },
+  pairRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
   pairCell: { flex: 1 },
+  pairCellNatural: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto' },
   banner: {
     marginTop: 8,
   },

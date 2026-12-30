@@ -430,12 +430,12 @@ describe('HomeScreen büyük yazı ve kart sırası (O1)', () => {
   );
 
   it.each([
-    [1, 'row', 1],
-    [1.235, undefined, undefined],
-    [2, undefined, undefined],
+    [1, { flex: 1 }],
+    [1.235, { flexGrow: 1, flexShrink: 1, flexBasis: 'auto' }],
+    [2, { flexGrow: 1, flexShrink: 1, flexBasis: 'auto' }],
   ])(
-    'yazı ölçeği %s: düğme sırası sabit, sütun düzeni ölçeğe uyar',
-    async (fontScale, direction, flex) => {
+    'yazı ölçeği %s: düğme sırası sabit, eşik üstünde düğmeler doğal genişlikte sarılır',
+    async (fontScale, cellStyle) => {
       Dimensions.set({ window: { ...original, width: 375, height: 667, fontScale } });
       await render(<HomeScreen />, { wrapper: createWrapper() });
 
@@ -453,15 +453,20 @@ describe('HomeScreen büyük yazı ve kart sırası (O1)', () => {
       for (const testID of ['home-actions-points', 'home-actions-account']) {
         const row = screen.getByTestId(testID);
         expect(row.props.pointerEvents).toBe('box-none');
-        expect(StyleSheet.flatten(row.props.style).flexDirection).toBe(direction);
+        expect(StyleSheet.flatten(row.props.style)).toMatchObject({
+          flexDirection: 'row',
+          flexWrap: 'wrap',
+          gap: 8,
+        });
         for (const cell of row.children) {
           if (typeof cell === 'string') continue;
           expect(cell.props.pointerEvents).toBe('box-none');
-          expect(StyleSheet.flatten(cell.props.style)?.flex).toBe(flex);
+          expect(StyleSheet.flatten(cell.props.style)).toEqual(cellStyle);
         }
       }
+      // Yüzde genişlik doğal genişliği bozardı; düğme hücresine yayılır.
       for (const id of ids.slice(1)) {
-        expect(StyleSheet.flatten(screen.getByTestId(id).props.style).width).toBe('100%');
+        expect(StyleSheet.flatten(screen.getByTestId(id).props.style).width).toBeUndefined();
       }
     },
   );
