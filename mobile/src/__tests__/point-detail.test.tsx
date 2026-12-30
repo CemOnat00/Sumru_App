@@ -371,7 +371,28 @@ describe('PointDetailScreen', () => {
     expect(screen.getByText(/Fotoğraf 1 \/ 2/, { includeHiddenElements: true })).toBeTruthy();
   });
 
-  it('fotoğraf yoksa "Henüz fotoğraf yok" kutusu', async () => {
+  it('satır sırası: durum, açıklama, eğim, genişlik, tarih, oylar; "Tür" satırı yok', async () => {
+    fetchDetail.mockResolvedValue(DETAIL);
+    await renderScreen();
+    await screen.findByTestId('point-detail');
+
+    const tree = JSON.stringify(screen.toJSON());
+    const order = [
+      'status-badge-pending',
+      'pending-notice',
+      `${tr.points.detail.description}: `,
+      `${tr.points.detail.slope}: `,
+      `${tr.points.detail.width}: `,
+      `${tr.points.detail.createdAt}: `,
+      `${tr.points.detail.approvals}: `,
+      `${tr.points.detail.rejections}: `,
+    ].map((s) => tree.indexOf(s));
+    expect(order).not.toContain(-1);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(screen.queryByLabelText(`${tr.points.detail.type}: Rampa`)).toBeNull();
+  });
+
+  it('fotoğraf yoksa "Henüz fotoğraf yok" satırı', async () => {
     fetchDetail.mockResolvedValue({ ...DETAIL, photos: [] });
     await renderScreen();
 
