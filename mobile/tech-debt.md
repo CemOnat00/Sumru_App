@@ -34,6 +34,7 @@
 | TD-30 | Canlı Supabase migration geçmişi repoyla uyuşmuyor (21 Aralık kontrolü): `20261203` init, `20261205` RLS, `20261206` sorgular `supabase_migrations.schema_migrations`'ta kayıtlı değil (SQL Editor ile uygulanmış); T-55 `20261209162135`, T-56 `20261217080927` sürümüyle kayıtlı (repoda `20261209000000`, `20261217000000`). `supabase db push` bunları yeniden uygulamaya çalışır | Canlıya yeni migration uygulanırken çift uygulama/hata riski | O | Canlı DB salt okunur kontrol (T-56) | Açık; `supabase migration repair` ile geçmiş repo sürümlerine eşitlenmeli (canlıya yazar, ekip onayıyla) |
 | TD-31 | Sahipsiz Storage dosyaları: `uploadAndAttachPointPhoto` yükleme başarılı olup `attach_point_photo` başarısız olursa "Tekrar dene" yeni zaman damgasıyla yeniden yükler, ilk dosya kovada kalır; akış yarıda bırakılırsa da kalır | Kovada nokta bağlanmamış dosyalar birikir | D | T-63 | Açık; Ali Dönem 2'de bağlı olmayan dosyaları silen backend işini üstlenecek |
 | TD-32 | Kampüs dışı hatası geçiş döneminde `message` içinde `kampüs sınırının dışında` aranarak eşleniyor (`src/points/errors.ts`) | Mesaj metni değişirse eşleme bozulur | D | T-63 | Açık; Ali'nin `DETAIL = 'point.error.outside_campus'` migration'ı canlıya çıkınca mesaj eşlemesi kaldırılacak |
+| TD-33 | `userInterfaceStyle: 'light'` Android dev/release derlemesinde `expo-system-ui` olmadan uygulanmaz (paket kurulu değil) | Koyu temalı Android telefonda açılış/klavye/sistem pencereleri koyu kalabilir | D | T-51 arayüz cilası | Açık; `expo-system-ui` eklenmesi Cem kararı |
 
 ## TD-11 ayrıntı
 
