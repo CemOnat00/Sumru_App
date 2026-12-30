@@ -454,7 +454,8 @@ const styles = StyleSheet.create({
     borderTopRightRadius: radius.lg,
     borderTopWidth: stroke.default,
     borderTopColor: colors.border.subtle,
-    maxHeight: '55%',
+    // 402x874'te iki ince ayar satırı da sabit alt alanın üstünde en az 8 pt boşlukla görünür.
+    maxHeight: '58%',
     // Harita en küçük yüksekliğini korurken alt sayfa küçülür (içeriği kaydırılır).
     flexShrink: 1,
   },

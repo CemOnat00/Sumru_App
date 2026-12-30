@@ -427,6 +427,22 @@ describe('AddPointScreen — E1 konum', () => {
     },
   );
 
+  it('daraltılmış sayfa ekranın en çok %58 kadarıdır (iki ince ayar satırı sığar), geniş %78', async () => {
+    const spy = mockFontScale(1);
+    try {
+      await openAddPoint();
+      const maxHeight = () =>
+        StyleSheet.flatten(screen.getByTestId('add-point-location-sheet').props.style).maxHeight;
+      expect(maxHeight()).toBe('58%');
+
+      await fireEvent.press(screen.getByTestId('add-point-sheet-toggle'));
+
+      expect(maxHeight()).toBe('78%');
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it('ilerleme değeri 0 tabanlıdır: 1. adım %25', async () => {
     await openAddPoint();
     expect(screen.getByTestId('add-point-step-1').props.accessibilityValue).toEqual({
