@@ -22,7 +22,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { DEFAULT_REGION } from '@/config/default-region';
 import { MARKER_GROUP_DISTANCE_M, MARKERS_PER_ROW } from '@/config/map-markers';
 import { isGoogleMapsConfigured } from '@/config/maps';
-import { colors, size } from '@/theme/tokens';
+import { colors, size, space } from '@/theme/tokens';
 
 import {
   clampPadding,
@@ -34,7 +34,7 @@ import {
 import { groupMarkers } from './group-markers';
 import { MapPointMarker } from './MapPointMarker';
 import { groupedMarkerWidth } from './PointMarkerView';
-import { RouteEndMarker } from './RouteEndMarker';
+import { ROUTE_END_MARKER_SIZE, RouteEndMarker } from './RouteEndMarker';
 import type { MapCoordinate, MapRegion, SumruMapProps } from './types';
 
 const ROUTE_COLOR = colors.action.primary;
@@ -62,6 +62,15 @@ const REGION_EVENT_GRACE_MS = 150;
 // Yakınlaştırma sınırları (derece cinsinden görünür alan).
 const MIN_DELTA = 0.0005;
 const MAX_DELTA = 90;
+
+// Alt alanın yan dolgusu; yan yana denetim sırasının sığdırmada kapladığı genişliğe girer.
+const BOTTOM_AREA_PAD = 8;
+// Yan yana düzen: 3 düğme, 2 aralık ve yan dolgu.
+const CONTROL_ROW_WIDTH = 3 * size.mapControl + 2 * space[2] + BOTTOM_AREA_PAD;
+// Uçtaki işaretçi tam görünsün: yarısı + 4 pt.
+const ROUTE_MARKER_PAD = ROUTE_END_MARKER_SIZE / 2 + 4;
+// Yan yana düzende sağ boşluk haritanın yarısını geçebilir; kırpılırsa sıra rotayı yine örterdi.
+const ROW_MAX_PADDING_RATIO = 0.75;
 
 // Uygulamada react-native-maps'e dokunan TEK dosya (ESLint ile zorunlu).
 function SumruMapComponent({
@@ -110,9 +119,6 @@ function SumruMapComponent({
   const mapSize = useRef({ width: 0, height: 0 });
   // Alt alanın yüksekliği ve atfın (varsa anahtar notunun) bu alan içindeki üst kenarı.
   const bottomArea = useRef({ height: 0, infoTop: 0 });
-  const handleInfoLayout = useCallback((e: LayoutChangeEvent) => {
-    bottomArea.current.infoTop = e.nativeEvent.layout.y;
-  }, []);
   const ignoreRegionEventsUntil = useRef(0);
   // Harita hazır olmadan gelen odak hedefi kaybolmasın: hazır olunca uygulanır.
   const mapReady = useRef(false);
@@ -160,6 +166,7 @@ function SumruMapComponent({
     mapPaddingRef.current = nativeMapPadding;
   }, [nativeMapPadding]);
   const hasControls = Boolean(children);
+  const controlsInRowRef = useRef(controlsInRow);
 
   // Koordinatların hepsini görünür yapar. Hedef bölge önceden bilinmediği için olay yok sayma
   // penceresi kapatılır: sığdırma bitince gelen onRegionChangeComplete bölge durumunu günceller
@@ -170,18 +177,23 @@ function SumruMapComponent({
     (coordinates: readonly MapCoordinate[], animated = true) => {
       const base = fitBasePadding(mapSize.current, mapPaddingRef.current);
       const { height, infoTop } = bottomArea.current;
+      // Atıf şeridi: atfın üst kenarından alt alanın sonuna kadar.
+      const strip = Math.max(0, height - infoTop);
+      // Yan yana sıra sağ alt köşededir: rota onun soluna sığar (sağ boşluk), altta yalnızca atıf.
+      const row = hasControls && controlsInRowRef.current;
+      const edge = row ? ROUTE_MARKER_PAD : 0;
       const edgePadding = clampPadding(
         {
-          top: base,
-          left: Math.max(base, sideOverhang.current.left),
-          right:
-            Math.max(base, sideOverhang.current.right) +
-            (hasControls && !controlsInRow ? size.mapControl : 0),
-          // Yan yana denetimler alt şeridin tamamını kaplar.
-          bottom: base + Math.max(0, controlsInRow ? height : height - infoTop),
+          top: Math.max(base, edge),
+          left: Math.max(base, edge, sideOverhang.current.left),
+          right: row
+            ? CONTROL_ROW_WIDTH + ROUTE_MARKER_PAD
+            : Math.max(base, sideOverhang.current.right) + (hasControls ? size.mapControl : 0),
+          bottom: (row ? edge : base) + strip,
         },
         mapSize.current,
         mapPaddingRef.current,
+        row ? ROW_MAX_PADDING_RATIO : undefined,
       );
       lastFit.current = coordinates;
       ignoreRegionEventsUntil.current = 0;
@@ -190,17 +202,32 @@ function SumruMapComponent({
         { edgePadding, animated: animated && !reduceMotion.current },
       );
     },
-    [hasControls, controlsInRow],
+    [hasControls],
   );
-  // Denetim düzeni değişince alt alanın yüksekliği de değişir: son sığdırma yeni yükseklikle yinelenir.
-  const handleBottomAreaLayout = useCallback(
-    (e: LayoutChangeEvent) => {
-      const { height } = e.nativeEvent.layout;
-      const changed = height !== bottomArea.current.height;
-      bottomArea.current.height = height;
-      if (changed && mapReady.current && lastFit.current) applyFit(lastFit.current, false);
+  // Düzen değişince son sığdırma yenilenir. applyFit sabit kalır: kullanıcı haritayı devraldıysa
+  // (lastFit boş) rota etkisi kamerayı geri çekmez.
+  useEffect(() => {
+    if (controlsInRowRef.current === controlsInRow) return;
+    controlsInRowRef.current = controlsInRow;
+    if (mapReady.current && lastFit.current) applyFit(lastFit.current, false);
+  }, [controlsInRow, applyFit]);
+  // Alt alan ya da atfın yeri değişince (denetim düzeni) son sığdırma yenilenir. İki yerleşim
+  // olayının sırası belli değildir: ikisi de yeniler, sonuncusu güncel değerlerle kalır.
+  const updateBottomArea = useCallback(
+    (key: 'height' | 'infoTop', value: number) => {
+      if (bottomArea.current[key] === value) return;
+      bottomArea.current[key] = value;
+      if (mapReady.current && lastFit.current) applyFit(lastFit.current, false);
     },
     [applyFit],
+  );
+  const handleBottomAreaLayout = useCallback(
+    (e: LayoutChangeEvent) => updateBottomArea('height', e.nativeEvent.layout.height),
+    [updateBottomArea],
+  );
+  const handleInfoLayout = useCallback(
+    (e: LayoutChangeEvent) => updateBottomArea('infoTop', e.nativeEvent.layout.y),
+    [updateBottomArea],
   );
   const handleContainerLayout = useCallback(
     (e: LayoutChangeEvent) => {
@@ -570,7 +597,7 @@ const styles = StyleSheet.create({
     zIndex: 1,
     elevation: 1,
     flexDirection: 'column',
-    paddingHorizontal: 8,
+    paddingHorizontal: BOTTOM_AREA_PAD,
     paddingBottom: 8,
   },
   bottomAreaInner: {

@@ -3,7 +3,7 @@ import * as Location from 'expo-location';
 import { AccessibilityInfo, Platform, StyleSheet } from 'react-native';
 
 import HomeScreen from '@/app/index';
-import { SumruMap } from '@/components/map';
+import { MapControls, SumruMap } from '@/components/map';
 import { createWrapper } from '@/test/query-wrapper';
 import { DEFAULT_REGION } from '@/config/default-region';
 import { ANNOUNCE_DELAY_MS } from '@/a11y/announce';
@@ -269,25 +269,79 @@ describe('harita düğmeleri', () => {
 });
 
 describe('yan yana denetimlerde sığdırma boşluğu', () => {
-  it('sağda denetim payı yok, altta alt şeridin tamamı; alt şerit değişince yeniden sığdırır', async () => {
-    const routeLine = {
-      coordinates: [DEFAULT_REGION, { latitude: 41, longitude: 39.8 }],
-      startLabel: 'a',
-      endLabel: 'b',
-    };
-    await render(<SumruMap accessibilityLabel="h" routeLine={routeLine} controlsInRow />);
+  const routeLine = {
+    coordinates: [DEFAULT_REGION, { latitude: 41, longitude: 39.8 }],
+    startLabel: 'a',
+    endLabel: 'b',
+  };
+  const controls = (
+    <MapControls onZoomIn={jest.fn()} onZoomOut={jest.fn()} onLocate={jest.fn()} locateAvailable />
+  );
+  const map = (controlsInRow: boolean) => (
+    <SumruMap
+      accessibilityLabel="h"
+      routeLine={routeLine}
+      atScreenBottom={false}
+      controlsInRow={controlsInRow}
+    >
+      {controls}
+    </SumruMap>
+  );
+  const layout = (testID: string, value: object) =>
+    fireEvent(screen.getByTestId(testID), 'layout', { nativeEvent: { layout: value } });
+  const lastPadding = () => mapMock.fitToCoordinates.mock.calls.at(-1)![1].edgePadding;
+  const ready = async () => {
     await fireEvent(screen.getByTestId('map-label').parent!, 'layout', {
-      nativeEvent: { layout: { width: 400, height: 400 } },
+      nativeEvent: { layout: { width: 375, height: 160 } },
     });
     await act(async () => screen.getByTestId('mock-map-view').props.onMapReady());
+  };
+
+  it.each([
+    ['önce alt alan', ['map-bottom-area', 'map-info-area']],
+    ['önce atıf', ['map-info-area', 'map-bottom-area']],
+  ])('375x160: rota sıranın solunda, altta yalnızca atıf (%s)', async (_name, order) => {
+    const view = await render(map(false));
+    await ready();
+    await layout('map-bottom-area', { height: 202 });
+    await layout('map-info-area', { y: 168 });
+
+    await view.rerender(map(true));
+    const values: Record<string, object> = {
+      'map-bottom-area': { height: 90 },
+      'map-info-area': { y: 56 },
+    };
+    for (const id of order) await layout(id, values[id]);
+
+    const padding = lastPadding();
+    // İşaretçinin yarısı (14) düğme sırasının sol kenarına (375 - 8 - 160 = 207) taşmaz.
+    expect(375 - padding.right + 14).toBeLessThanOrEqual(207);
+    expect(padding.top).toBeGreaterThanOrEqual(18);
+    expect(padding.left).toBeGreaterThanOrEqual(18);
+    expect(padding.bottom).toBe(34 + 18);
+  });
+
+  it('dikey düzende boşluk değişmez: sağda denetim payı, altta taban + atıf', async () => {
+    await render(map(false));
+    await ready();
+    await layout('map-bottom-area', { height: 202 });
+    await layout('map-info-area', { y: 168 });
+
+    // Taban 19; dikey toplam (19 + 53) yarı sınırının altında.
+    expect(lastPadding()).toEqual({ top: 19, left: 19, right: 19 + 48, bottom: 19 + 34 });
+  });
+
+  it('kullanıcı haritayı devraldıysa düzen değişimi kamerayı geri çekmez', async () => {
+    const view = await render(map(false));
+    await ready();
+    await act(async () =>
+      screen.getByTestId('mock-map-view').props.onRegionChangeStart?.({}, { isGesture: true }),
+    );
     mapMock.fitToCoordinates.mockClear();
 
-    await fireEvent(screen.getByTestId('map-bottom-area'), 'layout', {
-      nativeEvent: { layout: { height: 90 } },
-    });
+    await view.rerender(map(true));
+    await layout('map-bottom-area', { height: 90 });
 
-    const { edgePadding } = mapMock.fitToCoordinates.mock.calls.at(-1)![1];
-    expect(edgePadding.bottom - edgePadding.top).toBe(90);
-    expect(edgePadding.right).toBe(edgePadding.left);
+    expect(mapMock.fitToCoordinates).not.toHaveBeenCalled();
   });
 });
