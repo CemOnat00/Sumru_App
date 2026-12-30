@@ -1,7 +1,7 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import * as Location from 'expo-location';
-import { StyleSheet } from 'react-native';
+import { AppState, StyleSheet } from 'react-native';
 
 import HomeScreen from '@/app/index';
 import { CAMPUS_BBOX } from '@/config/campus';
@@ -20,16 +20,26 @@ import { createWrapper } from '@/test/query-wrapper';
 
 const mockPush = jest.fn();
 let mockSearchParams: Record<string, string> = {};
-// Ekranın odak etkileri saklanır; "yeniden odaklanma" hepsini yeniden çağırır.
-const mockFocusCallbacks = new Set<() => void>();
-const mockFocusEffect = (cb: () => void) =>
+// Ekranın odak etkileri ve temizleyicileri saklanır; "yeniden odaklanma" etkileri yeniden çağırır.
+type FocusEffect = () => void | (() => void);
+const mockFocusCallbacks = new Set<FocusEffect>();
+const mockFocusCleanups: (() => void)[] = [];
+const mockFocusEffect = (cb: FocusEffect) =>
   jest.requireActual<typeof import('react')>('react').useEffect(() => {
     mockFocusCallbacks.add(cb);
-    return () => void mockFocusCallbacks.delete(cb);
+    const cleanup = cb();
+    return () => {
+      mockFocusCallbacks.delete(cb);
+      cleanup?.();
+    };
   }, [cb]);
 const focusScreen = () =>
   act(async () => {
-    mockFocusCallbacks.forEach((cb) => cb());
+    mockFocusCleanups.splice(0).forEach((c) => c());
+    mockFocusCallbacks.forEach((cb) => {
+      const cleanup = cb();
+      if (cleanup) mockFocusCleanups.push(cleanup);
+    });
   });
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush }),
@@ -127,6 +137,48 @@ describe('harita nokta katmanı', () => {
     expect(screen.queryByText(tr.points.loading)).toBeNull();
     await act(async () => resolve(SAMPLE_POINT_ROWS.slice(0, 1)));
     await waitFor(() => expect(screen.getAllByTestId('mock-marker')).toHaveLength(1));
+  });
+
+  it('yenileme hata verirse eldeki noktaların üstüne hata kartı çıkmaz', async () => {
+    jest.useFakeTimers();
+    await renderHome();
+    await screen.findAllByTestId('mock-marker');
+    fetchPoints.mockRejectedValue(new PointsApiError('errors.notConfigured'));
+    await act(async () => {
+      jest.advanceTimersByTime(31_000);
+    });
+
+    await focusScreen();
+
+    expect(fetchPoints).toHaveBeenCalledTimes(2);
+    expect(screen.queryByTestId('map-points-error')).toBeNull();
+    expect(screen.getAllByTestId('mock-marker')).toHaveLength(VISIBLE.length);
+  });
+
+  it('arka plandan dönünce yalnızca eskimiş veri yenilenir; abonelik temizlenir', async () => {
+    const handlers = new Set<(state: string) => void>();
+    // Geri yüklenmez: RN jest taklidinde mockRestore dönüş değerini de siler.
+    jest.spyOn(AppState, 'addEventListener').mockImplementation(((
+      _type: string,
+      handler: (state: string) => void,
+    ) => {
+      handlers.add(handler);
+      return { remove: () => handlers.delete(handler) };
+    }) as never);
+    const resume = () => act(async () => handlers.forEach((h) => h('active')));
+    jest.useFakeTimers();
+    await renderHome();
+    await screen.findAllByTestId('mock-marker');
+    await resume();
+    expect(fetchPoints).toHaveBeenCalledTimes(1);
+    // Zamanlayıcılar arka planda durur: yalnızca saat ilerler.
+    jest.setSystemTime(Date.now() + 31_000);
+    await resume();
+    expect(fetchPoints).toHaveBeenCalledTimes(2);
+
+    await screen.unmount();
+    mockFocusCleanups.splice(0).forEach((c) => c());
+    expect(handlers.size).toBe(0);
   });
 
   it('nokta ekleme sonrası geçersiz kılma (["points"]) haritadaki noktaları yeniler', async () => {

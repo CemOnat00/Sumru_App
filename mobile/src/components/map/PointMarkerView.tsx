@@ -18,9 +18,10 @@ const TOUCH_SIZE = 44;
 // Şekiller 44'lük koordinatta tanımlıdır; kenar kalınlıkları küçülmeden sonra da korunur.
 const VIEW_BOX = 44;
 const EDGE_WIDTH = (stroke.strong * VIEW_BOX) / SHAPE_SIZE;
-const HALO_WIDTH = 7;
+// Halo, asansör ucunun viewBox kenarına 2 birimlik payına sığar.
+const HALO_WIDTH = 4;
 const SELECTED_STROKE = 4;
-const MAX_FONT_SCALE = 1.5;
+const MAX_FONT_SCALE = 1.75;
 // Yan yana dizilen (gruplanan) işaretçilerin ortak genişliği (yazı ölçeği 1 iken). Kaydırma
 // Marker genişliğine oranlı olduğu için eşit olmalı; uzun etiket bu genişlikte satır kırar.
 const GROUPED_WIDTH = 80;
@@ -209,7 +210,7 @@ const styles = StyleSheet.create({
   pendingText: {
     ...typography.mapLabel,
     fontWeight: '400',
-    color: colors.text.secondary,
+    color: colors.text.primary,
     textAlign: 'center',
   },
 });

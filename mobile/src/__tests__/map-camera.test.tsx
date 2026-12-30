@@ -80,7 +80,7 @@ describe('gruplanan işaretçiler', () => {
     await act(async () => {
       Dimensions.set({ window: { ...original, fontScale: 2 } });
     });
-    expect(widths()).toEqual([120, 120, undefined]);
+    expect(widths()).toEqual([140, 140, undefined]);
     await act(async () => {
       Dimensions.set({ window: original });
     });

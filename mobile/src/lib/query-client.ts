@@ -3,6 +3,7 @@ import { QueryClient } from '@tanstack/react-query';
 import { ERROR_KEY_NETWORK, errorMessageKey } from '@/points/errors';
 
 const MAX_RETRIES = 1;
+export const STALE_TIME_MS = 30_000;
 
 // Yalnızca ağ hatasında ve en fazla 1 kez yeniden dener. Yetki (42501), kısıt (23514), tekrar oy
 // (23505), ayarsız istemci (notConfigured) ve bilinmeyen hatalarda yeniden deneme boşunadır.
@@ -18,7 +19,7 @@ export function createQueryClient(options?: {
     defaultOptions: {
       queries: {
         retry: options?.retry ?? shouldRetry,
-        staleTime: 30_000,
+        staleTime: STALE_TIME_MS,
         ...(options?.gcTime !== undefined && { gcTime: options.gcTime }),
       },
     },

@@ -360,8 +360,6 @@ describe('HomeScreen', () => {
 
 describe('HomeScreen büyük yazı ve kart sırası (O1)', () => {
   const original = Dimensions.get('window');
-  const setFontScale = (fontScale: number) =>
-    Dimensions.set({ window: { ...original, fontScale }, screen: Dimensions.get('screen') });
   afterEach(() => Dimensions.set({ window: original, screen: Dimensions.get('screen') }));
 
   const maxHeightOf = () => {
@@ -392,11 +390,25 @@ describe('HomeScreen büyük yazı ve kart sırası (O1)', () => {
     },
   );
 
-  it('fontScale 1,5 üstünde üst alan oranı 0,6', async () => {
-    setFontScale(2);
-    await render(<HomeScreen />, { wrapper: createWrapper() });
-    expect(maxHeightOf()).toBeCloseTo(Dimensions.get('window').height * 0.6);
-  });
+  it.each([
+    // Uzun ekran: normal yazı sınırı 0,6'dan büyüktür, o kalır.
+    { width: 402, height: 874, top: 62, bottom: 34, max: 538 },
+    // Kısa ekran: 0,6 daha büyüktür.
+    { width: 375, height: 667, top: 20, bottom: 0, max: 407 },
+    { width: 320, height: 568, top: 20, bottom: 0, max: 340.8 },
+  ])(
+    'büyük yazıda $width x $height üst alan sınırı $max pt',
+    async ({ width, height, top, bottom, max }) => {
+      Dimensions.set({ window: { ...original, width, height, fontScale: 2 } });
+      await render(
+        <SafeAreaInsetsContext.Provider value={{ top, bottom, left: 0, right: 0 }}>
+          <HomeScreen />
+        </SafeAreaInsetsContext.Provider>,
+        { wrapper: createWrapper() },
+      );
+      expect(maxHeightOf()).toBeCloseTo(max);
+    },
+  );
 
   it('hata kartı düğmelerden önce gelir', async () => {
     fetchPoints.mockRejectedValue(new Error('x'));

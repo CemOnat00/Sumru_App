@@ -4,6 +4,7 @@ import { Redirect, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  AppState,
   ScrollView,
   type ScrollViewInstance,
   StyleSheet,
@@ -30,6 +31,7 @@ import {
   openAppSettings,
   useForegroundLocationStatus,
 } from '@/location/useForegroundLocationStatus';
+import { STALE_TIME_MS } from '@/lib/query-client';
 import { parseFocusParams } from '@/navigation/focus-params';
 import { useGuardedPush } from '@/navigation/useGuardedPush';
 import { errorMessageKey } from '@/points/errors';
@@ -79,7 +81,8 @@ function HomeContent() {
   const safeHeight = height - (insets?.top ?? 0) - (insets?.bottom ?? 0);
   const overlayMaxHeight =
     fontScale > LARGE_FONT_SCALE
-      ? height * OVERLAY_MAX_HEIGHT_RATIO_LARGE
+      ? // Büyük yazıda sınır normal yazıdakinden küçük kalmaz.
+        Math.max(height * OVERLAY_MAX_HEIGHT_RATIO_LARGE, safeHeight - MAP_RESERVED_HEIGHT)
       : Math.max(height * OVERLAY_MIN_HEIGHT_RATIO, safeHeight - MAP_RESERVED_HEIGHT);
   const locationStatus = useForegroundLocationStatus();
   const push = useGuardedPush();
@@ -110,12 +113,24 @@ function HomeContent() {
   const points = usePointsInFixedBbox(CAMPUS_BBOX);
   // Ekrana dönülünce yalnızca eskimiş veri yenilenir; o sırada eldeki noktalar ekranda kalır.
   const queryClient = useQueryClient();
+  // Uygulama ana ekrandayken arka plandan dönünce de aynısı. Eskime, sorgunun zaman damgasından
+  // hesaplanır: arka planda duran zamanlayıcılara güvenilmez.
   useFocusEffect(
     useCallback(() => {
-      void queryClient.refetchQueries(
-        { queryKey: ['points', 'bbox'], type: 'active', stale: true },
-        { cancelRefetch: false },
-      );
+      const refresh = () =>
+        void queryClient.refetchQueries(
+          {
+            queryKey: ['points', 'bbox'],
+            type: 'active',
+            predicate: (query) => query.isStaleByTime(STALE_TIME_MS),
+          },
+          { cancelRefetch: false },
+        );
+      refresh();
+      const subscription = AppState.addEventListener('change', (state) => {
+        if (state === 'active') refresh();
+      });
+      return () => subscription.remove();
     }, [queryClient]),
   );
   const markers = useMemo(() => toMapMarkers(points.data ?? []), [points.data]);
@@ -397,7 +412,7 @@ function HomeContent() {
               focusOnMount={retried}
               testID="map-points-loading"
             />
-          ) : points.isError ? (
+          ) : points.isError && points.data === undefined ? (
             <StateMessage
               text={t(errorMessageKey(points.error))}
               focusOnMount={retried}
