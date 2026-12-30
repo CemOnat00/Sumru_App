@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import * as Location from 'expo-location';
 import { AccessibilityInfo, Dimensions, Platform } from 'react-native';
 
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import HomeScreen from '@/app/index';
 import { ANNOUNCE_DELAY_MS } from '@/a11y/announce';
 import tr from '@/i18n/locales/tr.json';
@@ -361,7 +362,7 @@ describe('HomeScreen büyük yazı ve kart sırası (O1)', () => {
   const original = Dimensions.get('window');
   const setFontScale = (fontScale: number) =>
     Dimensions.set({ window: { ...original, fontScale }, screen: Dimensions.get('screen') });
-  afterEach(() => setFontScale(original.fontScale));
+  afterEach(() => Dimensions.set({ window: original, screen: Dimensions.get('screen') }));
 
   const maxHeightOf = () => {
     const scroll = findNode(screen.toJSON(), (n) => n.props.testID === 'home-overlay');
@@ -372,17 +373,29 @@ describe('HomeScreen büyük yazı ve kart sırası (O1)', () => {
     return (inner.props.style as { maxHeight: number }).maxHeight;
   };
 
-  it('fontScale 1,5 üstünde üst alan oranı 0,6; altında 0,4', async () => {
-    const height = Dimensions.get('window').height;
-    setFontScale(1);
-    fetchPoints.mockResolvedValue([...SAMPLE_POINT_ROWS]);
-    await render(<HomeScreen />, { wrapper: createWrapper() });
-    expect(maxHeightOf()).toBeCloseTo(height * 0.4);
-    await screen.unmount();
+  it.each([
+    { width: 402, height: 874, top: 62, bottom: 34, max: 538 },
+    { width: 375, height: 667, top: 20, bottom: 0, max: 407 },
+    // Çok kısa ekranda eski oran alt sınırdır.
+    { width: 320, height: 400, top: 20, bottom: 0, max: 160 },
+  ])(
+    '$width x $height: normal yazıda üst alan harita denetimlerine yer bırakacak kadar ($max pt)',
+    async ({ width, height, top, bottom, max }) => {
+      Dimensions.set({ window: { ...original, width, height, fontScale: 1 } });
+      await render(
+        <SafeAreaInsetsContext.Provider value={{ top, bottom, left: 0, right: 0 }}>
+          <HomeScreen />
+        </SafeAreaInsetsContext.Provider>,
+        { wrapper: createWrapper() },
+      );
+      expect(maxHeightOf()).toBeCloseTo(max);
+    },
+  );
 
+  it('fontScale 1,5 üstünde üst alan oranı 0,6', async () => {
     setFontScale(2);
     await render(<HomeScreen />, { wrapper: createWrapper() });
-    expect(maxHeightOf()).toBeCloseTo(height * 0.6);
+    expect(maxHeightOf()).toBeCloseTo(Dimensions.get('window').height * 0.6);
   });
 
   it('hata kartı düğmelerden önce gelir', async () => {

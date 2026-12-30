@@ -1,5 +1,3 @@
-import type { MapRegion } from '@/components/map/types';
-
 export interface Bbox {
   minLng: number;
   minLat: number;
@@ -7,19 +5,10 @@ export interface Bbox {
   maxLat: number;
 }
 
-// Önbellek anahtarı için yuvarlama: 3 ondalık (~110 m). Dışa doğru yuvarlanır, yani görünen alan
-// her zaman kapsanır; küçük kaydırmalarda aynı sorgu yeniden kullanılır.
+// Önbellek anahtarı için yuvarlama: 3 ondalık (~110 m). Dışa doğru yuvarlanır, yani istenen alan
+// her zaman kapsanır.
 const DECIMALS = 3;
 const FACTOR = 10 ** DECIMALS;
-
-export function regionToBbox(region: MapRegion): Bbox {
-  return {
-    minLng: region.longitude - region.longitudeDelta / 2,
-    minLat: region.latitude - region.latitudeDelta / 2,
-    maxLng: region.longitude + region.longitudeDelta / 2,
-    maxLat: region.latitude + region.latitudeDelta / 2,
-  };
-}
 
 export function roundBbox(b: Bbox): Bbox {
   const down = (v: number) => Math.floor(v * FACTOR) / FACTOR;

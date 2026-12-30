@@ -38,14 +38,13 @@ beforeEach(() => {
 });
 
 describe('ana harita açılışı', () => {
-  it('ilk nokta yanıtında bir kez noktalara sığar; sonraki sorgular oynatmaz', async () => {
+  it('ilk nokta yanıtında bir kez noktalara sığar; harita hareketi yeniden sığdırmaz', async () => {
     await renderHome();
     await ready();
     await pointsShown();
     await waitFor(() => expect(mapMock.fitToCoordinates).toHaveBeenCalledTimes(1));
     expect(mapMock.fitToCoordinates.mock.lastCall![1].animated).toBe(false);
 
-    fetchPoints.mockResolvedValue(SAMPLE_POINT_ROWS.slice(0, 1));
     await act(async () => {
       mapView().props.onRegionChangeComplete({
         latitude: 41.2,
@@ -54,7 +53,7 @@ describe('ana harita açılışı', () => {
         longitudeDelta: 0.02,
       });
     });
-    await waitFor(() => expect(fetchPoints).toHaveBeenCalledTimes(2));
+    expect(fetchPoints).toHaveBeenCalledTimes(1);
     expect(mapMock.fitToCoordinates).toHaveBeenCalledTimes(1);
   });
 
