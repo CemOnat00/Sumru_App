@@ -170,7 +170,7 @@ describe('PointDetailScreen', () => {
     await renderScreen();
 
     await screen.findByTestId('point-detail');
-    expect(rowLabel(tr.points.detail.status, tr.points.status.rejected)).toBeTruthy();
+    expect(rowLabel(tr.points.detail.status, `Rampa, ${tr.points.status.rejected}`)).toBeTruthy();
   });
 
   it('sunucu hatası (rejected sözü): notConfigured metni ve tekrar dene düğmesi', async () => {
@@ -389,8 +389,24 @@ describe('PointDetailScreen', () => {
     ].map((s) => tree.indexOf(s));
     expect(order).not.toContain(-1);
     expect(order).toEqual([...order].sort((a, b) => a - b));
-    expect(screen.queryByLabelText(`${tr.points.detail.type}: Rampa`)).toBeNull();
+    expect(screen.queryByLabelText('Tür: Rampa')).toBeNull();
   });
+
+  it.each([
+    ['approved', 'Rampa, Onaylı', 'Onaylı'],
+    ['pending', 'Rampa, Henüz doğrulanmadı', 'Henüz doğrulanmadı'],
+    ['rejected', 'Durum: Rampa, Reddedildi', 'Reddedildi'],
+  ] as const)(
+    '%s: ekran okuyucu etiketi türü söyler, görünen metin aynı',
+    async (status, label, text) => {
+      fetchDetail.mockResolvedValue({ ...DETAIL, status });
+      await renderScreen();
+      await screen.findByTestId('point-detail');
+
+      expect(screen.getByLabelText(label)).toBeTruthy();
+      expect(screen.getByText(text)).toBeTruthy();
+    },
+  );
 
   it('fotoğraf yoksa "Henüz fotoğraf yok" satırı', async () => {
     fetchDetail.mockResolvedValue({ ...DETAIL, photos: [] });

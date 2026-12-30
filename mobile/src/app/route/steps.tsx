@@ -55,8 +55,14 @@ export default function RouteStepsScreen() {
     problem = (
       <StateMessage text={t('route.result.missing')} flush testID="steps-missing">
         <ActionButton
-          label={t('route.result.changeDestination')}
-          hint={t('route.result.changeDestinationHint')}
+          label={t(
+            destination ? 'route.result.changeDestination' : 'route.result.chooseDestination',
+          )}
+          hint={t(
+            destination
+              ? 'route.result.changeDestinationHint'
+              : 'route.result.chooseDestinationHint',
+          )}
           onPress={changeDestination}
           testID="steps-missing-action"
         />

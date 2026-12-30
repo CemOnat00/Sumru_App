@@ -24,7 +24,7 @@ export default function NotFoundScreen() {
           icon="map"
           label={t('notFound.backToMap')}
           hint={t('notFound.backToMapHint')}
-          onPress={() => router.replace('/')}
+          onPress={() => router.dismissTo('/')}
           testID="not-found-back"
         />
       </ScrollView>

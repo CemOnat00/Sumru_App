@@ -25,6 +25,7 @@ import { StepRow } from '@/components/route/StepRow';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { StateMessage } from '@/components/StateMessage';
 import { StatusBanner } from '@/components/StatusBanner';
+import { isFixtureSource } from '@/config/data-source';
 import { locationMessageKey } from '@/location/useForegroundLocationStatus';
 import { useGuardedPush } from '@/navigation/useGuardedPush';
 import { errorMessageKey } from '@/points/errors';
@@ -34,7 +35,7 @@ import { useRouteExits, stringParams } from '@/route/navigation';
 import { buildStepA11yText } from '@/route/step-text';
 import { summaryTexts } from '@/route/summary';
 import { useRouteResult } from '@/route/useRouteResult';
-import { colors, minTarget, radius, space, stroke, typography } from '@/theme/tokens';
+import { colors, minTarget, radius, size, space, stroke, typography } from '@/theme/tokens';
 
 const SHEET_MAX_HEIGHT_RATIO = 0.5;
 // Ayrıntılar açıkken kart büyür; haritanın en az yüksekliği (styles.map) yine korunur.
@@ -42,6 +43,11 @@ const SHEET_MAX_HEIGHT_RATIO_EXPANDED = 0.75;
 // WCAG 1.4.4: bu ölçeğin üstünde ekran tek ScrollView olur, harita küçük sabit yükseklikte kalır.
 const LARGE_FONT_SCALE = 1.5;
 const SMALL_MAP_HEIGHT = 320;
+// Dikey harita denetimleri (3 düğme, aralıklar, alt boşluk) ve atıfın çevresi; atıf satırı ayrıca
+// yazı ölçeğiyle (SumruMap'te en çok 1,5) büyür. Harita bundan alçaksa denetimler yan yana dizilir.
+const VERTICAL_CONTROLS_HEIGHT = 3 * size.mapControl + 3 * space[2] + 16;
+const ATTRIBUTION_LINE_HEIGHT = 18;
+const ATTRIBUTION_MAX_FONT_SCALE = 1.5;
 const NO_ROUTE_KEY = 'route.error.no_route';
 
 // C4-C5-C7: rota hesaplanır (yükleniyor), özet + harita çizgisi ya da "rota bulunamadı".
@@ -79,7 +85,8 @@ export default function RouteResultScreen() {
   const toggleY = useRef(0);
   const pendingScroll = useRef<'details' | 'top' | null>(null);
   const toggleDetails = () => {
-    pendingScroll.current = expanded ? 'top' : 'details';
+    // Büyük yazıda alt kart yok (tek ScrollView): bayrak sonraki normal düzene sarkmasın.
+    if (!largeText) pendingScroll.current = expanded ? 'top' : 'details';
     setExpandedChoice(!expanded);
   };
   const scrollAfterToggle = () => {
@@ -91,6 +98,12 @@ export default function RouteResultScreen() {
       sheetRef.current?.scrollTo({ y, animated: !reduce }),
     );
   };
+  const [mapHeight, setMapHeight] = useState(0);
+  const compactMap =
+    mapHeight > 0 &&
+    mapHeight <
+      VERTICAL_CONTROLS_HEIGHT +
+        ATTRIBUTION_LINE_HEIGHT * Math.min(fontScale, ATTRIBUTION_MAX_FONT_SCALE);
   // "Konumuma git" konumu alamazsa görünen metin; her basışta yeniden bağlanır (odak + duyuru).
   const [locateNotice, setLocateNotice] = useState<{ key: string; n: number } | null>(null);
 
@@ -385,24 +398,31 @@ export default function RouteResultScreen() {
       routeLine={routeLine}
       atScreenBottom={false}
       showsUserLocation={locationStatus === 'granted'}
+      controlsInRow={compactMap}
     >
       <MapControls
         onZoomIn={handleZoomIn}
         onZoomOut={handleZoomOut}
         onLocate={handleLocate}
         locateAvailable={locationStatus === 'granted'}
+        horizontal={compactMap}
       />
     </SumruMap>
   );
+
+  // Şerit yoksa sarmalayıcı da yok: harita başlık çizgisine bitişir.
+  const fixtureBanner = isFixtureSource() ? (
+    <View style={styles.banner} testID="result-banner">
+      <RouteFixtureBanner />
+    </View>
+  ) : null;
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <ScreenHeader title={t('route.result.title')} />
       {largeText ? (
         <ScrollView testID="result-scroll" contentContainerStyle={styles.largeContent}>
-          <View style={styles.banner}>
-            <RouteFixtureBanner />
-          </View>
+          {fixtureBanner}
           <View style={styles.sheetContent}>{content}</View>
           <View style={styles.smallMap} testID="result-map-small">
             {map}
@@ -410,9 +430,7 @@ export default function RouteResultScreen() {
         </ScrollView>
       ) : (
         <>
-          <View style={styles.banner}>
-            <RouteFixtureBanner />
-          </View>
+          {fixtureBanner}
           {/* Metin özeti ağaçta önce (ekran okuyucu önce okur); column-reverse ile görsel olarak altta. */}
           <View style={styles.body}>
             <ScrollView
@@ -430,7 +448,13 @@ export default function RouteResultScreen() {
             >
               {content}
             </ScrollView>
-            <View style={styles.map}>{map}</View>
+            <View
+              style={styles.map}
+              onLayout={(e) => setMapHeight(e.nativeEvent.layout.height)}
+              testID="result-map"
+            >
+              {map}
+            </View>
           </View>
         </>
       )}
@@ -442,7 +466,7 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg.surface },
   banner: { paddingHorizontal: space[4], paddingVertical: space[2] },
   body: { flex: 1, flexDirection: 'column-reverse' },
-  map: { flex: 1, minHeight: 160 },
+  map: { flex: 1, minHeight: 160, overflow: 'hidden' },
   smallMap: { height: SMALL_MAP_HEIGHT },
   largeContent: { paddingBottom: space[4] },
   sheet: {

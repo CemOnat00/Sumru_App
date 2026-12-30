@@ -389,6 +389,9 @@ describe('başlangıç seçimi (C2, C3)', () => {
     await render(<RouteStartScreen />, { wrapper: createWrapper() });
 
     expect(screen.getByText(tr.route.result.missing)).toBeTruthy();
+    expect(screen.getByTestId('start-missing-action').props.accessibilityLabel).toBe(
+      tr.route.result.chooseDestination,
+    );
     await fireEvent.press(screen.getByTestId('start-missing-action'));
     expect(mockPush).toHaveBeenCalledWith('/route/destination');
   });
@@ -584,6 +587,35 @@ describe('rota sonucu (C4, C5, C7)', () => {
     expect(maxHeight()).toBeCloseTo(closed);
     await fireEvent(sheet(), 'contentSizeChange', 390, 300);
     await waitFor(() => expect(scrollTo).toHaveBeenLastCalledWith({ y: 0, animated: false }));
+  });
+
+  it('harita alçaksa denetimler yan yana, yeterince yüksekse dikey', async () => {
+    setFontScale(1);
+    await render(<RouteResultScreen />, { wrapper: createWrapper() });
+    await screen.findByTestId('result-summary');
+    const direction = () =>
+      StyleSheet.flatten(screen.getByTestId('map-controls').props.style).flexDirection;
+    const layout = (height: number) =>
+      fireEvent(screen.getByTestId('result-map'), 'layout', {
+        nativeEvent: { layout: { height } },
+      });
+
+    expect(direction()).toBeUndefined();
+    await layout(160);
+    expect(direction()).toBe('row');
+    await layout(400);
+    expect(direction()).toBeUndefined();
+  });
+
+  it('şerit yoksa (canlı veri) sarmalayıcı boşluğu da yok', async () => {
+    await render(<RouteResultScreen />, { wrapper: createWrapper() });
+    expect(screen.getByTestId('result-banner')).toBeTruthy();
+    await screen.unmount();
+
+    process.env.EXPO_PUBLIC_DATA_SOURCE = 'live';
+    mockParams = {};
+    await render(<RouteResultScreen />, { wrapper: createWrapper() });
+    expect(screen.queryByTestId('result-banner')).toBeNull();
   });
 
   it('hedef yokken düğme "Hedef seç"', async () => {

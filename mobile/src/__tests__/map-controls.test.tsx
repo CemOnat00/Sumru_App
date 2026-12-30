@@ -3,6 +3,7 @@ import * as Location from 'expo-location';
 import { AccessibilityInfo, Platform, StyleSheet } from 'react-native';
 
 import HomeScreen from '@/app/index';
+import { SumruMap } from '@/components/map';
 import { createWrapper } from '@/test/query-wrapper';
 import { DEFAULT_REGION } from '@/config/default-region';
 import { ANNOUNCE_DELAY_MS } from '@/a11y/announce';
@@ -264,5 +265,29 @@ describe('harita düğmeleri', () => {
         jest.useRealTimers();
       }
     });
+  });
+});
+
+describe('yan yana denetimlerde sığdırma boşluğu', () => {
+  it('sağda denetim payı yok, altta alt şeridin tamamı; alt şerit değişince yeniden sığdırır', async () => {
+    const routeLine = {
+      coordinates: [DEFAULT_REGION, { latitude: 41, longitude: 39.8 }],
+      startLabel: 'a',
+      endLabel: 'b',
+    };
+    await render(<SumruMap accessibilityLabel="h" routeLine={routeLine} controlsInRow />);
+    await fireEvent(screen.getByTestId('map-label').parent!, 'layout', {
+      nativeEvent: { layout: { width: 400, height: 400 } },
+    });
+    await act(async () => screen.getByTestId('mock-map-view').props.onMapReady());
+    mapMock.fitToCoordinates.mockClear();
+
+    await fireEvent(screen.getByTestId('map-bottom-area'), 'layout', {
+      nativeEvent: { layout: { height: 90 } },
+    });
+
+    const { edgePadding } = mapMock.fitToCoordinates.mock.calls.at(-1)![1];
+    expect(edgePadding.bottom - edgePadding.top).toBe(90);
+    expect(edgePadding.right).toBe(edgePadding.left);
   });
 });

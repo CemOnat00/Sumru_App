@@ -162,12 +162,20 @@ function PointDetailContent({
             rowRef={firstRowRef}
             label={t('points.detail.status')}
             value={t(`points.status.${point.status}`)}
+            spokenValue={t('points.a11yLabel', {
+              type: t(`points.type.${point.type}`),
+              name: t(`points.status.${point.status}`),
+            })}
           />
         ) : (
           <StatusBadge
             ref={firstRowRef}
             status={point.status}
             text={t(`points.detail.statusBadge.${point.status}`)}
+            a11yLabel={t('points.a11yLabel', {
+              type: t(`points.type.${point.type}`),
+              name: t(`points.detail.statusBadge.${point.status}`),
+            })}
           />
         )}
         {point.status === 'pending' ? (

@@ -81,6 +81,7 @@ function SumruMapComponent({
   atScreenBottom = true,
   onMarkerPress,
   focusedMarkerId,
+  controlsInRow = false,
   testID,
 }: SumruMapProps) {
   const { t } = useTranslation();
@@ -109,9 +110,6 @@ function SumruMapComponent({
   const mapSize = useRef({ width: 0, height: 0 });
   // Alt alanın yüksekliği ve atfın (varsa anahtar notunun) bu alan içindeki üst kenarı.
   const bottomArea = useRef({ height: 0, infoTop: 0 });
-  const handleBottomAreaLayout = useCallback((e: LayoutChangeEvent) => {
-    bottomArea.current.height = e.nativeEvent.layout.height;
-  }, []);
   const handleInfoLayout = useCallback((e: LayoutChangeEvent) => {
     bottomArea.current.infoTop = e.nativeEvent.layout.y;
   }, []);
@@ -176,8 +174,11 @@ function SumruMapComponent({
         {
           top: base,
           left: Math.max(base, sideOverhang.current.left),
-          right: Math.max(base, sideOverhang.current.right) + (hasControls ? size.mapControl : 0),
-          bottom: base + Math.max(0, height - infoTop),
+          right:
+            Math.max(base, sideOverhang.current.right) +
+            (hasControls && !controlsInRow ? size.mapControl : 0),
+          // Yan yana denetimler alt şeridin tamamını kaplar.
+          bottom: base + Math.max(0, controlsInRow ? height : height - infoTop),
         },
         mapSize.current,
         mapPaddingRef.current,
@@ -189,7 +190,17 @@ function SumruMapComponent({
         { edgePadding, animated: animated && !reduceMotion.current },
       );
     },
-    [hasControls],
+    [hasControls, controlsInRow],
+  );
+  // Denetim düzeni değişince alt alanın yüksekliği de değişir: son sığdırma yeni yükseklikle yinelenir.
+  const handleBottomAreaLayout = useCallback(
+    (e: LayoutChangeEvent) => {
+      const { height } = e.nativeEvent.layout;
+      const changed = height !== bottomArea.current.height;
+      bottomArea.current.height = height;
+      if (changed && mapReady.current && lastFit.current) applyFit(lastFit.current, false);
+    },
+    [applyFit],
   );
   const handleContainerLayout = useCallback(
     (e: LayoutChangeEvent) => {

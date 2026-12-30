@@ -135,8 +135,8 @@ export default function RouteStartScreen() {
         <ScreenHeader title={t('route.start.title')} />
         <StateMessage text={t('route.result.missing')} testID="start-missing">
           <ActionButton
-            label={t('route.result.changeDestination')}
-            hint={t('route.result.changeDestinationHint')}
+            label={t('route.result.chooseDestination')}
+            hint={t('route.result.chooseDestinationHint')}
             onPress={() => push('/route/destination')}
             testID="start-missing-action"
           />
