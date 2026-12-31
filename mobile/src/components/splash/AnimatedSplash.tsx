@@ -27,6 +27,8 @@ const BACKGROUND_FADE_MS = [850, SCENE_MS];
 export const REDUCED_FADE_MS = 150;
 // Uygulama yüklendiği andan itibaren açılış ekranının kalabileceği en uzun süre.
 export const MAX_SPLASH_MS = 3000;
+// Sahnenin ilk karesi gecikebilir: sınırın son karede kesmemesi için pay.
+export const SCENE_MARGIN_MS = 100;
 
 let loadedAt = Date.now();
 let systemSplashHidden = false;
@@ -57,6 +59,31 @@ export function resetSplashForTest() {
   systemSplashHidden = false;
   played = false;
   armFallback();
+}
+
+const remainingMs = () => MAX_SPLASH_MS - (Date.now() - loadedAt);
+
+// Zaman çizelgesi: time 0..SCENE_MS (ms).
+export function sceneMotion(time: Animated.Value, scene: ReturnType<typeof birdScene>) {
+  const at = (inputRange: number[], outputRange: number[], easing?: (v: number) => number) =>
+    time.interpolate({ inputRange, outputRange, easing, extrapolate: 'clamp' });
+  const flightTimes = scene.flight.map(({ p }) => FLIGHT_MS[0] + p * (FLIGHT_MS[1] - FLIGHT_MS[0]));
+  const ease = Easing.inOut(Easing.quad);
+  return {
+    lid: at(BLINK_MS, [-2 * EYE.r, 0, -2 * EYE.r]),
+    // Yol soldan sağa açılır: kırpan kutu sağa kayar, içerik ters yöne (yerel sürücü uyumlu).
+    roadClip: at(ROAD_MS, [-scene.road.width, 0], ease),
+    roadContent: at(ROAD_MS, [scene.road.width, 0], ease),
+    birdX: at(
+      flightTimes,
+      scene.flight.map((f) => f.x),
+    ),
+    birdY: at(
+      flightTimes,
+      scene.flight.map((f) => f.y),
+    ),
+    background: at(BACKGROUND_FADE_MS, [1, 0]),
+  };
 }
 
 export function AnimatedSplash() {
@@ -97,7 +124,7 @@ function Scene({ onFinish }: { onFinish: () => void }) {
   }, []);
 
   useEffect(() => {
-    const timer = setTimeout(onFinish, Math.max(0, MAX_SPLASH_MS - (Date.now() - loadedAt)));
+    const timer = setTimeout(onFinish, Math.max(0, remainingMs()));
     return () => clearTimeout(timer);
   }, [onFinish]);
 
@@ -116,9 +143,16 @@ function Scene({ onFinish }: { onFinish: () => void }) {
 
   useEffect(() => {
     if (!ready || !handedOver || reduceMotion === null) return;
-    const animation = Animated.timing(reduceMotion ? opacity : time, {
-      toValue: reduceMotion ? 0 : SCENE_MS,
-      duration: reduceMotion ? REDUCED_FADE_MS : SCENE_MS,
+    // Sahne sınıra sığmıyorsa yarıda kesilmesin diye kısa solma; o da sığmıyorsa hemen kalkar.
+    const remaining = remainingMs();
+    const fade = reduceMotion || remaining < SCENE_MS + SCENE_MARGIN_MS;
+    if (fade && remaining < REDUCED_FADE_MS) {
+      onFinish();
+      return;
+    }
+    const animation = Animated.timing(fade ? opacity : time, {
+      toValue: fade ? 0 : SCENE_MS,
+      duration: fade ? REDUCED_FADE_MS : SCENE_MS,
       easing: Easing.linear,
       useNativeDriver: true,
     });
@@ -129,29 +163,7 @@ function Scene({ onFinish }: { onFinish: () => void }) {
   }, [ready, handedOver, reduceMotion, opacity, time, onFinish]);
 
   const scene = useMemo(() => birdScene(width), [width]);
-  const motion = useMemo(() => {
-    const at = (inputRange: number[], outputRange: number[], easing?: (v: number) => number) =>
-      time.interpolate({ inputRange, outputRange, easing, extrapolate: 'clamp' });
-    const flightTimes = scene.flight.map(
-      ({ p }) => FLIGHT_MS[0] + p * (FLIGHT_MS[1] - FLIGHT_MS[0]),
-    );
-    const ease = Easing.inOut(Easing.quad);
-    return {
-      lid: at(BLINK_MS, [-2 * EYE.r, 0, -2 * EYE.r]),
-      // Yol soldan sağa açılır: kırpan kutu sağa kayar, içerik ters yöne (yerel sürücü uyumlu).
-      roadClip: at(ROAD_MS, [-scene.road.width, 0], ease),
-      roadContent: at(ROAD_MS, [scene.road.width, 0], ease),
-      birdX: at(
-        flightTimes,
-        scene.flight.map((f) => f.x),
-      ),
-      birdY: at(
-        flightTimes,
-        scene.flight.map((f) => f.y),
-      ),
-      background: at(BACKGROUND_FADE_MS, [1, 0]),
-    };
-  }, [time, scene]);
+  const motion = useMemo(() => sceneMotion(time, scene), [time, scene]);
 
   const { road } = scene;
   return (

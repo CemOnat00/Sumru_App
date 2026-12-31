@@ -7,9 +7,11 @@ import {
   MAX_SPLASH_MS,
   REDUCED_FADE_MS,
   resetSplashForTest,
+  SCENE_MARGIN_MS,
   SCENE_MS,
+  sceneMotion,
 } from '@/components/splash/AnimatedSplash';
-import { birdScene, STAGE } from '@/components/splash/bird';
+import { birdScene, EYE, STAGE } from '@/components/splash/bird';
 
 jest.mock('expo-splash-screen', () => ({
   preventAutoHideAsync: jest.fn(async () => true),
@@ -26,15 +28,13 @@ const hide = jest.mocked(SplashScreen.hide);
 const overlay = () => screen.queryByTestId('splash-overlay', { includeHiddenElements: true });
 const advance = (ms: number) => act(() => jest.advanceTimersByTimeAsync(ms));
 
-async function renderSplash() {
-  const view = await render(
-    <>
-      <Text>uygulama</Text>
-      <AnimatedSplash />
-    </>,
-  );
-  return view;
-}
+const tree = () => (
+  <>
+    <Text>uygulama</Text>
+    <AnimatedSplash />
+  </>
+);
+const renderSplash = () => render(tree());
 // Yerleşim olayı + iki kare: sistem ekranı kapanır.
 async function layOut() {
   await fireEvent(overlay()!, 'layout', { nativeEvent: { layout: {} } });
@@ -48,7 +48,17 @@ beforeEach(() => {
   hide.mockClear();
   jest.mocked(AccessibilityInfo.isReduceMotionEnabled).mockResolvedValue(false);
   resetSplashForTest();
-  timing = jest.spyOn(Animated, 'timing');
+  // Jest'te RN animasyonu tek karede biter; süreyi sınamak için bitiş `duration` sonra çağrılır.
+  timing = jest.spyOn(Animated, 'timing').mockImplementation((_value, config) => {
+    let id: ReturnType<typeof setTimeout>;
+    return {
+      start: (done) => {
+        id = setTimeout(() => done?.({ finished: true }), config.duration);
+      },
+      stop: () => clearTimeout(id),
+      reset: () => {},
+    };
+  });
 });
 afterEach(() => {
   timing.mockRestore();
@@ -69,9 +79,70 @@ describe('AnimatedSplash', () => {
     );
     expect(overlay()).not.toBeNull();
 
-    await advance(SCENE_MS + 100);
+    await advance(SCENE_MS - 100);
+    expect(overlay()).not.toBeNull();
+    await advance(100);
     expect(overlay()).toBeNull();
     expect(screen.getByText('uygulama')).toBeTruthy();
+  });
+
+  it('sistem ekranını açık tutar ve solmasız kapanacak şekilde ayarlar', () => {
+    expect(SplashScreen.preventAutoHideAsync).toHaveBeenCalled();
+    expect(SplashScreen.setOptions).toHaveBeenCalledWith({ fade: false, duration: 0 });
+  });
+
+  // Uygulama `at` ms'de hazır olur.
+  async function readyAt(at: number) {
+    mockReady = false;
+    const view = await renderSplash();
+    await layOut();
+    await advance(at - 50);
+    mockReady = true;
+    await view.rerender(tree());
+  }
+
+  it('sahne sınıra sığıyorsa oynar ve yarıda kesilmez', async () => {
+    await readyAt(MAX_SPLASH_MS - SCENE_MS - SCENE_MARGIN_MS);
+
+    expect(timing).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ toValue: SCENE_MS }),
+    );
+    await advance(SCENE_MS - 50);
+    expect(overlay()).not.toBeNull();
+    await advance(100);
+    expect(overlay()).toBeNull();
+  });
+
+  it('geç hazır olunca sahne yerine kısa solma oynar', async () => {
+    await readyAt(2500);
+
+    expect(timing).toHaveBeenCalledTimes(1);
+    expect(timing).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ toValue: 0, duration: REDUCED_FADE_MS }),
+    );
+    await advance(REDUCED_FADE_MS + 50);
+    expect(overlay()).toBeNull();
+  });
+
+  it('solmaya da süre kalmadıysa hemen kalkar', async () => {
+    await readyAt(MAX_SPLASH_MS - REDUCED_FADE_MS + 10);
+
+    expect(timing).not.toHaveBeenCalled();
+    expect(overlay()).toBeNull();
+  });
+
+  it('hareket ayarı okunamazsa hareket oynamaz', async () => {
+    jest.mocked(AccessibilityInfo.isReduceMotionEnabled).mockRejectedValue(new Error('yok'));
+    await renderSplash();
+    await layOut();
+
+    expect(timing).toHaveBeenCalledTimes(1);
+    expect(timing).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ toValue: 0, duration: REDUCED_FADE_MS }),
+    );
   });
 
   it('dokununca hemen kalkar', async () => {
@@ -159,6 +230,43 @@ describe('AnimatedSplash', () => {
 
     expect(overlay()).toBeNull();
     expect(hide).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('zaman çizelgesi', () => {
+  const scene = birdScene(390);
+  const end = scene.flight[scene.flight.length - 1];
+  function valuesAt(ms: number) {
+    const motion = sceneMotion(new Animated.Value(ms), scene);
+    return Object.fromEntries(
+      Object.entries(motion).map(([key, node]) => [
+        key,
+        (node as unknown as { __getValue: () => number }).__getValue(),
+      ]),
+    );
+  }
+  const open = -2 * EYE.r;
+  const hidden = -scene.road.width;
+
+  it.each([
+    [0, { lid: open, roadClip: hidden, birdX: 0, birdY: 0, background: 1 }],
+    [125, { lid: 0, roadClip: hidden, birdX: 0, birdY: 0, background: 1 }],
+    [250, { lid: open, birdX: 0, birdY: 0, background: 1 }],
+    [600, { lid: open, roadClip: 0, roadContent: 0, background: 1 }],
+    [1000, { roadClip: 0, birdX: end.x, birdY: end.y, background: 1 - 150 / 350 }],
+    [1200, { roadClip: 0, birdX: end.x, birdY: end.y, background: 0 }],
+  ])('%i ms', (ms, expected) => {
+    const values = valuesAt(ms);
+    for (const [key, value] of Object.entries(expected)) expect(values[key]).toBeCloseTo(value, 3);
+    // Yol kutusu ve içeriği ters yönde eşit kayar (yol yerinde durur).
+    expect(values.roadClip + values.roadContent).toBeCloseTo(0, 3);
+  });
+
+  it('yol 200-600 ms arasında açılır, kuş 550 ms sonrasında yola çıkar', () => {
+    expect(valuesAt(400).roadClip).toBeGreaterThan(hidden);
+    expect(valuesAt(400).roadClip).toBeLessThan(0);
+    expect(valuesAt(550).birdX).toBe(0);
+    expect(valuesAt(700).birdX).toBeGreaterThan(0);
   });
 });
 
