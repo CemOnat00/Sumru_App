@@ -56,7 +56,7 @@
       "sortedByDistance": "Yakından uzağa sıralı",
       "sortedByType": "Türe göre sıralı"
     },
-    "empty": "Bu alanda henüz nokta yok",
+    "empty": "Kampüste henüz kayıtlı nokta yok",
     "loading": "Noktalar yükleniyor",
     "distance": {
       "meters": "{{meters}} m",

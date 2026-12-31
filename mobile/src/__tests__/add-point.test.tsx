@@ -118,6 +118,11 @@ async function openAddPoint(user: AuthUser | null = TEST_USER) {
   }
 }
 
+const layoutNotice = (y: number) =>
+  act(async () => {
+    screen.getByTestId('add-point-notice-area').props.onLayout({ nativeEvent: { layout: { y } } });
+  });
+
 async function advanceToDetails() {
   await fireEvent.press(screen.getByTestId('add-point-select-location'));
   await fireEvent.press(screen.getByTestId('point-type-ramp'));
@@ -404,6 +409,45 @@ describe('AddPointScreen — E1 konum', () => {
     expect(screen.getByTestId('add-point-nudge-status').props.children).toContain('doğuya');
   });
 
+  it.each([
+    { fontScale: 1, style: { flexBasis: '45%', flexGrow: 1 } },
+    { fontScale: 2, style: { width: '100%' } },
+  ])(
+    'ince ayar: yazı ölçeği $fontScale için sütun düzeni, sıra Kuzey-Güney-Doğu-Batı',
+    async ({ fontScale, style }) => {
+      const spy = mockFontScale(fontScale);
+      try {
+        await openAddPoint();
+        const cells = screen.getAllByTestId(/^add-point-nudge-cell-/);
+        expect(cells.map((c) => c.props.testID.split('-').pop())).toEqual([
+          'north',
+          'south',
+          'east',
+          'west',
+        ]);
+        cells.forEach((c) => expect(StyleSheet.flatten(c.props.style)).toEqual(style));
+      } finally {
+        spy.mockRestore();
+      }
+    },
+  );
+
+  it('daraltılmış sayfa ekranın en çok %58 kadarıdır (iki ince ayar satırı sığar), geniş %78', async () => {
+    const spy = mockFontScale(1);
+    try {
+      await openAddPoint();
+      const maxHeight = () =>
+        StyleSheet.flatten(screen.getByTestId('add-point-location-sheet').props.style).maxHeight;
+      expect(maxHeight()).toBe('58%');
+
+      await fireEvent.press(screen.getByTestId('add-point-sheet-toggle'));
+
+      expect(maxHeight()).toBe('78%');
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it('ilerleme değeri 0 tabanlıdır: 1. adım %25', async () => {
     await openAddPoint();
     expect(screen.getByTestId('add-point-step-1').props.accessibilityValue).toEqual({
@@ -486,21 +530,24 @@ describe('AddPointScreen — E1 konum', () => {
         .getByTestId('mock-map-view')
         .props.onRegionChangeComplete({ ...DRAGGED, latitude: 10 });
     });
-    await act(async () => {
-      screen
-        .getByTestId('add-point-notice-area')
-        .props.onLayout({ nativeEvent: { layout: { y: 320 } } });
-    });
     scrollTo.mockClear();
 
     await fireEvent.press(screen.getByTestId('add-point-select-location'));
+    // Cihazdaki sıra: önce içerik boyutu değişir (konum henüz eski), sonra uyarı yerleşir.
+    await fireEvent(screen.getByTestId('add-point-sheet-scroll'), 'contentSizeChange', 400, 900);
+    expect(scrollTo).not.toHaveBeenCalled();
+    await layoutNotice(320);
+    expect(scrollTo).toHaveBeenLastCalledWith({ y: 320, animated: false });
 
+    // Aynı uyarı ikinci kez: yerleşim değişmez, onLayout gelmez.
+    scrollTo.mockClear();
+    await fireEvent.press(screen.getByTestId('add-point-select-location'));
     expect(scrollTo).toHaveBeenCalledWith({ y: 320, animated: false });
     scrollTo.mockRestore();
     spy.mockRestore();
   });
 
-  it('uyarı kalkınca bekleyen kaydırma düşer: sonraki içerik değişimi listeyi oynatmaz', async () => {
+  it('uyarı kalkınca bekleyen kaydırma düşer: sonraki yerleşim listeyi oynatmaz', async () => {
     const scrollTo = jest.spyOn(rn.ScrollView.prototype as never, 'scrollTo' as never);
     await openAddPoint();
     await act(async () => {
@@ -512,9 +559,7 @@ describe('AddPointScreen — E1 konum', () => {
     await fireEvent.press(screen.getByTestId('add-point-nudge-north'));
     scrollTo.mockClear();
 
-    await act(async () => {
-      screen.getByTestId('add-point-sheet-scroll').props.onContentSizeChange(400, 900);
-    });
+    await layoutNotice(320);
 
     expect(scrollTo).not.toHaveBeenCalled();
     scrollTo.mockRestore();

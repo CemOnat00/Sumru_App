@@ -94,15 +94,22 @@ export function LocationStep({
   const scrollRef = useRef<ScrollViewInstance>(null);
   const noticeY = useRef(0);
   const scrollPending = useRef(false);
-  const scrollToNotice = () => scrollRef.current?.scrollTo({ y: noticeY.current, animated: false });
-  useEffect(() => {
-    if (notice) scrollToNotice();
-  }, [notice]);
-  // Uyarı yerleşince içerik uzar: o anda bir kez daha kaydırılır.
-  const handleContentSizeChange = () => {
-    if (!scrollPending.current) return;
+  // Sarmalayıcı uyarıyla birlikte yerleşti mi (noticeY geçerli mi).
+  const noticeLaidOut = useRef(false);
+  const scrollToNotice = () => {
     scrollPending.current = false;
-    scrollToNotice();
+    scrollRef.current?.scrollTo({ y: noticeY.current, animated: false });
+  };
+  // Uyarı zaten yerleşikken yenisi gelirse (ör. aynı uyarı ikinci kez) onLayout gelmez.
+  useEffect(() => {
+    if (!notice) noticeLaidOut.current = false;
+    else if (noticeLaidOut.current) scrollToNotice();
+  }, [notice]);
+  // İlk görünüşte konum ancak yerleşimden sonra bilinir: kaydırma burada yapılır.
+  const handleNoticeLayout = (e: LayoutChangeEvent) => {
+    noticeY.current = e.nativeEvent.layout.y;
+    noticeLaidOut.current = notice !== null;
+    if (notice && scrollPending.current) scrollToNotice();
   };
 
   // Kalkan uyarı için bekleyen kaydırma da düşer: sonraki içerik değişimi listeyi zıplatmasın.
@@ -201,9 +208,9 @@ export function LocationStep({
   // Hep bağlı: Android canlı bölgesi sonradan gelen metni okusun. iOS duyurusu showNotice'ta.
   const noticeBanner = (
     <View
-      onLayout={(e) => {
-        noticeY.current = e.nativeEvent.layout.y;
-      }}
+      // Uyarı yokken akış dışında: içerik aralığına boşluk eklemez.
+      style={notice ? null : styles.noticeEmpty}
+      onLayout={handleNoticeLayout}
       testID="add-point-notice-area"
     >
       <StatusBanner
@@ -309,7 +316,6 @@ export function LocationStep({
         </View>
         <ScrollView
           ref={scrollRef}
-          onContentSizeChange={handleContentSizeChange}
           contentContainerStyle={styles.sheetContent}
           style={styles.sheetScroll}
           testID="add-point-sheet-scroll"
@@ -331,12 +337,6 @@ export function LocationStep({
           <Text maxFontSizeMultiplier={2} style={styles.bodyText}>
             {t('points.add.location.instruction')}
           </Text>
-          <Text maxFontSizeMultiplier={2} style={styles.coordNote} testID="add-point-coords">
-            {t('points.add.location.coordinates', {
-              lat: coordinate.latitude.toFixed(5),
-              lng: coordinate.longitude.toFixed(5),
-            })}
-          </Text>
           {largeText ? null : noticeBanner}
           <View accessibilityRole="toolbar" style={styles.nudgeGroup}>
             <Text maxFontSizeMultiplier={2} style={styles.nudgeTitle}>
@@ -344,16 +344,23 @@ export function LocationStep({
             </Text>
             <View style={styles.nudgeRow}>
               {NUDGES.map((direction) => (
-                <ActionButton
+                <View
                   key={direction}
-                  variant="secondary"
-                  label={t(`points.add.location.nudge${capitalize(direction)}`, {
-                    meters: LOCATION_NUDGE_STEP_M,
-                  })}
-                  hint={t('points.add.location.nudgeHint', { meters: LOCATION_NUDGE_STEP_M })}
-                  onPress={() => handleNudge(direction)}
-                  testID={`add-point-nudge-${direction}`}
-                />
+                  style={largeText ? styles.nudgeFull : styles.nudgeHalf}
+                  testID={`add-point-nudge-cell-${direction}`}
+                >
+                  <ActionButton
+                    variant="secondary"
+                    fullWidth
+                    compact
+                    label={t(`points.add.location.nudge${capitalize(direction)}`, {
+                      meters: LOCATION_NUDGE_STEP_M,
+                    })}
+                    hint={t('points.add.location.nudgeHint', { meters: LOCATION_NUDGE_STEP_M })}
+                    onPress={() => handleNudge(direction)}
+                    testID={`add-point-nudge-${direction}`}
+                  />
+                </View>
               ))}
             </View>
             <LiveText
@@ -362,6 +369,12 @@ export function LocationStep({
               testID="add-point-nudge-status"
             />
           </View>
+          <Text maxFontSizeMultiplier={2} style={styles.coordNote} testID="add-point-coords">
+            {t('points.add.location.coordinates', {
+              lat: coordinate.latitude.toFixed(5),
+              lng: coordinate.longitude.toFixed(5),
+            })}
+          </Text>
           {/* Büyük yazıda uyarı, onu doğuran düğmenin hemen üstünde. */}
           {largeText ? noticeBanner : null}
           {largeText ? useCurrentButton : null}
@@ -445,7 +458,8 @@ const styles = StyleSheet.create({
     borderTopRightRadius: radius.lg,
     borderTopWidth: stroke.default,
     borderTopColor: colors.border.subtle,
-    maxHeight: '55%',
+    // 402x874'te iki ince ayar satırı da sabit alt alanın üstünde en az 8 pt boşlukla görünür.
+    maxHeight: '58%',
     // Harita en küçük yüksekliğini korurken alt sayfa küçülür (içeriği kaydırılır).
     flexShrink: 1,
   },
@@ -494,7 +508,8 @@ const styles = StyleSheet.create({
   sheetContent: {
     paddingHorizontal: space[4],
     paddingBottom: space[3],
-    gap: space[3],
+    // Küçük aralık: daraltılmış sayfada ilk ince ayar satırı tam görünsün.
+    gap: space[2],
   },
   sheetFooter: {
     flexShrink: 0,
@@ -526,4 +541,8 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: space[2],
   },
+  // İki eşit sütun: taban %45 olunca satıra iki hücre sığar ve kalan yeri paylaşır.
+  nudgeHalf: { flexBasis: '45%', flexGrow: 1 },
+  nudgeFull: { width: '100%' },
+  noticeEmpty: { position: 'absolute' },
 });

@@ -1,5 +1,5 @@
 import { fetchPointDetail, fetchPointsInBbox } from '@/points/api';
-import { bboxFromKey, bboxKey, regionToBbox, roundBbox } from '@/points/bbox';
+import { bboxFromKey, bboxKey, roundBbox } from '@/points/bbox';
 import { errorMessageKey, PointsApiError, pointsErrorKey } from '@/points/errors';
 import { SAMPLE_POINT_ROWS } from '@/points/sample-points';
 
@@ -166,25 +166,16 @@ describe('pointsErrorKey (sözleşme §5)', () => {
 });
 
 describe('bbox', () => {
-  it('bölgeyi bbox yapar ve dışa doğru yuvarlar (görünen alan kapsanır)', () => {
-    const b = regionToBbox({
-      latitude: 10,
-      longitude: 20,
-      latitudeDelta: 0.0021,
-      longitudeDelta: 0.004,
-    });
-    expect(b).toEqual({ minLng: 19.998, minLat: 9.99895, maxLng: 20.002, maxLat: 10.00105 });
-    const r = roundBbox(b);
+  const box = { minLng: 19.998, minLat: 9.99895, maxLng: 20.002, maxLat: 10.00105 };
+
+  it('dışa doğru yuvarlar (istenen alan kapsanır)', () => {
+    const r = roundBbox(box);
     expect(r).toEqual({ minLng: 19.998, minLat: 9.998, maxLng: 20.002, maxLat: 10.002 });
-    expect(r.minLat).toBeLessThanOrEqual(b.minLat);
-    expect(r.maxLat).toBeGreaterThanOrEqual(b.maxLat);
+    expect(r.minLat).toBeLessThanOrEqual(box.minLat);
+    expect(r.maxLat).toBeGreaterThanOrEqual(box.maxLat);
   });
 
-  it('anahtar gidiş dönüş korunur; küçük kaydırma aynı anahtarı verir', () => {
-    const base = { latitude: 10.0003, longitude: 20, latitudeDelta: 0.01, longitudeDelta: 0.01 };
-    const key = bboxKey(roundBbox(regionToBbox(base)));
-    expect(bboxFromKey(key)).toEqual(roundBbox(regionToBbox(base)));
-    const nudged = bboxKey(roundBbox(regionToBbox({ ...base, latitude: 10.0004 })));
-    expect(nudged).toBe(key);
+  it('anahtar gidiş dönüş korunur', () => {
+    expect(bboxFromKey(bboxKey(roundBbox(box)))).toEqual(roundBbox(box));
   });
 });

@@ -86,6 +86,8 @@ export const typography = {
   // Gövde 16/22 400
   body: { fontSize: 16, lineHeight: 22, fontWeight: '400' },
   label: { fontSize: 15, lineHeight: 20, fontWeight: '600' },
+  // Harita işaretçisi etiketi 12/16 600
+  mapLabel: { fontSize: 12, lineHeight: 16, fontWeight: '600' },
   // Not 14/18 400
   note: { fontSize: 14, lineHeight: 18, fontWeight: '400' },
 } as const;

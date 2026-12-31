@@ -75,12 +75,12 @@ describe('gruplanan işaretçiler', () => {
       screen
         .getAllByTestId(/^point-marker-/, HIDDEN)
         .map((v) => StyleSheet.flatten(v.props.style).width);
-    expect(widths()).toEqual([96, 96, undefined]);
+    expect(widths()).toEqual([80, 80, undefined]);
 
     await act(async () => {
       Dimensions.set({ window: { ...original, fontScale: 2 } });
     });
-    expect(widths()).toEqual([144, 144, undefined]);
+    expect(widths()).toEqual([140, 140, undefined]);
     await act(async () => {
       Dimensions.set({ window: original });
     });
@@ -281,8 +281,8 @@ describe('sığdırma kenar boşluğu', () => {
   const C_GATE: [number, number] = [40.9952572, 39.7766972];
   const D_GATE: [number, number] = [40.9919523, 39.7764759];
   const EEM: [number, number] = [40.9937, 39.7745];
-  // İkili grubun her üyesi 96 pt; satır koordinata ortalı olduğu için sola taşma 96 pt.
-  const PAIR_OVERHANG = 96;
+  // İkili grubun her üyesi 80 pt; satır koordinata ortalı olduğu için sola taşma 80 pt.
+  const PAIR_OVERHANG = 80;
 
   it('canlı veri: batıdaki ikili tümüyle ekranda, yan boşluk toplamı en çok 201 pt', async () => {
     const { left, right } = await fitSides([...F_GATE, C_GATE, D_GATE, EEM]);

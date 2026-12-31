@@ -1,8 +1,10 @@
+import { useQueryClient } from '@tanstack/react-query';
 import * as Location from 'expo-location';
 import { Redirect, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  AppState,
   ScrollView,
   type ScrollViewInstance,
   StyleSheet,
@@ -12,33 +14,36 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaInsetsContext, SafeAreaView } from 'react-native-safe-area-context';
 
 import { useDelayedAnnounce } from '@/a11y/announce';
 import { useAuth } from '@/auth/AuthContext';
 import { ActionButton } from '@/components/ActionButton';
 import { FormButton } from '@/components/FormButton';
-import { MapControls, SumruMap, type MapRegion, type SumruMapHandle } from '@/components/map';
+import { MapControls, SumruMap, type SumruMapHandle } from '@/components/map';
 import { SampleDataNotice } from '@/components/SampleDataNotice';
 import { StateMessage } from '@/components/StateMessage';
 import { StatusBanner, type StatusBannerVariant } from '@/components/StatusBanner';
-import { FOCUS_MAX_DELTA } from '@/config/campus';
-import { DEFAULT_REGION } from '@/config/default-region';
+import { CAMPUS_BBOX, FOCUS_MAX_DELTA } from '@/config/campus';
 import { hasSeenLocationPrompt, onLocationPromptSeen } from '@/location/prompt-storage';
 import {
   locationMessageKey,
   openAppSettings,
   useForegroundLocationStatus,
 } from '@/location/useForegroundLocationStatus';
+import { STALE_TIME_MS } from '@/lib/query-client';
 import { parseFocusParams } from '@/navigation/focus-params';
 import { useGuardedPush } from '@/navigation/useGuardedPush';
 import { errorMessageKey } from '@/points/errors';
-import { usePointsInBbox } from '@/points/hooks';
+import { usePointsInFixedBbox } from '@/points/hooks';
 import { toMapMarkers } from '@/points/to-map-markers';
 import { useProfile } from '@/profile/ProfileProvider';
 import { colors, space } from '@/theme/tokens';
 
-const OVERLAY_MAX_HEIGHT_RATIO = 0.4;
+// Normal yazıda üst alan, altta harita denetimleri ve atıf için bu kadar yer (pt) bırakacak kadar
+// uzar; çok kısa ekranda en az ekranın 0,4'ü kalır.
+const MAP_RESERVED_HEIGHT = 240;
+const OVERLAY_MIN_HEIGHT_RATIO = 0.4;
 // Büyük yazıda (fontScale > 1,5) üst alan 0,6'ya kadar büyür; harita yine görünür kalır.
 const LARGE_FONT_SCALE = 1.5;
 const OVERLAY_MAX_HEIGHT_RATIO_LARGE = 0.6;
@@ -71,8 +76,14 @@ export default function HomeScreen() {
 function HomeContent() {
   const { t } = useTranslation();
   const { height, fontScale } = useWindowDimensions();
-  const overlayRatio =
-    fontScale > LARGE_FONT_SCALE ? OVERLAY_MAX_HEIGHT_RATIO_LARGE : OVERLAY_MAX_HEIGHT_RATIO;
+  // Sağlayıcı yoksa (birim testi) güvenli alan payı sıfır sayılır.
+  const insets = useContext(SafeAreaInsetsContext);
+  const safeHeight = height - (insets?.top ?? 0) - (insets?.bottom ?? 0);
+  const overlayMaxHeight =
+    fontScale > LARGE_FONT_SCALE
+      ? // Büyük yazıda sınır normal yazıdakinden küçük kalmaz.
+        Math.max(height * OVERLAY_MAX_HEIGHT_RATIO_LARGE, safeHeight - MAP_RESERVED_HEIGHT)
+      : Math.max(height * OVERLAY_MIN_HEIGHT_RATIO, safeHeight - MAP_RESERVED_HEIGHT);
   const locationStatus = useForegroundLocationStatus();
   const push = useGuardedPush();
   const { user, isLoading: authLoading } = useAuth();
@@ -98,9 +109,30 @@ function HomeContent() {
     };
   }, [locationStatus, push]);
 
-  // Haritanın son görünen bölgesi; değişince (debounce ile) nokta sorgusu yenilenir.
-  const [region, setRegion] = useState<MapRegion>(DEFAULT_REGION);
-  const points = usePointsInBbox(region);
+  // Kampüsün tamamı bir kez çekilir; yakınlaştırma ve kaydırma işaretçileri değiştirmez.
+  const points = usePointsInFixedBbox(CAMPUS_BBOX);
+  // Ekrana dönülünce yalnızca eskimiş veri yenilenir; o sırada eldeki noktalar ekranda kalır.
+  const queryClient = useQueryClient();
+  // Uygulama ana ekrandayken arka plandan dönünce de aynısı. Eskime, sorgunun zaman damgasından
+  // hesaplanır: arka planda duran zamanlayıcılara güvenilmez.
+  useFocusEffect(
+    useCallback(() => {
+      const refresh = () =>
+        void queryClient.refetchQueries(
+          {
+            queryKey: ['points', 'bbox'],
+            type: 'active',
+            predicate: (query) => query.isStaleByTime(STALE_TIME_MS),
+          },
+          { cancelRefetch: false },
+        );
+      refresh();
+      const subscription = AppState.addEventListener('change', (state) => {
+        if (state === 'active') refresh();
+      });
+      return () => subscription.remove();
+    }, [queryClient]),
+  );
   const markers = useMemo(() => toMapMarkers(points.data ?? []), [points.data]);
   const handleMarkerPress = useCallback((id: string) => push(`/point/${id}`), [push]);
   const handleOpenList = useCallback(() => push('/points'), [push]);
@@ -341,7 +373,7 @@ function HomeContent() {
           ref={scrollRef}
           testID="home-scroll"
           pointerEvents="box-none"
-          style={{ maxHeight: height * overlayRatio }}
+          style={{ maxHeight: overlayMaxHeight }}
           // contentContainer için pointerEvents prop'u yoktur (RN API); kartlar arası boşluk
           // gap yerine kartların marginTop'u ile verilir.
           indicatorStyle="black"
@@ -380,7 +412,7 @@ function HomeContent() {
               focusOnMount={retried}
               testID="map-points-loading"
             />
-          ) : points.isError ? (
+          ) : points.isError && points.data === undefined ? (
             <StateMessage
               text={t(errorMessageKey(points.error))}
               focusOnMount={retried}
@@ -471,7 +503,6 @@ function HomeContent() {
         accessibilityLabel={t('home.mapLabel')}
         markers={markers}
         onMarkerPress={handleMarkerPress}
-        onRegionChange={setRegion}
         onUserGesture={handleUserGesture}
         onUserGestureStart={handleUserGestureStart}
         focusedMarkerId={focus?.focusId}
