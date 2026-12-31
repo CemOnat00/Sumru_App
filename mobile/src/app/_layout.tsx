@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 
 import { AuthProvider } from '@/auth/AuthContext';
+import { AnimatedSplash } from '@/components/splash/AnimatedSplash';
 import { createQueryClient } from '@/lib/query-client';
 import { useClearDraftOnSignOut } from '@/points/useClearDraftOnSignOut';
 import { ProfileProvider } from '@/profile/ProfileProvider';
@@ -34,6 +35,8 @@ export default function RootLayout() {
             {/* Nokta ekleme geri hareketiyle kapanmaz; kapatma onay soran düğme / Android geri tuşuyla. */}
             <Stack.Screen name="add-point" options={{ gestureEnabled: false }} />
           </Stack>
+          {/* Yığının üstünde; uygulama altında yüklenmeye devam eder. */}
+          <AnimatedSplash />
         </ProfileProvider>
       </AuthProvider>
     </QueryClientProvider>
