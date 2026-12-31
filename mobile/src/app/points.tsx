@@ -31,6 +31,7 @@ const TYPE_ICON: Record<AccessibilityPointType, { icon: IconName; color: string 
   elevator: { icon: 'elevator', color: colors.poi.elevator },
   accessible_wc: { icon: 'wc', color: colors.poi.wc },
   accessible_parking: { icon: 'local_parking', color: colors.poi.parking },
+  entrance: { icon: 'door_front', color: colors.poi.entrance },
 };
 
 function PointRow({ item, onPress }: { item: PointListItem; onPress: (id: string) => void }) {

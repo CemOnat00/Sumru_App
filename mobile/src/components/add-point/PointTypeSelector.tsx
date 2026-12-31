@@ -4,11 +4,11 @@ import { StyleSheet, Text, View } from 'react-native';
 import { FocusPressable } from '@/components/FocusPressable';
 import { MaterialIcon } from '@/components/icons/MaterialIcon';
 import type { IconName } from '@/components/icons/paths';
-import type { AccessibilityPointType } from '@/points/types';
+import type { UserPointType } from '@/points/types';
 import { colors, radius, space, stroke, typography } from '@/theme/tokens';
 
 interface PointTypeOption {
-  value: AccessibilityPointType;
+  value: UserPointType;
   icon: IconName;
   color: string;
 }
@@ -21,8 +21,8 @@ const OPTIONS: readonly PointTypeOption[] = [
 ];
 
 interface PointTypeSelectorProps {
-  value: AccessibilityPointType | null;
-  onChange: (next: AccessibilityPointType) => void;
+  value: UserPointType | null;
+  onChange: (next: UserPointType) => void;
 }
 
 // Tek seçimli tür kartları (Figma E2, 9:120). Seçili durum: radyo noktası + kenarlık + zemin.

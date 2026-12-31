@@ -8,7 +8,13 @@ import tr from '@/i18n/locales/tr.json';
 // Not: react-native-maps taklittir; şekil, ikon ve etiketin cihazda görünümü ve TalkBack/
 // VoiceOver'ın işaretçi etiketini okuması doğrulanmadı.
 
-const KINDS: MapMarkerKind[] = ['ramp', 'elevator', 'accessible_wc', 'accessible_parking'];
+const KINDS: MapMarkerKind[] = [
+  'ramp',
+  'elevator',
+  'accessible_wc',
+  'accessible_parking',
+  'entrance',
+];
 
 const HIDDEN = { includeHiddenElements: true };
 
@@ -45,6 +51,7 @@ describe('nokta işaretçileri', () => {
       elevator: 'Asansör',
       accessible_wc: 'Engelli WC',
       accessible_parking: 'Engelli otopark',
+      entrance: 'Giriş',
     });
   });
 

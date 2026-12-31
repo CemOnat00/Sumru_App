@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import type { MapCoordinate } from '@/components/map/types';
-import type { AccessibilityPointType, DraftPhoto } from '@/points/types';
+import type { UserPointType, DraftPhoto } from '@/points/types';
 
 // Taslak kullanıcıya bağlıdır: başka bir hesap bu cihazda başkasının taslağını görmez.
 export const ADD_POINT_DRAFT_KEY_PREFIX = 'sumru.addPoint.draft.v1';
@@ -14,7 +14,7 @@ export function addPointDraftKey(userId: string): string {
 
 export interface AddPointDraft {
   coordinate: MapCoordinate;
-  type: AccessibilityPointType | null;
+  type: UserPointType | null;
   description: string;
   photos: DraftPhoto[];
   // Nokta sunucuda oluştuysa (fotoğraf yarıda kaldı) kimliği; "Tekrar dene" noktayı yeniden oluşturmaz.

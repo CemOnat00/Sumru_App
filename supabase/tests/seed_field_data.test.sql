@@ -43,5 +43,13 @@ BEGIN
     RAISE EXCEPTION 'Ekip noktası sayısı 4 olmalı, % bulundu', v_count;
   END IF;
 
+  -- Fotoğraflar tekrar yüklemede çoğalmaz ve dosyadaki sırayla gösterilir.
+  SELECT string_agg(f.storage_path, ';' ORDER BY f.created_at) INTO v_label
+  FROM public.point_photos f JOIN public.accessibility_points p ON p.id = f.point_id
+  WHERE p.created_by IS NULL;
+  IF v_label IS DISTINCT FROM 'ornek/rampa-1.jpg;ornek/rampa-2.jpg' THEN
+    RAISE EXCEPTION 'Nokta fotoğrafları beklenen gibi değil: %', v_label;
+  END IF;
+
   RAISE NOTICE 'seed_field_data.test.sql: PASS';
 END $$;

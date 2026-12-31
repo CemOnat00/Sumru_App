@@ -21,7 +21,8 @@ export interface MapEdgePadding {
 }
 
 /** Nokta türü; değerler API sözleşmesindeki nokta türleriyle aynıdır. */
-export type MapMarkerKind = 'ramp' | 'elevator' | 'accessible_wc' | 'accessible_parking';
+export type MapMarkerKind =
+  'ramp' | 'elevator' | 'accessible_wc' | 'accessible_parking' | 'entrance';
 
 /** Reddedilen noktalar haritaya verilmez. */
 export type MapMarkerStatus = 'approved' | 'pending';

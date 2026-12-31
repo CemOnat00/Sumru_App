@@ -15,12 +15,12 @@ import {
   isNetworkError,
   isPartialSubmitError,
 } from './errors';
-import type { AccessibilityPointType, DraftPhoto, NearbyPointRow } from './types';
+import type { DraftPhoto, NearbyPointRow, UserPointType } from './types';
 
 interface UseSubmitPointArgs {
   userId: string;
   coordinate: MapCoordinate;
-  pointType: AccessibilityPointType | null;
+  pointType: UserPointType | null;
   description: string;
   photos: DraftPhoto[];
   setPhotos: Dispatch<SetStateAction<DraftPhoto[]>>;
@@ -80,7 +80,7 @@ export function useSubmitPoint({
   // Tür adımından sonra isteğe bağlı ön kontrol. Hata akışı engellemez; kullanıcı geri dönerse
   // `cancelPrecheck` eski sonucun gösterilmesini önler.
   const startPrecheck = useCallback(
-    (type: AccessibilityPointType) => {
+    (type: UserPointType) => {
       const token = ++precheckToken.current;
       applyNearby([]);
       void checkNearbyPoints({ type, lat: coordinate.latitude, lng: coordinate.longitude })

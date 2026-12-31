@@ -151,6 +151,8 @@ function PointDetailContent({
   const firstRowRef = useFocusOnMount(focusOnMount);
   const none = t('points.detail.notSpecified');
   const created = formatCreatedDate(point.created_at, i18n.language);
+  // Girişin eğimi olmaz; genişlik kapınındır.
+  const isEntrance = point.type === 'entrance';
   return (
     <>
       <ScrollView contentContainerStyle={styles.content} testID="point-detail">
@@ -182,21 +184,23 @@ function PointDetailContent({
           <InfoStrip text={t('points.detail.pendingNotice')} testID="pending-notice" />
         ) : null}
         <DetailRow label={t('points.detail.description')} value={point.description} />
+        {isEntrance ? null : (
+          <DetailRow
+            label={t('points.detail.slope')}
+            value={
+              point.slope_pct === null
+                ? none
+                : t('points.detail.slopeValue', { value: formatNumber(point.slope_pct) })
+            }
+            spokenValue={
+              point.slope_pct === null
+                ? undefined
+                : t('points.detail.slopeValueA11y', { value: formatNumber(point.slope_pct) })
+            }
+          />
+        )}
         <DetailRow
-          label={t('points.detail.slope')}
-          value={
-            point.slope_pct === null
-              ? none
-              : t('points.detail.slopeValue', { value: formatNumber(point.slope_pct) })
-          }
-          spokenValue={
-            point.slope_pct === null
-              ? undefined
-              : t('points.detail.slopeValueA11y', { value: formatNumber(point.slope_pct) })
-          }
-        />
-        <DetailRow
-          label={t('points.detail.width')}
+          label={t(isEntrance ? 'points.detail.doorWidth' : 'points.detail.width')}
           value={
             point.width_cm === null
               ? none

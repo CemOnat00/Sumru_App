@@ -21,7 +21,7 @@ import {
   splitAvailablePhotos,
   type AddPointDraft,
 } from '@/points/draft-storage';
-import type { AccessibilityPointType, DraftPhoto } from '@/points/types';
+import type { UserPointType, DraftPhoto } from '@/points/types';
 import { useSubmitPoint } from '@/points/useSubmitPoint';
 
 type AddPointStep = 'location' | 'type' | 'details' | 'success';
@@ -73,7 +73,7 @@ function AddPointFlow({ userId }: { userId: string }) {
 
   const [step, setStep] = useState<AddPointStep>('location');
   const [coordinate, setCoordinate] = useState<MapCoordinate>(INITIAL_COORDINATE);
-  const [pointType, setPointType] = useState<AccessibilityPointType | null>(null);
+  const [pointType, setPointType] = useState<UserPointType | null>(null);
   const [description, setDescription] = useState('');
   const [photos, setPhotos] = useState<DraftPhoto[]>([]);
   const [droppedPhotos, setDroppedPhotos] = useState(0);

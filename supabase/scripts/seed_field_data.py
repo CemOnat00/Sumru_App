@@ -31,7 +31,7 @@ from typing import Iterable
 CAMPUS_SLUG = "ktu-kanuni"
 
 VALID_POINT_TYPES = frozenset(
-    {"ramp", "elevator", "accessible_wc", "accessible_parking"}
+    {"ramp", "elevator", "accessible_wc", "accessible_parking", "entrance"}
 )
 
 VALID_POI_CATEGORIES = frozenset(
@@ -50,6 +50,11 @@ VALID_POI_CATEGORIES = frozenset(
 )
 
 
+# Sunucudaki attach_point_photo kurallarıyla aynı.
+MAX_PHOTOS_PER_POINT = 5
+PHOTO_EXTENSIONS = (".jpg", ".jpeg", ".png", ".webp")
+
+
 @dataclass(frozen=True)
 class SeedPoint:
     point_type: str
@@ -58,7 +63,8 @@ class SeedPoint:
     description: str
     slope_pct: float | None = None
     width_cm: float | None = None
-    photo_storage_path: str | None = None
+    photo_storage_paths: tuple[str, ...] = ()
+    affects_routing: bool = True
 
 
 @dataclass(frozen=True)
@@ -128,6 +134,19 @@ def _validate_coords(lat: float, lng: float, row_label: str) -> None:
         raise ValueError(f"{row_label}: geçersiz koordinat ({lat}, {lng})")
 
 
+def _parse_photo_paths(raw: object, row_label: str) -> tuple[str, ...]:
+    """Storage yolları; birden fazlası ';' ile ayrılır, sıra uygulamadaki gösterim sırasıdır."""
+    paths = tuple(p.strip() for p in str(raw or "").split(";") if p.strip())
+    if len(paths) > MAX_PHOTOS_PER_POINT:
+        raise ValueError(f"{row_label}: bir noktada en fazla {MAX_PHOTOS_PER_POINT} fotoğraf olabilir")
+    if len(set(paths)) != len(paths):
+        raise ValueError(f"{row_label}: aynı fotoğraf yolu birden fazla yazılmış")
+    for path in paths:
+        if not path.lower().endswith(PHOTO_EXTENSIONS):
+            raise ValueError(f"{row_label}: fotoğraf yolu jpg, jpeg, png veya webp olmalıdır ({path!r})")
+    return paths
+
+
 def _normalize_point(record: dict[str, object], row_label: str) -> SeedPoint:
     point_type = str(record.get("type", "")).strip().lower()
     if point_type not in VALID_POINT_TYPES:
@@ -155,8 +174,10 @@ def _normalize_point(record: dict[str, object], row_label: str) -> SeedPoint:
         raise ValueError(f"{row_label}: 'width_cm' 0'dan büyük olmalıdır")
 
     photo_raw = record.get("photo_storage_path") or record.get("storage_path")
-    photo_path = str(photo_raw).strip() if photo_raw is not None else ""
-    photo_storage_path = photo_path or None
+    photo_storage_paths = _parse_photo_paths(photo_raw, row_label)
+
+    routing_raw = _opt_text(record.get("affects_routing"))
+    affects_routing = True if routing_raw is None else _parse_bool(routing_raw, "affects_routing", row_label)
 
     return SeedPoint(
         point_type=point_type,
@@ -165,7 +186,8 @@ def _normalize_point(record: dict[str, object], row_label: str) -> SeedPoint:
         description=description,
         slope_pct=slope_pct,
         width_cm=width_cm,
-        photo_storage_path=photo_storage_path,
+        photo_storage_paths=photo_storage_paths,
+        affects_routing=affects_routing,
     )
 
 
@@ -375,19 +397,21 @@ def generate_seed_sql(
         lines.extend(
             [
                 "  INSERT INTO public.accessibility_points (",
-                "    campus_id, type, location, description, status, slope_pct, width_cm, created_by",
+                "    campus_id, type, location, description, status, slope_pct, width_cm, created_by, affects_routing",
                 "  ) VALUES (",
                 f"    v_campus_id, {_sql_str(pt.point_type)},",
                 f"    extensions.ST_SetSRID(extensions.ST_MakePoint({pt.lng:.7f}, {pt.lat:.7f}), 4326),",
-                f"    {_sql_str(pt.description)}, 'approved', {_sql_opt_num(pt.slope_pct)}, {_sql_opt_num(pt.width_cm)}, NULL",
+                f"    {_sql_str(pt.description)}, 'approved', {_sql_opt_num(pt.slope_pct)}, {_sql_opt_num(pt.width_cm)}, NULL, "
+                f"{'TRUE' if pt.affects_routing else 'FALSE'}",
                 "  )",
                 "  RETURNING id INTO v_point_id;",
             ]
         )
-        if pt.photo_storage_path:
+        # NOW() işlem boyunca sabittir; uygulama fotoğrafları created_at'e göre sıralar.
+        for i, photo_path in enumerate(pt.photo_storage_paths):
             lines.append(
-                "  INSERT INTO public.point_photos (point_id, storage_path, uploaded_by) "
-                f"VALUES (v_point_id, {_sql_str(pt.photo_storage_path)}, NULL);"
+                "  INSERT INTO public.point_photos (point_id, storage_path, uploaded_by, created_at) "
+                f"VALUES (v_point_id, {_sql_str(photo_path)}, NULL, NOW() + INTERVAL '{i} milliseconds');"
             )
         lines.append("")
 
@@ -552,7 +576,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.sql_out:
         args.sql_out.parent.mkdir(parents=True, exist_ok=True)
-        args.sql_out.write_text(sql, encoding="utf-8")
+        # Windows'ta da \n: çok satırlı açıklamalara \r girmesin.
+        with args.sql_out.open("w", encoding="utf-8", newline="\n") as fh:
+            fh.write(sql)
         print(f"SQL seed dosyası yazıldı: {args.sql_out}")
         return 0
 
