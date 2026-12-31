@@ -71,6 +71,15 @@ class RoutingConfigAndClassificationTests(unittest.TestCase):
         # 2 cm curb WITH ramp -> passable (<= 3.0 cm with ramp)
         res_ramp = imp.classify_edge({"highway": "footway", "kerb:height": "2 cm", "ramp": "yes"}, self.cfg)
         self.assertEqual(res_ramp["status"], "passable")
+        self.assertTrue(res_ramp["has_ramp"])
+
+        # OSM wheelchair=no and limited preserved in classification output
+        res_wc_no = imp.classify_edge({"highway": "footway", "wheelchair": "no", "width": "150 cm"}, self.cfg)
+        self.assertEqual(res_wc_no["status"], "impassable")
+        self.assertEqual(res_wc_no["osm_wheelchair"], "no")
+        res_wc_lim = imp.classify_edge({"highway": "footway", "wheelchair": "limited", "width": "150 cm"}, self.cfg)
+        self.assertEqual(res_wc_lim["status"], "difficult")
+        self.assertEqual(res_wc_lim["osm_wheelchair"], "limited")
 
         # Qualitative kerb=raised -> 15 cm -> impassable
         res_raised = imp.classify_edge({"highway": "footway", "kerb": "raised"}, self.cfg)

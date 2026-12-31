@@ -659,6 +659,25 @@ BEGIN
       v_res_elev->'summary'->>'steps_segments_count',
       v_res_elev->'summary'->>'elevators_count';
   END IF;
+
+  -- 9f [T-66 PR #40 inceleme]: Eğimi boş (slope_pct IS NULL) onaylı rampa merdiveni açmamalı
+  UPDATE public.accessibility_points
+  SET status = 'approved', slope_pct = NULL
+  WHERE id = v_ramp_id;
+
+  IF EXISTS (SELECT 1 FROM routing.outdoor_edges WHERE accessibility_point_id = v_ramp_id) THEN
+    RAISE EXCEPTION 'FAIL [9f]: approved ramp with NULL slope_pct must NOT create a bypass edge';
+  END IF;
+
+  v_res_pending := public.calculate_route_between_buildings('test-routing-fixture', 'TST-A', 'TST-B', 'hareket_kisitli');
+  IF (v_res_pending->'summary'->>'total_distance_m')::numeric <> 200.0
+     OR (v_res_pending->'summary'->>'ramps_count')::int <> 0 THEN
+    RAISE EXCEPTION 'FAIL [9f]: approved ramp with NULL slope_pct must NOT be routed (got dist=%, ramps=%)',
+      v_res_pending->'summary'->>'total_distance_m',
+      v_res_pending->'summary'->>'ramps_count';
+  END IF;
+
+  DELETE FROM public.accessibility_points WHERE id IN (v_ramp_id, v_elev_id);
 END $$;
 
 -- =============================================================================
@@ -733,6 +752,88 @@ BEGIN
 
   -- Baz eşiğe geri dön
   PERFORM routing.recompute_edge_costs(v_cid);
+
+  -- 10d [T-66 PR #40 inceleme]: osm_wheelchair='no' ve 'limited' yeniden hesaplamada korunmalı
+  DECLARE
+    v_n1 BIGINT;
+    v_n3 BIGINT;
+    v_e_wc_no BIGINT;
+    v_e_wc_lim BIGINT;
+    v_e_ramp_stairs BIGINT;
+    v_c_no DOUBLE PRECISION;
+    v_c_lim DOUBLE PRECISION;
+    v_c_rs_strict DOUBLE PRECISION;
+    v_c_rs_base DOUBLE PRECISION;
+  BEGIN
+    SELECT source, target INTO v_n1, v_n3
+    FROM routing.outdoor_edges
+    WHERE campus_id = v_cid AND road_name = 'Kuzey Düz Yol'
+    LIMIT 1;
+
+    -- Genişlik/eğim/bordür tamamen rahat ama OSM wheelchair=no -> yeniden hesaplamada -1 kalmalı
+    INSERT INTO routing.outdoor_edges (
+      campus_id, source, target, geom, length_m,
+      is_stairs, has_ramp, osm_wheelchair, slope_pct, width_cm, curb_height_cm,
+      highway, road_name, cost, reverse_cost, wheelchair_cost, wheelchair_reverse_cost
+    ) VALUES (
+      v_cid, v_n1, v_n3,
+      extensions.ST_GeomFromText('LINESTRING(39.7010 40.9050, 39.7020 40.9060)', 4326),
+      100.0, FALSE, FALSE, 'no', 0.0, 150.0, 0.0,
+      'footway', 'OSM Wheelchair No Test', 100.0, 100.0, -1.0, -1.0
+    ) RETURNING id INTO v_e_wc_no;
+
+    -- OSM wheelchair=limited -> yeniden hesaplamada difficult (100 * 2.5 = 250) kalmalı
+    INSERT INTO routing.outdoor_edges (
+      campus_id, source, target, geom, length_m,
+      is_stairs, has_ramp, osm_wheelchair, slope_pct, width_cm, curb_height_cm,
+      highway, road_name, cost, reverse_cost, wheelchair_cost, wheelchair_reverse_cost
+    ) VALUES (
+      v_cid, v_n1, v_n3,
+      extensions.ST_GeomFromText('LINESTRING(39.7010 40.9050, 39.7020 40.9060)', 4326),
+      100.0, FALSE, FALSE, 'limited', 0.0, 150.0, 0.0,
+      'footway', 'OSM Wheelchair Limited Test', 100.0, 100.0, 250.0, 250.0
+    ) RETURNING id INTO v_e_wc_lim;
+
+    -- 10e: ramp=yes (has_ramp=TRUE) olan merdiven sıkı eşikte kapanıp baz eşikte tekrar açılmalı
+    INSERT INTO routing.outdoor_edges (
+      campus_id, source, target, geom, length_m,
+      is_stairs, has_ramp, osm_wheelchair, slope_pct, width_cm, curb_height_cm,
+      highway, road_name, cost, reverse_cost, wheelchair_cost, wheelchair_reverse_cost
+    ) VALUES (
+      v_cid, v_n1, v_n3,
+      extensions.ST_GeomFromText('LINESTRING(39.7010 40.9050, 39.7020 40.9060)', 4326),
+      50.0, TRUE, TRUE, NULL, 6.5, 130.0, 0.0,
+      'steps', 'Rampalı Merdiven Test', 50.0, 50.0, 150.0, 100.0
+    ) RETURNING id INTO v_e_ramp_stairs;
+
+    PERFORM routing.recompute_edge_costs(v_cid);
+    SELECT wheelchair_cost INTO v_c_no FROM routing.outdoor_edges WHERE id = v_e_wc_no;
+    SELECT wheelchair_cost INTO v_c_lim FROM routing.outdoor_edges WHERE id = v_e_wc_lim;
+
+    IF v_c_no <> -1.0 THEN
+      RAISE EXCEPTION 'FAIL [10d]: osm_wheelchair=no edge reopened after recompute_edge_costs (got %)', v_c_no;
+    END IF;
+    IF v_c_lim <> 250.0 THEN
+      RAISE EXCEPTION 'FAIL [10d]: osm_wheelchair=limited edge lost difficult penalty (expected 250, got %)', v_c_lim;
+    END IF;
+
+    -- Sıkı -20% eşikte (impassable_min=6.48%) rampalı %6.5 merdiven kapanmalı
+    PERFORM routing.recompute_edge_costs(v_cid, v_strict_cfg, FALSE);
+    SELECT wheelchair_cost INTO v_c_rs_strict FROM routing.outdoor_edges WHERE id = v_e_ramp_stairs;
+    IF v_c_rs_strict <> -1.0 THEN
+      RAISE EXCEPTION 'FAIL [10e]: ramped 6.5%% stairs should close under -20%% strict threshold (got %)', v_c_rs_strict;
+    END IF;
+
+    -- Baz eşiğe dönülünce has_ramp=TRUE sütunu sayesinde tekrar açılmalı!
+    PERFORM routing.recompute_edge_costs(v_cid);
+    SELECT wheelchair_cost INTO v_c_rs_base FROM routing.outdoor_edges WHERE id = v_e_ramp_stairs;
+    IF v_c_rs_base <= 0 THEN
+      RAISE EXCEPTION 'FAIL [10e]: ramped stairs must reopen when baseline threshold is restored (got %)', v_c_rs_base;
+    END IF;
+
+    DELETE FROM routing.outdoor_edges WHERE id IN (v_e_wc_no, v_e_wc_lim, v_e_ramp_stairs);
+    PERFORM routing.recompute_edge_costs(v_cid);
+  END;
 END $$;
 
 -- =============================================================================
