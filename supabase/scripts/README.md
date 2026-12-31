@@ -39,8 +39,8 @@ python supabase/scripts/seed_field_data.py \
 ## Beklenen Sütunlar / Özellikler
 
 - **Erişilebilirlik noktaları (`--points`, CSV veya GeoJSON Point FeatureCollection):**
-  - Zorunlu: `type` (`ramp | elevator | accessible_wc | accessible_parking`), `lat`, `lng` (GeoJSON'da `geometry.coordinates = [lng, lat]`), `description` (1–500 karakter).
-  - İsteğe bağlı: `slope_pct` (0–100), `width_cm` (> 0), `photo_storage_path` (`point-photos` içindeki yol; birden fazlası `;` ile ayrılır, en çok 5). Betik dosyayı yüklemez, yalnızca bağlar.
+  - Zorunlu: `type` (`ramp | elevator | accessible_wc | accessible_parking | entrance`), `lat`, `lng` (GeoJSON'da `geometry.coordinates = [lng, lat]`), `description` (1–500 karakter).
+  - İsteğe bağlı: `slope_pct` (0–100), `width_cm` (> 0), `photo_storage_path` (`point-photos` içindeki yol; birden fazlası `;` ile ayrılır, en çok 5). Betik dosyayı yüklemez, yalnızca bağlar. `affects_routing` (evet/hayır, boşsa evet): `hayır` olan rampa haritada görünür ama rotada geçiş açmaz.
 - **Hedef noktalar (`--pois`, CSV veya GeoJSON Point FeatureCollection):**
   - Zorunlu: `name`, `category` (`academic | administrative | library | dining | social | health | sports | transit | parking | other`), `lat`, `lng`.
   - İsteğe bağlı: `building_code` (varsa `buildings.code` eşlenir ve o binanın erişilebilir girişi `default_entrance_id` olarak bağlanır).

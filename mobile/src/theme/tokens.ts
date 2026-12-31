@@ -7,6 +7,8 @@ export const colors = {
     elevator: '#4527a0',
     wc: '#ad1457',
     parking: '#1f4e8c',
+    // Beyaz ikonla 8,9:1; tasarımda yok, giriş işaretiyle eklendi.
+    entrance: '#5d4037',
   },
   text: {
     primary: '#121a2b',

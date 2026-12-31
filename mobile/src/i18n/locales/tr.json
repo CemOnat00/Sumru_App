@@ -35,7 +35,8 @@
       "ramp": "Rampa",
       "elevator": "Asansör",
       "accessible_wc": "Engelli WC",
-      "accessible_parking": "Engelli otopark"
+      "accessible_parking": "Engelli otopark",
+      "entrance": "Giriş"
     },
     "status": {
       "pending": "Onay bekliyor",
@@ -73,6 +74,7 @@
       "slope": "Eğim",
       "slopeValue": "%{{value}}",
       "width": "Genişlik",
+      "doorWidth": "Kapı genişliği",
       "widthValue": "{{value}} cm",
       "notSpecified": "Belirtilmemiş",
       "approvals": "Onay oyu",

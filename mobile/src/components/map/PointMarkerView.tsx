@@ -86,6 +86,15 @@ const KIND_STYLES: Record<MapMarkerKind, KindStyle> = {
     iconY: 6.5,
     shape: (p) => <Rect x={4} y={4} width={36} height={36} rx={8} {...p} />,
   },
+  // Bina girişi: ev biçimli beşgen
+  entrance: {
+    color: colors.poi.entrance,
+    icon: 'door_front',
+    iconSize: 17,
+    iconX: 7.5,
+    iconY: 9.5,
+    shape: (p) => <Polygon points="22,3 40,17 40,40 4,40 4,17" strokeLinejoin="round" {...p} />,
+  },
 };
 
 interface PointMarkerViewProps {

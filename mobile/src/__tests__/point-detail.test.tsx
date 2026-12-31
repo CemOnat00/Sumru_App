@@ -272,7 +272,17 @@ describe('PointDetailScreen', () => {
     },
   );
 
-  it.each(['ramp', 'accessible_parking'] as const)(
+  it('giriş: eğim satırı yok, genişlik "Kapı genişliği" olarak okunur', async () => {
+    fetchDetail.mockResolvedValue({ ...DETAIL, type: 'entrance', slope_pct: null, width_cm: 88 });
+    await renderScreen();
+
+    await screen.findByTestId('point-detail');
+    expect(screen.queryByText(tr.points.detail.slope)).toBeNull();
+    expect(screen.queryByText(tr.points.detail.width)).toBeNull();
+    expect(screen.getByText(tr.points.detail.doorWidth)).toBeTruthy();
+  });
+
+  it.each(['ramp', 'accessible_parking', 'entrance'] as const)(
     'dış mekân noktası (%s): "Buraya rota" durur, not yok',
     async (type) => {
       fetchDetail.mockResolvedValue({ ...DETAIL, type, status: 'approved' });

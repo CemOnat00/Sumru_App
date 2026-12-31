@@ -127,6 +127,28 @@ class SeedFieldDataTests(unittest.TestCase):
             with self.subTest(photos=bad), self.assertRaises(ValueError):
                 load(bad)
 
+    def test_entrance_type_and_affects_routing(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "points.csv"
+            path.write_text(
+                "type,lat,lng,description,affects_routing\n"
+                "entrance,40.995,39.771,Kapı,\n"
+                "ramp,40.996,39.771,Rampa,hayır\n",
+                encoding="utf-8",
+            )
+            points = sfd.load_points(path)
+            self.assertEqual([p.affects_routing for p in points], [True, False])
+            sql = sfd.generate_seed_sql(points, [])
+            self.assertIn("'approved', NULL, NULL, NULL, TRUE", sql)
+            self.assertIn("'approved', NULL, NULL, NULL, FALSE", sql)
+
+            path.write_text(
+                "type,lat,lng,description,affects_routing\nramp,40.996,39.771,Rampa,belki\n",
+                encoding="utf-8",
+            )
+            with self.assertRaises(ValueError):
+                sfd.load_points(path)
+
     def test_cli_dry_run_and_sql_out(self) -> None:
         templates = SCRIPTS_DIR / "templates"
         rc = sfd.main(

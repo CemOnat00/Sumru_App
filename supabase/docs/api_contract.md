@@ -20,7 +20,7 @@ Harita ekranında görünen dikdörtgen alandaki (`bounding box`) erişilebilirl
 | `min_lat` | `DOUBLE PRECISION` | Evet | Alt (güney) enlem |
 | `max_lng` | `DOUBLE PRECISION` | Evet | Sağ (doğu) boylam |
 | `max_lat` | `DOUBLE PRECISION` | Evet | Üst (kuzey) enlem |
-| `point_types` | `TEXT[]` | Hayır (`NULL`) | Tür filtresi: `'ramp' \| 'elevator' \| 'accessible_wc' \| 'accessible_parking'` |
+| `point_types` | `TEXT[]` | Hayır (`NULL`) | Tür filtresi: `'ramp' \| 'elevator' \| 'accessible_wc' \| 'accessible_parking' \| 'entrance'` |
 
 ### Dönüş Şeması (TypeScript)
 
@@ -29,7 +29,8 @@ export type AccessibilityPointType =
   | 'ramp'
   | 'elevator'
   | 'accessible_wc'
-  | 'accessible_parking';
+  | 'accessible_parking'
+  | 'entrance'; // bina girişi; yalnızca ekip verisi, create_accessibility_point kabul etmez
 
 export type AccessibilityPointStatus = 'pending' | 'approved' | 'rejected';
 

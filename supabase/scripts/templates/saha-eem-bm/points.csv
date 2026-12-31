@@ -1,11 +1,19 @@
-type,lat,lng,description,slope_pct,width_cm,photo_storage_path
-ramp,40.9952572,39.7766972,"C Kapısı, sol kaldırım: araç yoluna inen rampa yaklaşık %23, ana yol kaldırımından geçiş rampası yaklaşık %36 eğimli. Çok dik. Kaldırımın en dar yeri 137 cm.",36.4,,saha/2026-12/c-kapisi-1.jpg;saha/2026-12/c-kapisi-2.jpg
-ramp,40.9935032,39.7750977,"EEM/BM ile Makine arasındaki orta merdivenin (14 basamak) yanındaki rampa. Çok dik, korkuluk yok.",49.9,,saha/2026-12/orta-merdiven-1.jpg
-ramp,40.9932323,39.7750643,"EEM/BM kuzeybatı girişinin önündeki rampa (6 basamağın yanında, 462 cm uzunlukta). Çok dik, korkuluk yok.",25.6,188,saha/2026-12/kuzeybati-girisi-1.jpg
-ramp,40.9931289,39.7747774,"Batı otoparkından kuzeybatı girişine inen merdivenlerin yanında art arda beş rampa. Eğimleri %32 ile %53 arasında, en dar yeri 86 cm. Çok dik, korkuluk yok.",48.9,86,saha/2026-12/bati-otopark-merdivenleri-1.jpg
-ramp,40.9917240,39.7755110,"İİBF önündeki bariyerin yanında, yaya geçidinden kaldırıma çıkan rampa. Dik. Kaldırım 25 cm yüksek.",14.4,,saha/2026-12/iibf-bariyeri-1.jpg
-ramp,40.9925655,39.7717132,"F Kapısı, korkuluklu kaldırımın rampası (güvenlik kulübesinin karşı tarafı, 74 cm uzunlukta). Çok dik. Kaldırım 27 cm yüksek.",39.2,100,saha/2026-12/f-kapisi-korkuluk-1.jpg
-ramp,40.9925559,39.7716939,"F Kapısı, güvenlik kulübesi tarafındaki kaldırımın rampası (80 cm uzunlukta). Çok dik. Kaldırım 16 cm yüksek.",20.1,85,saha/2026-12/f-kapisi-kulube-1.jpg
-ramp,40.9919523,39.7764759,"D Kapısı yolu, Orman Endüstri Mühendisliği önündeki rampa (138 cm uzunlukta). Dik.",19.1,96,saha/2026-12/d-kapisi-1.jpg
-elevator,40.9927915,39.7752843,"EEM/BM bina içi asansörü: zemin ve 1. kat. En yakın giriş kuzeybatı kapısı. Kapı 89 cm, kabin eni 120 cm, düğmelerde Braille var.",,89,
-accessible_wc,40.9931254,39.7748880,"EEM/BM engelli tuvaleti, kuzeybatı kapısına yakın. Kapı 103,5 cm. Aralık 2026 ziyaretinde kilitliydi.",,103.5,
+type,lat,lng,description,slope_pct,width_cm,photo_storage_path,affects_routing
+ramp,40.9952572,39.7766972,"C Kapısı, sol kaldırım: araç yoluna inen rampa yaklaşık %23, ana yol kaldırımından geçiş rampası yaklaşık %36 eğimli. Çok dik. Kaldırımın en dar yeri 137 cm.",36.4,,saha/2026-12/c-kapisi-1.jpg;saha/2026-12/c-kapisi-2.jpg,
+ramp,40.9935032,39.7750977,"EEM/BM ile Makine arasındaki orta merdivenin (14 basamak) yanındaki rampa. Çok dik, korkuluk yok.",49.9,,saha/2026-12/orta-merdiven-1.jpg,
+ramp,40.9932323,39.7750643,"EEM/BM kuzeybatı girişinin önündeki rampa (6 basamağın yanında, 462 cm uzunlukta). Çok dik, korkuluk yok.",25.6,188,saha/2026-12/kuzeybati-girisi-1.jpg,
+ramp,40.9931289,39.7747774,"Batı otoparkından kuzeybatı girişine inen merdivenlerin yanında art arda beş rampa. Eğimleri %32 ile %53 arasında, en dar yeri 86 cm. Çok dik, korkuluk yok.",48.9,86,saha/2026-12/bati-otopark-merdivenleri-1.jpg,
+ramp,40.9917240,39.7755110,"İİBF önündeki bariyerin yanında, yaya geçidinden kaldırıma çıkan rampa. Dik. Kaldırım 25 cm yüksek.",14.4,,saha/2026-12/iibf-bariyeri-1.jpg,
+ramp,40.9925655,39.7717132,"F Kapısı, korkuluklu kaldırımın rampası (güvenlik kulübesinin karşı tarafı, 74 cm uzunlukta). Çok dik. Kaldırım 27 cm yüksek.",39.2,100,saha/2026-12/f-kapisi-korkuluk-1.jpg,
+ramp,40.9925559,39.7716939,"F Kapısı, güvenlik kulübesi tarafındaki kaldırımın rampası (80 cm uzunlukta). Çok dik. Kaldırım 16 cm yüksek.",20.1,85,saha/2026-12/f-kapisi-kulube-1.jpg,
+ramp,40.9919523,39.7764759,"D Kapısı yolu, Orman Endüstri Mühendisliği önündeki rampa (138 cm uzunlukta). Dik.",19.1,96,saha/2026-12/d-kapisi-1.jpg,
+elevator,40.9927915,39.7752843,"EEM/BM bina içi asansörü: zemin ve 1. kat. En yakın giriş kuzeybatı kapısı. Kapı 89 cm, kabin eni 120 cm, düğmelerde Braille var.",,89,,
+accessible_wc,40.9931254,39.7748880,"EEM/BM engelli tuvaleti, kuzeybatı kapısına yakın. Kapı 103,5 cm. Aralık 2026 ziyaretinde kilitliydi.",,103.5,,
+ramp,40.9935015,39.7749291,"Makine kantini önündeki rampa (138 cm uzunlukta). Eğimi uygun, zemini çatlak. Kantinin önündeki alana çıkan yollar merdivenli ya da çok dik.",7,164,saha/2026-12/makine-kantini-rampa-1.jpg;saha/2026-12/makine-kantini-rampa-2.jpg,hayır
+entrance,40.9935015,39.7749291,"Makine kantini girişi: kapıda basamak yok, önünde kısa bir rampa var. Kapı hafif. Kantinin önündeki alana çıkan yollar merdivenli ya da çok dik.",,97,saha/2026-12/makine-kantini-giris-1.jpg,
+entrance,40.9930420,39.7755420,"EEM/BM Ana Giriş (zemin kat): kapı önünde 1 basamak (15,5 cm) var, rampa yok. Kapı ağır. Kapıya gelen bütün yollarda merdiven var.",,88,saha/2026-12/eem-ana-giris-1.jpg,
+entrance,40.9925190,39.7748010,"EEM/BM İkincil Giriş (1. kat): kapıya 15 basamak inilerek ulaşılıyor, rampa yok. Kapı dar. Önünde kenarları 6 ve 13 cm yüksek mazgal var.",,60,saha/2026-12/eem-ikincil-giris-1.jpg,
+entrance,40.9930822,39.7757438,"EEM/BM Yan Giriş (-1. kat): basamak yok, eşik 3,5 cm. Üst katlara yalnızca merdivenle çıkılıyor.",,81,saha/2026-12/eem-yan-giris-1.jpg,
+entrance,40.9922714,39.7758293,"EEM/BM Güneydoğu Girişi (D Kapısı tarafı): 6 basamak (15 cm) var, rampa yok. Kapı ağır. Öğrenci kartıyla girilemiyor.",,79,saha/2026-12/eem-guneydogu-giris-1.jpg;saha/2026-12/eem-guneydogu-giris-2.jpg,
+entrance,40.9929632,39.7746565,"EEM/BM Batı Girişi (1. kat): 1 basamak (10 cm) ve 3 cm eşik var, rampa yok. Kapı ağır. Gelen yolda 14 cm yüksek bordür var, basamaksız yol yok.",,76,saha/2026-12/eem-bati-giris-1.jpg,
+entrance,40.9932133,39.7749636,"EEM/BM Kuzeybatı Girişi (zemin kat): kapıda basamak yok, asansöre en yakın giriş. İç kapı 84 cm. Gelen yollar merdivenli, yanlarındaki rampalar çok dik (%23–%53).",,89,saha/2026-12/eem-kuzeybati-giris-1.jpg,

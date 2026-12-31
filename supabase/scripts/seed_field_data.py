@@ -31,7 +31,7 @@ from typing import Iterable
 CAMPUS_SLUG = "ktu-kanuni"
 
 VALID_POINT_TYPES = frozenset(
-    {"ramp", "elevator", "accessible_wc", "accessible_parking"}
+    {"ramp", "elevator", "accessible_wc", "accessible_parking", "entrance"}
 )
 
 VALID_POI_CATEGORIES = frozenset(
@@ -64,6 +64,7 @@ class SeedPoint:
     slope_pct: float | None = None
     width_cm: float | None = None
     photo_storage_paths: tuple[str, ...] = ()
+    affects_routing: bool = True
 
 
 @dataclass(frozen=True)
@@ -175,6 +176,9 @@ def _normalize_point(record: dict[str, object], row_label: str) -> SeedPoint:
     photo_raw = record.get("photo_storage_path") or record.get("storage_path")
     photo_storage_paths = _parse_photo_paths(photo_raw, row_label)
 
+    routing_raw = _opt_text(record.get("affects_routing"))
+    affects_routing = True if routing_raw is None else _parse_bool(routing_raw, "affects_routing", row_label)
+
     return SeedPoint(
         point_type=point_type,
         lat=lat,
@@ -183,6 +187,7 @@ def _normalize_point(record: dict[str, object], row_label: str) -> SeedPoint:
         slope_pct=slope_pct,
         width_cm=width_cm,
         photo_storage_paths=photo_storage_paths,
+        affects_routing=affects_routing,
     )
 
 
@@ -392,11 +397,12 @@ def generate_seed_sql(
         lines.extend(
             [
                 "  INSERT INTO public.accessibility_points (",
-                "    campus_id, type, location, description, status, slope_pct, width_cm, created_by",
+                "    campus_id, type, location, description, status, slope_pct, width_cm, created_by, affects_routing",
                 "  ) VALUES (",
                 f"    v_campus_id, {_sql_str(pt.point_type)},",
                 f"    extensions.ST_SetSRID(extensions.ST_MakePoint({pt.lng:.7f}, {pt.lat:.7f}), 4326),",
-                f"    {_sql_str(pt.description)}, 'approved', {_sql_opt_num(pt.slope_pct)}, {_sql_opt_num(pt.width_cm)}, NULL",
+                f"    {_sql_str(pt.description)}, 'approved', {_sql_opt_num(pt.slope_pct)}, {_sql_opt_num(pt.width_cm)}, NULL, "
+                f"{'TRUE' if pt.affects_routing else 'FALSE'}",
                 "  )",
                 "  RETURNING id INTO v_point_id;",
             ]
@@ -570,7 +576,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.sql_out:
         args.sql_out.parent.mkdir(parents=True, exist_ok=True)
-        args.sql_out.write_text(sql, encoding="utf-8")
+        # Windows'ta da \n: çok satırlı açıklamalara \r girmesin.
+        with args.sql_out.open("w", encoding="utf-8", newline="\n") as fh:
+            fh.write(sql)
         print(f"SQL seed dosyası yazıldı: {args.sql_out}")
         return 0
 

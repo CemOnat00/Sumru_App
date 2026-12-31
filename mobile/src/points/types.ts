@@ -1,6 +1,10 @@
 // Tipler supabase/docs/api_contract.md (§1, §2, §3.1, §3.2, §3.3) ile birebir.
 
-export type AccessibilityPointType = 'ramp' | 'elevator' | 'accessible_wc' | 'accessible_parking';
+// Kullanıcının ekleyebildiği türler (create_accessibility_point).
+export type UserPointType = 'ramp' | 'elevator' | 'accessible_wc' | 'accessible_parking';
+
+// 'entrance' (bina girişi) yalnızca ekip verisidir.
+export type AccessibilityPointType = UserPointType | 'entrance';
 
 export type AccessibilityPointStatus = 'pending' | 'approved' | 'rejected';
 
@@ -57,7 +61,7 @@ export interface NearbyPointRow {
 
 // create_accessibility_point (api_contract.md §3.2) girdi ve dönüşü.
 export interface CreatePointInput {
-  type: AccessibilityPointType;
+  type: UserPointType;
   lat: number;
   lng: number;
   description: string;
