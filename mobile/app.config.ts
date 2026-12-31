@@ -26,7 +26,8 @@ const config: ExpoConfig = {
   android: {
     package: 'com.sumru.app',
     adaptiveIcon: {
-      backgroundColor: '#FFFFFF',
+      // Simge zemini: tasarım token'ı bg.inverse ile aynı (src/theme/tokens.ts).
+      backgroundColor: '#121A2B',
       foregroundImage: './assets/images/android-icon-foreground.png',
       backgroundImage: './assets/images/android-icon-background.png',
       monochromeImage: './assets/images/android-icon-monochrome.png',
