@@ -316,6 +316,28 @@ describe('yer listeleri', () => {
     expect(list[1]).toMatchObject({ kind: 'poi', buildingCode: 'A' });
   });
 
+  it('toDestinations: binaya bağlı "other" kaydı (engelli WC) hedef olmaz, kampüs kapısı kalır', () => {
+    const poi = (id: string, building_id: string | null, name: string, category: string) => ({
+      id,
+      building_id,
+      default_entrance_id: null,
+      name,
+      category,
+      lat: 1,
+      lng: 1,
+    });
+    const data = {
+      buildings: [{ id: 'b1', code: 'A', name: 'Alfa', lat: 1, lng: 1 }],
+      entrances: [],
+      pois: [
+        poi('p1', 'b1', 'Alfa Engelli WC', 'other'),
+        poi('p2', 'b1', 'Alfa Kantini', 'dining'),
+        poi('p3', null, 'C Kapısı', 'other'),
+      ],
+    };
+    expect(toDestinations(data).map((p) => p.name)).toEqual(['Alfa', 'Alfa Kantini', 'C Kapısı']);
+  });
+
   it('toStartPlaces: girişler erişilebilirlik bilgisiyle', () => {
     const list = toStartPlaces(places as never);
     const entrances = list.filter((p) => p.kind === 'entrance');
@@ -335,6 +357,39 @@ describe('yer listeleri', () => {
     expect(result.current.s.data?.length).toBe(
       places.buildings.length + places.entrances.length + places.pois.length,
     );
+  });
+});
+
+describe('toDestinations: binayla aynı adlı POI', () => {
+  const building = (id: string, name: string) => ({ id, code: null, name, lat: 1, lng: 1 });
+  const poi = (id: string, building_id: string | null, name: string) => ({
+    id,
+    building_id,
+    default_entrance_id: null,
+    name,
+    category: 'academic',
+    lat: 1,
+    lng: 1,
+  });
+  const data = {
+    buildings: [building('b1', 'Isı ve İnşaat'), building('b2', 'Kütüphane')],
+    entrances: [],
+    pois: [
+      poi('same', 'b1', '  ISI  ve inşaat '),
+      poi('other', 'b1', 'Isı Laboratuvarı'),
+      poi('foreign', 'b2', 'Isı ve İnşaat'),
+      poi('free', null, 'Kütüphane'),
+    ],
+  };
+  const ids = (list: { id: string }[]) => list.map((p) => p.id).sort();
+
+  it('yalnızca bağlı binasıyla aynı adlı POI elenir', () => {
+    expect(ids(toDestinations(data))).toEqual(['b1', 'b2', 'foreign', 'free', 'other']);
+  });
+
+  it('bina listede değilse POI elenmez', () => {
+    const places = toDestinations({ ...data, destinationBuildingIds: ['b2'] });
+    expect(ids(places)).toEqual(['b2', 'foreign']);
   });
 });
 

@@ -5,6 +5,7 @@ import { getDataSource } from '@/config/data-source';
 import { calculateRoute, calculateRouteBetweenBuildings } from './api';
 import { roundCoord } from './here-position';
 import {
+  buildingInfoCode,
   fetchPlaces,
   lacksAccessibleEntrance,
   type Place,
@@ -79,4 +80,21 @@ export function useLacksAccessibleEntrance(destination: Place | null, profile: R
     destination ? lacksAccessibleEntrance(d, destination, profile) : false,
   );
   return data === true;
+}
+
+export function useBuildingInfoCode(destination: Place | null) {
+  const { data } = usePlaces((d) => d);
+  return buildingInfoCode(data, destination);
+}
+
+// Bina bilgi sayfası: bina, kampüsteki tüm girişler ve "Buraya rota" için hedef yeri.
+export function useBuildingInfo(code: string, profile: RouteProfile) {
+  return usePlaces((d) => {
+    const building = d.buildings.find((b) => b.code === code);
+    if (!building) return null;
+    const place = toStartPlaces(d, profile).find(
+      (p) => p.kind === 'building' && p.id === building.id,
+    ) as Place;
+    return { building, place, entrances: d.entrances };
+  });
 }

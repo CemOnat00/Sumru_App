@@ -90,6 +90,15 @@ describe('PointDetailScreen', () => {
     );
   });
 
+  it('ondalık eğim virgülle yazılır ve okunur', async () => {
+    fetchDetail.mockResolvedValue({ ...DETAIL, slope_pct: 39.2 });
+    await render(<PointDetailScreen />, { wrapper: createWrapper() });
+
+    await screen.findByTestId('point-detail');
+    expect(rowLabel(tr.points.detail.slope, 'yüzde 39,2')).toBeTruthy();
+    expect(screen.getByText('%39,2')).toBeTruthy();
+  });
+
   it('veri: tür başlıkta (header rolü); durum yazıyla; eğim, genişlik, foto sayısı, oylar', async () => {
     fetchDetail.mockResolvedValue(DETAIL);
     await renderScreen();
@@ -98,7 +107,7 @@ describe('PointDetailScreen', () => {
     expect(screen.getByRole('header')).toHaveTextContent('Rampa');
     expect(screen.getByTestId('status-badge-pending')).toBeTruthy();
     expect(rowLabel(tr.points.detail.description, 'Giriş rampası')).toBeTruthy();
-    expect(rowLabel(tr.points.detail.slope, 'yüzde 6.5')).toBeTruthy();
+    expect(rowLabel(tr.points.detail.slope, 'yüzde 6,5')).toBeTruthy();
     expect(rowLabel(tr.points.detail.width, '120 santimetre')).toBeTruthy();
     expect(rowLabel(tr.points.detail.approvals, '3')).toBeTruthy();
     expect(rowLabel(tr.points.detail.rejections, '1')).toBeTruthy();
@@ -161,7 +170,7 @@ describe('PointDetailScreen', () => {
     await renderScreen();
 
     await screen.findByTestId('point-detail');
-    expect(rowLabel(tr.points.detail.status, tr.points.status.rejected)).toBeTruthy();
+    expect(rowLabel(tr.points.detail.status, `Rampa, ${tr.points.status.rejected}`)).toBeTruthy();
   });
 
   it('sunucu hatası (rejected sözü): notConfigured metni ve tekrar dene düğmesi', async () => {
@@ -247,6 +256,42 @@ describe('PointDetailScreen', () => {
     await screen.findByTestId('point-detail');
     expect(screen.queryByTestId('route-here')).toBeNull();
   });
+
+  it.each(['elevator', 'accessible_wc'] as const)(
+    'bina içi nokta (%s): "Buraya rota" yok, not var; "Haritada göster" durur',
+    async (type) => {
+      fetchDetail.mockResolvedValue({ ...DETAIL, type, status: 'approved' });
+      await renderScreen();
+
+      await screen.findByTestId('point-detail');
+      expect(screen.queryByTestId('route-here')).toBeNull();
+      expect(screen.getByTestId('indoor-no-route').props.accessibilityLabel).toBe(
+        tr.points.detail.indoorNoRoute,
+      );
+      expect(screen.getByTestId('show-on-map')).toBeTruthy();
+    },
+  );
+
+  it('giriş: eğim satırı yok, genişlik "Kapı genişliği" olarak okunur', async () => {
+    fetchDetail.mockResolvedValue({ ...DETAIL, type: 'entrance', slope_pct: null, width_cm: 88 });
+    await renderScreen();
+
+    await screen.findByTestId('point-detail');
+    expect(screen.queryByText(tr.points.detail.slope)).toBeNull();
+    expect(screen.queryByText(tr.points.detail.width)).toBeNull();
+    expect(screen.getByText(tr.points.detail.doorWidth)).toBeTruthy();
+  });
+
+  it.each(['ramp', 'accessible_parking', 'entrance'] as const)(
+    'dış mekân noktası (%s): "Buraya rota" durur, not yok',
+    async (type) => {
+      fetchDetail.mockResolvedValue({ ...DETAIL, type, status: 'approved' });
+      await renderScreen();
+
+      expect(await screen.findByTestId('route-here')).toBeTruthy();
+      expect(screen.queryByTestId('indoor-no-route')).toBeNull();
+    },
+  );
 
   it('eylemler içerikten ayrı, sabit çubukta durur (kaydırılan ScrollView dışında)', async () => {
     fetchDetail.mockResolvedValue(DETAIL);
@@ -336,7 +381,44 @@ describe('PointDetailScreen', () => {
     expect(screen.getByText(/Fotoğraf 1 \/ 2/, { includeHiddenElements: true })).toBeTruthy();
   });
 
-  it('fotoğraf yoksa "Henüz fotoğraf yok" kutusu', async () => {
+  it('satır sırası: durum, açıklama, eğim, genişlik, tarih, oylar; "Tür" satırı yok', async () => {
+    fetchDetail.mockResolvedValue(DETAIL);
+    await renderScreen();
+    await screen.findByTestId('point-detail');
+
+    const tree = JSON.stringify(screen.toJSON());
+    const order = [
+      'status-badge-pending',
+      'pending-notice',
+      `${tr.points.detail.description}: `,
+      `${tr.points.detail.slope}: `,
+      `${tr.points.detail.width}: `,
+      `${tr.points.detail.createdAt}: `,
+      `${tr.points.detail.approvals}: `,
+      `${tr.points.detail.rejections}: `,
+    ].map((s) => tree.indexOf(s));
+    expect(order).not.toContain(-1);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(screen.queryByLabelText('Tür: Rampa')).toBeNull();
+  });
+
+  it.each([
+    ['approved', 'Rampa, Onaylı', 'Onaylı'],
+    ['pending', 'Rampa, Henüz doğrulanmadı', 'Henüz doğrulanmadı'],
+    ['rejected', 'Durum: Rampa, Reddedildi', 'Reddedildi'],
+  ] as const)(
+    '%s: ekran okuyucu etiketi türü söyler, görünen metin aynı',
+    async (status, label, text) => {
+      fetchDetail.mockResolvedValue({ ...DETAIL, status });
+      await renderScreen();
+      await screen.findByTestId('point-detail');
+
+      expect(screen.getByLabelText(label)).toBeTruthy();
+      expect(screen.getByText(text)).toBeTruthy();
+    },
+  );
+
+  it('fotoğraf yoksa "Henüz fotoğraf yok" satırı', async () => {
     fetchDetail.mockResolvedValue({ ...DETAIL, photos: [] });
     await renderScreen();
 

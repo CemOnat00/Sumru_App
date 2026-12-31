@@ -1,7 +1,32 @@
 building_code,label,lat,lng,is_main,is_accessible,description
-KTU-EEMBM,EEM/BM Ana Giriş (Zemin Kat),40.9930420,39.7755420,evet,hayır,"Zemin kat. Basamak: 1 (15,5 cm, kapı önünde); kapıya gelen bütün yollarda ayrıca merdiven var. Rampa: yok. Kapı genişliği: 88 cm. Otomatik kapı: hayır, kapı ağır. Basamaksız erişim yok (Aralık 2026 ölçümü)."
-KTU-EEMBM,EEM/BM İkincil Giriş (3. Kat),40.9925190,39.7748010,hayır,hayır,"1. kat (OSM: 3). Basamak: 15 (aşağı, 15,5 cm). Rampa: yok. Kapı genişliği: 60 cm. Otomatik kapı: hayır. Kapı önünde kenarları 6 ve 13 cm yüksek mazgal var (Aralık 2026 ölçümü)."
-KTU-EEMBM,EEM/BM Yan Giriş (-1. Kat),40.9930822,39.7757438,hayır,hayır,"-1. kat. Basamak: 0, eşik 3,5 cm. Rampa: yok. Kapı genişliği: 81 cm. Otomatik kapı: hayır. Mescitler bu katta; üst katlara yalnızca merdivenle çıkılıyor (Aralık 2026 ölçümü)."
-KTU-EEMBM,EEM/BM Güneydoğu Girişi (D Kapısı Tarafı),40.9922714,39.7758293,hayır,hayır,"Zemin katın yarım kat altı. Basamak: 6 (15 cm). Rampa: yok. Kapı genişliği: 79 cm. Otomatik kapı: hayır, kapı ağır. Öğrenci kartıyla girilemiyor (Aralık 2026 ölçümü)."
-KTU-EEMBM,EEM/BM Batı Girişi (1. Kat),40.9929632,39.7746565,hayır,hayır,"1. kat. Basamak: 1 (10 cm), eşik 3 cm. Rampa: yok. Kapı genişliği: 76 cm. Otomatik kapı: hayır, kapı ağır. Kapı önünde 148 cm düz alan var (Aralık 2026 ölçümü)."
-KTU-EEMBM,EEM/BM Kuzeybatı Girişi (Zemin Kat),40.9932133,39.7749636,hayır,hayır,"Zemin kat. Basamak: kapıda 0, eşik yok. Kapı genişliği: 89 cm, iç kapı 84 cm. Otomatik kapı: hayır. Asansöre en yakın giriş. Kapıya gelen yollar merdivenli; yanlarındaki rampaların eğimi %23 ile %53 arasında (Aralık 2026 ölçümü)."
+KTU-EEMBM,EEM/BM Ana Giriş (Zemin Kat),40.9930420,39.7755420,evet,hayır,"Kat: Zemin kat
+Basamak: 1 basamak (15,5 cm)
+Rampa: Yok
+Kapı: 88 cm, ağır
+Uyarı: Kapıya gelen bütün yollarda merdiven var."
+KTU-EEMBM,EEM/BM İkincil Giriş (1. Kat),40.9925190,39.7748010,hayır,hayır,"Kat: 1. kat
+Basamak: 15 basamak (aşağı, 15,5 cm)
+Rampa: Yok
+Kapı: 60 cm
+Uyarı: Kapı önünde kenarları 6 ve 13 cm yüksek mazgal var."
+KTU-EEMBM,EEM/BM Yan Giriş (-1. Kat),40.9930822,39.7757438,hayır,hayır,"Kat: -1. kat (mescitler bu katta)
+Basamak: Yok, eşik 3,5 cm
+Rampa: Yok
+Kapı: 81 cm
+Uyarı: Üst katlara yalnızca merdivenle çıkılıyor."
+KTU-EEMBM,EEM/BM Güneydoğu Girişi (D Kapısı Tarafı),40.9922714,39.7758293,hayır,hayır,"Kat: Zemin katın yarım kat altı
+Basamak: 6 basamak (15 cm)
+Rampa: Yok
+Kapı: 79 cm, ağır
+Uyarı: Öğrenci kartıyla girilemiyor."
+KTU-EEMBM,EEM/BM Batı Girişi (1. Kat),40.9929632,39.7746565,hayır,hayır,"Kat: 1. kat
+Basamak: 1 basamak (10 cm), eşik 3 cm
+Rampa: Yok
+Kapı: 76 cm, ağır, önünde 148 cm düz alan
+Uyarı: Kapıya gelen yolda 14 cm yüksek bordür var, basamaksız yol yok."
+KTU-EEMBM,EEM/BM Kuzeybatı Girişi (Zemin Kat),40.9932133,39.7749636,hayır,hayır,"Kat: Zemin kat
+Basamak: Kapıda yok
+Rampa: Gelen yollarda, çok dik
+Kapı: 89 cm, iç kapı 84 cm
+Not: Asansöre en yakın giriş.
+Uyarı: Kapıya gelen yollar merdivenli, yanlarındaki rampalar çok dik (%23–%53)."

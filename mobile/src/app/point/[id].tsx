@@ -22,8 +22,10 @@ import { SampleDataNotice } from '@/components/SampleDataNotice';
 import { StatusBadge } from '@/components/StatusBadge';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { StateMessage } from '@/components/StateMessage';
+import { INDOOR_POINT_TYPES } from '@/config/route-targets';
 import i18n from '@/i18n';
 import { useGuardedPush } from '@/navigation/useGuardedPush';
+import { formatNumber } from '@/points/distance';
 import { errorMessageKey } from '@/points/errors';
 import { formatCreatedDate } from '@/points/format';
 import { usePointDetail } from '@/points/hooks';
@@ -79,12 +81,14 @@ function pointRouteName(point: PointDetailRow, t: TFunction): string {
 }
 
 // İçerik kayar; eylemler altta sabit kalır (Figma B3). Birincil eylem "Buraya rota": hedef
-// seçimi atlanır, doğrudan başlangıç seçimine gidilir (hedef adı tür etiketidir).
+// seçimi atlanır, doğrudan başlangıç seçimine gidilir (hedef adı tür etiketidir). Bina içi türlerde
+// düğmenin yerinde neden olmadığını ve ne yapılacağını söyleyen not durur.
 function PointActions({ point }: { point: PointDetailRow }) {
   const { t } = useTranslation();
   const router = useRouter();
   const push = useGuardedPush();
   const { height } = useWindowDimensions();
+  const indoor = INDOOR_POINT_TYPES.includes(point.type);
   const showOnMap = () =>
     router.navigate({
       pathname: '/',
@@ -112,7 +116,10 @@ function PointActions({ point }: { point: PointDetailRow }) {
         style={{ maxHeight: height * ACTIONS_MAX_HEIGHT_RATIO }}
         contentContainerStyle={styles.actionsContent}
       >
-        {point.status !== 'rejected' ? (
+        {point.status !== 'rejected' && indoor ? (
+          <InfoStrip text={t('points.detail.indoorNoRoute')} testID="indoor-no-route" />
+        ) : null}
+        {point.status !== 'rejected' && !indoor ? (
           <FormButton
             variant="primary"
             label={t('route.entry.toHere')}
@@ -144,56 +151,68 @@ function PointDetailContent({
   const firstRowRef = useFocusOnMount(focusOnMount);
   const none = t('points.detail.notSpecified');
   const created = formatCreatedDate(point.created_at, i18n.language);
+  // Girişin eğimi olmaz; genişlik kapınındır.
+  const isEntrance = point.type === 'entrance';
   return (
     <>
       <ScrollView contentContainerStyle={styles.content} testID="point-detail">
         <SampleDataNotice />
         <PointPhotoGallery photos={point.photos} />
-        <DetailRow
-          rowRef={firstRowRef}
-          label={t('points.detail.type')}
-          value={t(`points.type.${point.type}`)}
-        />
         {/* Durum her zaman yazı + şekille verilir (renk tek başına bilgi taşımaz). */}
         {point.status === 'rejected' ? (
-          <DetailRow label={t('points.detail.status')} value={t(`points.status.${point.status}`)} />
+          <DetailRow
+            rowRef={firstRowRef}
+            label={t('points.detail.status')}
+            value={t(`points.status.${point.status}`)}
+            spokenValue={t('points.a11yLabel', {
+              type: t(`points.type.${point.type}`),
+              name: t(`points.status.${point.status}`),
+            })}
+          />
         ) : (
           <StatusBadge
+            ref={firstRowRef}
             status={point.status}
             text={t(`points.detail.statusBadge.${point.status}`)}
+            a11yLabel={t('points.a11yLabel', {
+              type: t(`points.type.${point.type}`),
+              name: t(`points.detail.statusBadge.${point.status}`),
+            })}
           />
         )}
         {point.status === 'pending' ? (
           <InfoStrip text={t('points.detail.pendingNotice')} testID="pending-notice" />
         ) : null}
-        {created ? <DetailRow label={t('points.detail.createdAt')} value={created} /> : null}
         <DetailRow label={t('points.detail.description')} value={point.description} />
+        {isEntrance ? null : (
+          <DetailRow
+            label={t('points.detail.slope')}
+            value={
+              point.slope_pct === null
+                ? none
+                : t('points.detail.slopeValue', { value: formatNumber(point.slope_pct) })
+            }
+            spokenValue={
+              point.slope_pct === null
+                ? undefined
+                : t('points.detail.slopeValueA11y', { value: formatNumber(point.slope_pct) })
+            }
+          />
+        )}
         <DetailRow
-          label={t('points.detail.slope')}
-          value={
-            point.slope_pct === null
-              ? none
-              : t('points.detail.slopeValue', { value: point.slope_pct })
-          }
-          spokenValue={
-            point.slope_pct === null
-              ? undefined
-              : t('points.detail.slopeValueA11y', { value: point.slope_pct })
-          }
-        />
-        <DetailRow
-          label={t('points.detail.width')}
+          label={t(isEntrance ? 'points.detail.doorWidth' : 'points.detail.width')}
           value={
             point.width_cm === null
               ? none
-              : t('points.detail.widthValue', { value: point.width_cm })
+              : t('points.detail.widthValue', { value: formatNumber(point.width_cm) })
           }
           spokenValue={
             point.width_cm === null
               ? undefined
-              : t('points.detail.widthValueA11y', { value: point.width_cm })
+              : t('points.detail.widthValueA11y', { value: formatNumber(point.width_cm) })
           }
         />
+        {created ? <DetailRow label={t('points.detail.createdAt')} value={created} /> : null}
         {/* Oylama yok (Dönem 2); sayılar yalnızca salt okunur bilgi. */}
         <DetailRow label={t('points.detail.approvals')} value={String(point.approve_count)} />
         <DetailRow label={t('points.detail.rejections')} value={String(point.reject_count)} />

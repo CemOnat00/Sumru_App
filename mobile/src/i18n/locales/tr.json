@@ -35,7 +35,8 @@
       "ramp": "Rampa",
       "elevator": "Asansör",
       "accessible_wc": "Engelli WC",
-      "accessible_parking": "Engelli otopark"
+      "accessible_parking": "Engelli otopark",
+      "entrance": "Giriş"
     },
     "status": {
       "pending": "Onay bekliyor",
@@ -44,6 +45,7 @@
     },
     "a11yLabel": "{{type}}, {{name}}",
     "a11yLabelPending": "{{label}}, onay bekliyor",
+    "a11yLabelSelected": "{{label}}, seçili nokta",
     "list": {
       "title": "Kampüsteki noktalar",
       "open": "Listede gör",
@@ -55,7 +57,7 @@
       "sortedByDistance": "Yakından uzağa sıralı",
       "sortedByType": "Türe göre sıralı"
     },
-    "empty": "Bu alanda henüz nokta yok",
+    "empty": "Kampüste henüz kayıtlı nokta yok",
     "loading": "Noktalar yükleniyor",
     "distance": {
       "meters": "{{meters}} m",
@@ -67,12 +69,12 @@
       "title": "Nokta ayrıntısı",
       "loading": "Nokta ayrıntısı yükleniyor",
       "notFound": "Bu nokta bulunamadı veya görüntüleme izniniz yok.",
-      "type": "Tür",
       "status": "Durum",
       "description": "Açıklama",
       "slope": "Eğim",
       "slopeValue": "%{{value}}",
       "width": "Genişlik",
+      "doorWidth": "Kapı genişliği",
       "widthValue": "{{value}} cm",
       "notSpecified": "Belirtilmemiş",
       "approvals": "Onay oyu",
@@ -91,6 +93,7 @@
       "photoError": "Fotoğraf yüklenemedi",
       "photoErrorLabel": "Fotoğraf {{index}} / {{total}}, yüklenemedi",
       "noPhotos": "Henüz fotoğraf yok",
+      "indoorNoRoute": "Bu nokta için rota verilemiyor. Bina içindeyse hedef olarak binayı seçin.",
       "showOnMap": "Haritada göster",
       "showOnMapHint": "Ana haritaya döner ve haritayı bu noktaya ortalar",
       "loginPrompt": "Yeni nokta eklemek için giriş yapın.",
@@ -127,6 +130,7 @@
         "title": "Nokta nerede?",
         "instruction": "Haritayı kaydırarak iğneyi noktanın tam üstüne getirin ya da bulunduğunuz yeri kullanın.",
         "mapLabel": "Konum seçme haritası. Haritayı kaydırarak iğneyi noktanın üstüne getirin.",
+        "pointsLoadFailed": "Kayıtlı noktalar yüklenemedi. Konumu yine seçebilirsiniz.",
         "expand": "Genişlet",
         "collapse": "Daralt",
         "useCurrent": "Bulunduğum yeri kullan",
@@ -169,7 +173,7 @@
             "subtitle": "Tekerlekli sandalyeyle girilebilen tuvalet"
           },
           "accessible_parking": {
-            "label": "Engelli parkı",
+            "label": "Engelli otopark",
             "subtitle": "İşaretli engelli park yeri"
           }
         }
@@ -378,6 +382,12 @@
     "camera": "Sumru, eklediğiniz erişilebilirlik noktasının fotoğrafını çekmek için kameranıza erişir.",
     "photos": "Sumru, eklediğiniz erişilebilirlik noktasına fotoğraf seçmek için fotoğraf galerinize erişir."
   },
+  "notFound": {
+    "title": "Sayfa bulunamadı",
+    "body": "Bu bağlantı açılamadı. Haritadan devam edebilirsiniz.",
+    "backToMap": "Haritaya dön",
+    "backToMapHint": "Ana harita ekranını açar"
+  },
   "common": {
     "back": "Geri",
     "backHint": "Önceki ekrana döner",
@@ -460,7 +470,8 @@
       "arriveEntrance": "Hedefe ulaştınız: {{destination}}, {{entrance}}.",
       "arriveEntranceAccess": "Hedefe ulaştınız: {{destination}}, {{entrance}} ({{access}})."
     },
-    "noAccessibleEntrance": "Bu binanın kayıtlı basamaksız girişi yok. Rota girişe yakın bir yerde bitebilir; kapıda basamak olabilir.",
+    "noAccessibleEntrance": "Bu binaya basamaksız, uygun bir yol kayıtlı değil. Basamak kapıda, gelen yolda ya da içeride olabilir.",
+    "noAccessibleEntranceInfo": "Bu binaya basamaksız, uygun bir yol kayıtlı değil. Basamak kapıda, gelen yolda ya da içeride olabilir; girişlerin ayrıntısına bakın.",
     "stairsWarning": "Uyarı: bu bölüm merdiven içerir.",
     "roadWithName": "{{name}} ({{type}})",
     "roadWithNameA11y": "{{name}}, {{type}}",
@@ -528,7 +539,8 @@
       "changeHint": "Profil ekranını açar; seçiminizi buradan değiştirebilirsiniz",
       "a11y": "Rota profili: {{name}}",
       "changeA11y": "Profili değiştir",
-      "unsupported": "Seçtiğiniz profil henüz rota için desteklenmiyor; merdivensiz rota gösteriliyor."
+      "selected": "Seçtiğiniz profil: {{name}}",
+      "unsupported": "Bu profil henüz hazır değil. Merdivensiz rota hesaplanır."
     },
     "kind": {
       "building": "Bina",
@@ -559,7 +571,7 @@
       "clear": "Aramayı temizle",
       "clearHint": "Arama kutusunu boşaltır ve tüm hedefleri gösterir",
       "results": "{{count}} sonuç",
-      "noResults": "\"{{query}}\" için sonuç yok. Aramayı temizleyin ya da listeden bir hedef seçin.",
+      "noResults": "\"{{query}}\" için sonuç yok. Başka bir ad deneyin ya da aramayı temizleyin.",
       "empty": "Seçilebilecek hedef yok.",
       "sectionBuildings": "Binalar",
       "sectionPlaces": "Yerler",
@@ -609,6 +621,8 @@
       "changeStartHint": "Başlangıç seçimine döner",
       "changeDestination": "Hedefi değiştir",
       "changeDestinationHint": "Hedef listesine döner",
+      "chooseDestination": "Hedef seç",
+      "chooseDestinationHint": "Hedef listesini açar",
       "noRouteTitle": "Erişilebilir rota bulunamadı",
       "errorTitle": "Rota hesaplanamadı",
       "alreadyThere": "Zaten hedefin yanındasınız.",
@@ -641,5 +655,27 @@
       "ramp": "Girişe rampayla ulaşılır.",
       "elevator": "Girişe asansörle ulaşılır."
     }
+  },
+  "buildingInfo": {
+    "title": "Bina bilgisi",
+    "openHint": "Binanın girişlerini, asansörünü ve engelli tuvaletini gösterir",
+    "entrances": "Girişler",
+    "noEntrances": "Bu bina için kayıtlı giriş yok.",
+    "allEntrances": "Tüm girişler ({{count}})",
+    "showAllHint": "Kalan girişleri gösterir",
+    "showLessHint": "İlk üç girişten sonrasını gizler",
+    "noDetails": "Ayrıntı kaydı yok.",
+    "elevator": "Asansör",
+    "wc": "Engelli WC",
+    "noElevator": "Bu bina için kayıtlı asansör yok.",
+    "noWc": "Bu bina için kayıtlı engelli WC yok.",
+    "loading": "Bina bilgisi yükleniyor",
+    "loadError": "Bina bilgisi yüklenemedi.",
+    "unsupported": "Bu bina için bilgi sayfası yok.",
+    "fewerEntrances": "Daha az giriş göster",
+    "pointsLoading": "Asansör ve engelli WC bilgisi yükleniyor",
+    "pointsError": "Asansör ve engelli WC bilgisi yüklenemedi.",
+    "pointsRetryHint": "Asansör ve engelli WC bilgisini yeniden yükler",
+    "loaded": "Bina bilgisi yüklendi"
   }
 }

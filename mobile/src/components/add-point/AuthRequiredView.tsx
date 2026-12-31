@@ -19,7 +19,7 @@ export function AuthRequiredView({ onLogin, onCancel }: AuthRequiredViewProps) {
   const headingRef = useFocusOnMount();
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-      <ScreenHeader title={t('points.add.title')} mode="close" bordered autoFocus={false} />
+      <ScreenHeader title={t('points.add.title')} mode="close" autoFocus={false} />
       <ScrollView contentContainerStyle={styles.content}>
         <MaterialIcon name="person" size={56} color={colors.icon.primary} />
         <Text

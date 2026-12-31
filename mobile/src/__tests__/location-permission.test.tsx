@@ -26,6 +26,7 @@ jest.mock('expo-router', () => ({
     replace: mockReplace,
     canGoBack: () => mockCanGoBack,
   }),
+  useFocusEffect: jest.fn(),
   useLocalSearchParams: () => ({}),
 }));
 

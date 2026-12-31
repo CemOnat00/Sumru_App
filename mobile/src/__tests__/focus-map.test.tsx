@@ -13,6 +13,7 @@ import { createWrapper } from '@/test/query-wrapper';
 let mockSearchParams: Record<string, string> = {};
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: jest.fn() }),
+  useFocusEffect: jest.fn(),
   useLocalSearchParams: () => mockSearchParams,
 }));
 jest.mock('@/points/api', () => ({ fetchPointsInBbox: jest.fn(async () => []) }));

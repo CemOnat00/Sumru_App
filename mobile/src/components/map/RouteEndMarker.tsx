@@ -10,7 +10,8 @@ const FREEZE_DELAY_MS = 500;
 const CENTER_ANCHOR = { x: 0.5, y: 0.5 };
 const DARK = colors.bg.inverse;
 const LIGHT = colors.border.onMap;
-const SIZE = 28;
+export const ROUTE_END_MARKER_SIZE = 28;
+const SIZE = ROUTE_END_MARKER_SIZE;
 
 interface RouteEndMarkerProps {
   coordinate: MapCoordinate;

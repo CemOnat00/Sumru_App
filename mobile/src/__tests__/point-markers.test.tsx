@@ -1,5 +1,5 @@
 import { act, isHiddenFromAccessibility, render, screen } from '@testing-library/react-native';
-import { Dimensions } from 'react-native';
+import { Dimensions, StyleSheet } from 'react-native';
 
 import { SumruMap } from '@/components/map';
 import type { MapMarkerData, MapMarkerKind } from '@/components/map';
@@ -8,7 +8,13 @@ import tr from '@/i18n/locales/tr.json';
 // Not: react-native-maps taklittir; şekil, ikon ve etiketin cihazda görünümü ve TalkBack/
 // VoiceOver'ın işaretçi etiketini okuması doğrulanmadı.
 
-const KINDS: MapMarkerKind[] = ['ramp', 'elevator', 'accessible_wc', 'accessible_parking'];
+const KINDS: MapMarkerKind[] = [
+  'ramp',
+  'elevator',
+  'accessible_wc',
+  'accessible_parking',
+  'entrance',
+];
 
 const HIDDEN = { includeHiddenElements: true };
 
@@ -45,6 +51,7 @@ describe('nokta işaretçileri', () => {
       elevator: 'Asansör',
       accessible_wc: 'Engelli WC',
       accessible_parking: 'Engelli otopark',
+      entrance: 'Giriş',
     });
   });
 
@@ -142,6 +149,28 @@ describe('nokta işaretçileri', () => {
       jest.useRealTimers();
     }
   });
+
+  it.each([false, true])(
+    'şekil 32 pt, dokunma alanı ve seçili çerçeve 44 pt (seçili: %s)',
+    async (selected) => {
+      await render(
+        <SumruMap
+          accessibilityLabel="harita"
+          markers={[marker('ramp')]}
+          focusedMarkerId={selected ? 'ramp' : undefined}
+        />,
+      );
+      const box = screen.getByTestId(
+        selected ? 'point-marker-selected' : 'marker-touch-box',
+        HIDDEN,
+      );
+      expect(StyleSheet.flatten(box.props.style)).toMatchObject({ width: 44, height: 44 });
+      const svg = box.queryAll((n) => n.props.vbWidth === 44 || n.props.viewBox === '0 0 44 44')[0];
+      expect(StyleSheet.flatten(svg.props.style)).toMatchObject({ width: 32, height: 32 });
+      const [label] = screen.getAllByText(tr.points.type.ramp, HIDDEN);
+      expect(StyleSheet.flatten(label.props.style).fontSize).toBe(12);
+    },
+  );
 
   it('120 noktayı çizer', async () => {
     const markers: MapMarkerData[] = Array.from({ length: 120 }, (_, i) => ({

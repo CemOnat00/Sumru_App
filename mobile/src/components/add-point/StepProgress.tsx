@@ -32,7 +32,7 @@ export function StepProgress({
       accessible
       accessibilityRole="progressbar"
       accessibilityLabel={a11yLabel}
-      accessibilityValue={{ min: 1, max: total, now: current }}
+      accessibilityValue={{ min: 0, max: total, now: current }}
       style={styles.container}
       testID={testID}
     >

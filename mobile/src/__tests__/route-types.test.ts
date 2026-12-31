@@ -97,6 +97,15 @@ describe('fixture içerikleri', () => {
     expect(r.written_steps[0].instruction_params.destination).toBe('Hedef noktası');
   });
 
+  it('yer fixture: EEM/BM ana girişi saha ölçümündeki ad ve erişilebilirlikle', () => {
+    const main = places.entrances.find((e) => e.id === 'fixture-entrance-KTU-EEMBM-1');
+    expect(main).toMatchObject({
+      label: 'EEM/BM Ana Giriş (Zemin Kat)',
+      is_main: true,
+      is_accessible: false,
+    });
+  });
+
   it('yer fixture: tüm girişler fixture binasına bağlı', () => {
     expect(places.buildings.length).toBeGreaterThan(0);
     const ids = new Set(places.buildings.map((b) => b.id));

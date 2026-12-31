@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { FOCUS_DELAY_MS, focusNode } from '@/a11y/focus';
 import { ActionButton } from '@/components/ActionButton';
 import { FocusPressable } from '@/components/FocusPressable';
+import { FormButton } from '@/components/FormButton';
 import { MaterialIcon } from '@/components/icons/MaterialIcon';
 import { LiveStatus } from '@/components/route/LiveStatus';
 import { RouteProfileLine } from '@/components/route/RouteProfileLine';
@@ -13,6 +14,7 @@ import { RouteFixtureBanner } from '@/components/route/RouteFixtureBanner';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { StateMessage } from '@/components/StateMessage';
 import { useGuardedPush } from '@/navigation/useGuardedPush';
+import { BUILDING_INFO_CODES } from '@/config/building-info';
 import { useProfile } from '@/profile/ProfileProvider';
 import { useDebounced } from '@/points/hooks';
 import { errorMessageKey } from '@/points/errors';
@@ -28,11 +30,14 @@ const INPUT_MAX_FONT_SCALE = 2;
 const INPUT_LINE_RATIO = 1.3;
 const INPUT_PAD_V = space[2];
 
-/** Yazı ölçeğiyle büyüyen kutu: sabit yükseklik büyük yazıda metni keserdi. */
+/**
+ * Yazı ölçeğiyle büyüyen kutu: sabit yükseklik büyük yazıda metni keserdi. lineHeight verilmez:
+ * RN onu yazı ölçeğiyle kendisi de büyütür, metin kutunun altına kayıp kırpılıyordu.
+ */
 function searchInputMetrics(fontScale: number) {
   const scale = Math.min(Math.max(fontScale, 1), INPUT_MAX_FONT_SCALE);
-  const lineHeight = Math.ceil(INPUT_FONT_SIZE * scale * INPUT_LINE_RATIO);
-  return { lineHeight, minHeight: Math.max(48, lineHeight + INPUT_PAD_V * 2) };
+  const textHeight = Math.ceil(INPUT_FONT_SIZE * scale * INPUT_LINE_RATIO);
+  return { minHeight: Math.max(48, textHeight + INPUT_PAD_V * 2) };
 }
 
 function kindLabel(place: Place, t: (k: string) => string): string {
@@ -114,6 +119,7 @@ export default function RouteDestinationScreen() {
       <StateMessage
         text={t(errorMessageKey(destinations.error))}
         focusOnMount={retried}
+        flush
         testID="destination-error"
       >
         <ActionButton
@@ -135,6 +141,7 @@ export default function RouteDestinationScreen() {
             ? t('route.destination.noResults', { query: debounced.trim() })
             : t('route.destination.empty')
         }
+        flush
         testID="destination-empty"
       >
         {searching ? (
@@ -155,23 +162,39 @@ export default function RouteDestinationScreen() {
         </Text>
         {g.items.map((p) => {
           const kind = kindLabel(p, t);
+          const infoCode =
+            p.kind === 'building' && p.buildingCode && BUILDING_INFO_CODES.includes(p.buildingCode)
+              ? p.buildingCode
+              : null;
           return (
-            <FocusPressable
-              key={p.id}
-              accessibilityRole="button"
-              accessibilityLabel={t('route.destination.itemLabel', { name: p.name, kind })}
-              onPress={() => choose(p)}
-              style={styles.row}
-              testID={`destination-item-${p.id}`}
-            >
-              <View style={styles.rowText}>
-                <HighlightedName name={p.name} query={debounced} />
-                <Text maxFontSizeMultiplier={2} style={styles.rowKind}>
-                  {kind}
-                </Text>
-              </View>
-              <MaterialIcon name="chevron_right" size={24} color={colors.icon.primary} />
-            </FocusPressable>
+            // Düğme satırın kardeşidir: iç içe dokunma alanı yok.
+            <View key={p.id} style={infoCode ? styles.withAction : null}>
+              <FocusPressable
+                accessibilityRole="button"
+                accessibilityLabel={t('route.destination.itemLabel', { name: p.name, kind })}
+                onPress={() => choose(p)}
+                style={[styles.row, infoCode ? styles.rowWithAction : null]}
+                testID={`destination-item-${p.id}`}
+              >
+                <View style={styles.rowText}>
+                  <HighlightedName name={p.name} query={debounced} />
+                  <Text maxFontSizeMultiplier={2} style={styles.rowKind}>
+                    {kind}
+                  </Text>
+                </View>
+                <MaterialIcon name="chevron_right" size={24} color={colors.icon.primary} />
+              </FocusPressable>
+              {infoCode ? (
+                <FormButton
+                  variant="text"
+                  label={t('buildingInfo.title')}
+                  accessibilityLabel={`${t('buildingInfo.title')}, ${p.name}`}
+                  hint={t('buildingInfo.openHint')}
+                  onPress={() => push({ pathname: '/building/[code]', params: { code: infoCode } })}
+                  testID={`destination-info-${p.id}`}
+                />
+              ) : null}
+            </View>
           );
         })}
       </View>
@@ -260,6 +283,9 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: colors.border.subtle,
   },
+  // Ayraç, satır + "Bina bilgisi" düğmesi grubunun altındadır.
+  withAction: { borderBottomWidth: 1, borderBottomColor: colors.border.subtle },
+  rowWithAction: { borderBottomWidth: 0 },
   rowText: { flex: 1 },
   rowName: { ...typography.label, fontSize: 16, color: colors.text.primary },
   match: { fontWeight: '800', textDecorationLine: 'underline' },

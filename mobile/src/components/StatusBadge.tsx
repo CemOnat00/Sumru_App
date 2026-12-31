@@ -1,4 +1,4 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { type HostInstance, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line, Path } from 'react-native-svg';
 
 import { colors, radius, space, stroke } from '@/theme/tokens';
@@ -68,11 +68,23 @@ function StatusShape({ status }: { status: BadgeStatus }) {
   );
 }
 
-export function StatusBadge({ status, text }: { status: BadgeStatus; text: string }) {
+export function StatusBadge({
+  status,
+  text,
+  a11yLabel,
+  ref,
+}: {
+  status: BadgeStatus;
+  text: string;
+  /** Ekran okuyucu görünen metinden fazlasını söylesin diye (ör. nokta türü). */
+  a11yLabel?: string;
+  ref?: React.Ref<HostInstance>;
+}) {
   return (
     <View
+      ref={ref}
       accessible
-      accessibilityLabel={text}
+      accessibilityLabel={a11yLabel ?? text}
       style={[styles.badge, status === 'pending' ? styles.pending : null]}
       testID={`status-badge-${status}`}
     >

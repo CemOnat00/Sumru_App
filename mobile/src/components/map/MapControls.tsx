@@ -15,6 +15,8 @@ interface MapControlsProps {
    * accessibilityState.disabled kullanılmaz: ekran okuyucu düğmeyi pasif sanıp dokunulamaz bulurdu.
    */
   locateAvailable: boolean;
+  /** Alçak haritada düğmeler yan yana dizilir; dikey yığın haritadan taşardı. */
+  horizontal?: boolean;
 }
 
 interface ControlButtonProps {
@@ -42,10 +44,20 @@ function ControlButton({ icon, label, hint, unavailable, onPress, testID }: Cont
 }
 
 // Haritanın hareketsiz alternatifleri (WCAG 2.5.1): yakınlaştır, uzaklaştır, konumuma git.
-export function MapControls({ onZoomIn, onZoomOut, onLocate, locateAvailable }: MapControlsProps) {
+export function MapControls({
+  onZoomIn,
+  onZoomOut,
+  onLocate,
+  locateAvailable,
+  horizontal = false,
+}: MapControlsProps) {
   const { t } = useTranslation();
   return (
-    <View style={styles.stack} pointerEvents="box-none">
+    <View
+      style={[styles.stack, horizontal ? styles.row : null]}
+      pointerEvents="box-none"
+      testID="map-controls"
+    >
       <ControlButton
         icon="add"
         label={t('map.controls.zoomIn')}
@@ -72,6 +84,7 @@ export function MapControls({ onZoomIn, onZoomOut, onLocate, locateAvailable }: 
 
 const styles = StyleSheet.create({
   stack: { gap: space[2], alignItems: 'flex-end', marginBottom: space[2] },
+  row: { flexDirection: 'row' },
   button: {
     width: size.mapControl,
     height: size.mapControl,

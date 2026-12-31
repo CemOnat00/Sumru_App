@@ -34,7 +34,8 @@ export type IconName =
   | 'photo_camera'
   | 'map'
   | 'keyboard_arrow_up'
-  | 'keyboard_arrow_down';
+  | 'keyboard_arrow_down'
+  | 'door_front';
 
 export const ICON_PATHS: Record<IconName, string> = {
   // Apache-2.0, Google LLC: accessible_forward
@@ -116,4 +117,7 @@ export const ICON_PATHS: Record<IconName, string> = {
   keyboard_arrow_up: 'M480-528 296-344l-56-56 240-240 240 240-56 56-184-184Z',
   // Apache-2.0, Google LLC: keyboard_arrow_down
   keyboard_arrow_down: 'M480-344 240-584l56-56 184 184 184-184 56 56-240 240Z',
+  // Apache-2.0, Google LLC: door_front
+  door_front:
+    'M120-120v-80h80v-560q0-33 23.5-56.5T280-840h400q33 0 56.5 23.5T760-760v560h80v80H120Zm560-80v-560H280v560h400ZM560-440q17 0 28.5-11.5T600-480q0-17-11.5-28.5T560-520q-17 0-28.5 11.5T520-480q0 17 11.5 28.5T560-440ZM280-760v560-560Z',
 };

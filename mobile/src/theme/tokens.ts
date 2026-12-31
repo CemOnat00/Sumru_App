@@ -7,6 +7,8 @@ export const colors = {
     elevator: '#4527a0',
     wc: '#ad1457',
     parking: '#1f4e8c',
+    // Beyaz ikonla 8,9:1; tasarımda yok, giriş işaretiyle eklendi.
+    entrance: '#5d4037',
   },
   text: {
     primary: '#121a2b',
@@ -52,6 +54,8 @@ export const colors = {
     inverse: '#121a2b',
     selected: '#e3ecf9',
     muted: '#f3f4f8',
+    // Harita üstünde durum çubuğu (saat/pil) arkası; yarı saydam beyaz.
+    statusScrim: 'rgba(255, 255, 255, 0.8)',
   },
 } as const;
 
@@ -86,6 +90,8 @@ export const typography = {
   // Gövde 16/22 400
   body: { fontSize: 16, lineHeight: 22, fontWeight: '400' },
   label: { fontSize: 15, lineHeight: 20, fontWeight: '600' },
+  // Harita işaretçisi etiketi 12/16 600
+  mapLabel: { fontSize: 12, lineHeight: 16, fontWeight: '600' },
   // Not 14/18 400
   note: { fontSize: 14, lineHeight: 18, fontWeight: '400' },
 } as const;

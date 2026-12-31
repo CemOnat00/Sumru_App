@@ -1,18 +1,21 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import * as Location from 'expo-location';
-import { AccessibilityInfo, Dimensions, Platform } from 'react-native';
+import { AccessibilityInfo, Dimensions, Platform, StyleSheet } from 'react-native';
 
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import HomeScreen from '@/app/index';
 import { ANNOUNCE_DELAY_MS } from '@/a11y/announce';
 import tr from '@/i18n/locales/tr.json';
 import { fetchPointsInBbox } from '@/points/api';
 import { SAMPLE_POINT_ROWS } from '@/points/sample-points';
 import { createWrapper } from '@/test/query-wrapper';
+import { colors } from '@/theme/tokens';
 
 const mockPush = jest.fn();
 let mockSearchParams: Record<string, string> = {};
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush }),
+  useFocusEffect: jest.fn(),
   useLocalSearchParams: () => mockSearchParams,
 }));
 jest.mock('@/points/api', () => ({ fetchPointsInBbox: jest.fn() }));
@@ -67,6 +70,24 @@ beforeEach(() => {
 afterEach(() => jest.restoreAllMocks());
 
 describe('HomeScreen', () => {
+  it('durum çubuğu şeridi güvenli alan yüksekliğinde; dokunmayı engellemez, okuyucudan gizli', async () => {
+    await render(
+      <SafeAreaInsetsContext.Provider value={{ top: 47, bottom: 34, left: 0, right: 0 }}>
+        <HomeScreen />
+      </SafeAreaInsetsContext.Provider>,
+      { wrapper: createWrapper() },
+    );
+
+    const scrim = await screen.findByTestId('home-status-scrim', { includeHiddenElements: true });
+    expect(StyleSheet.flatten(scrim.props.style)).toMatchObject({
+      height: 47,
+      backgroundColor: colors.bg.statusScrim,
+    });
+    expect(scrim.props.pointerEvents).toBe('none');
+    expect(scrim.props.accessibilityElementsHidden).toBe(true);
+    expect(scrim.props.importantForAccessibility).toBe('no-hide-descendants');
+  });
+
   it('başlığı başlık rolüyle ve çeviri dosyasındaki metinle gösterir', async () => {
     await render(<HomeScreen />, { wrapper: createWrapper() });
 
@@ -358,9 +379,7 @@ describe('HomeScreen', () => {
 
 describe('HomeScreen büyük yazı ve kart sırası (O1)', () => {
   const original = Dimensions.get('window');
-  const setFontScale = (fontScale: number) =>
-    Dimensions.set({ window: { ...original, fontScale }, screen: Dimensions.get('screen') });
-  afterEach(() => setFontScale(original.fontScale));
+  afterEach(() => Dimensions.set({ window: original, screen: Dimensions.get('screen') }));
 
   const maxHeightOf = () => {
     const scroll = findNode(screen.toJSON(), (n) => n.props.testID === 'home-overlay');
@@ -371,18 +390,86 @@ describe('HomeScreen büyük yazı ve kart sırası (O1)', () => {
     return (inner.props.style as { maxHeight: number }).maxHeight;
   };
 
-  it('fontScale 1,5 üstünde üst alan oranı 0,6; altında 0,4', async () => {
-    const height = Dimensions.get('window').height;
-    setFontScale(1);
-    fetchPoints.mockResolvedValue([...SAMPLE_POINT_ROWS]);
-    await render(<HomeScreen />, { wrapper: createWrapper() });
-    expect(maxHeightOf()).toBeCloseTo(height * 0.4);
-    await screen.unmount();
+  it.each([
+    { width: 402, height: 874, top: 62, bottom: 34, max: 538 },
+    { width: 375, height: 667, top: 20, bottom: 0, max: 407 },
+    // Çok kısa ekranda eski oran alt sınırdır.
+    { width: 320, height: 400, top: 20, bottom: 0, max: 160 },
+  ])(
+    '$width x $height: normal yazıda üst alan harita denetimlerine yer bırakacak kadar ($max pt)',
+    async ({ width, height, top, bottom, max }) => {
+      Dimensions.set({ window: { ...original, width, height, fontScale: 1 } });
+      await render(
+        <SafeAreaInsetsContext.Provider value={{ top, bottom, left: 0, right: 0 }}>
+          <HomeScreen />
+        </SafeAreaInsetsContext.Provider>,
+        { wrapper: createWrapper() },
+      );
+      expect(maxHeightOf()).toBeCloseTo(max);
+    },
+  );
 
-    setFontScale(2);
-    await render(<HomeScreen />, { wrapper: createWrapper() });
-    expect(maxHeightOf()).toBeCloseTo(height * 0.6);
-  });
+  it.each([
+    // Haritaya 260 pt ayrılır.
+    { width: 402, height: 874, top: 62, bottom: 34, max: 518 },
+    { width: 375, height: 667, top: 20, bottom: 0, max: 387 },
+    // Çok kısa ekranda oran (0,57) daha büyüktür.
+    { width: 320, height: 568, top: 20, bottom: 0, max: 323.76 },
+  ])(
+    'büyük yazıda $width x $height üst alan sınırı $max pt',
+    async ({ width, height, top, bottom, max }) => {
+      Dimensions.set({ window: { ...original, width, height, fontScale: 2 } });
+      await render(
+        <SafeAreaInsetsContext.Provider value={{ top, bottom, left: 0, right: 0 }}>
+          <HomeScreen />
+        </SafeAreaInsetsContext.Provider>,
+        { wrapper: createWrapper() },
+      );
+      expect(maxHeightOf()).toBeCloseTo(max);
+    },
+  );
+
+  it.each([
+    [1, { flex: 1 }],
+    [1.235, { flexGrow: 1, flexShrink: 1, flexBasis: 'auto' }],
+    [2, { flexGrow: 1, flexShrink: 1, flexBasis: 'auto' }],
+  ])(
+    'yazı ölçeği %s: düğme sırası sabit, eşik üstünde düğmeler doğal genişlikte sarılır',
+    async (fontScale, cellStyle) => {
+      Dimensions.set({ window: { ...original, width: 375, height: 667, fontScale } });
+      await render(<HomeScreen />, { wrapper: createWrapper() });
+
+      const ids = ['open-route', 'open-points-list', 'open-add-point', 'open-profile', 'open-auth'];
+      const order: string[] = [];
+      const walk = (n: unknown) => {
+        if (!n || typeof n === 'string') return;
+        const node = n as Json;
+        const id = node.props?.testID as string;
+        if (ids.includes(id)) order.push(id);
+        childNodes(node).forEach(walk);
+      };
+      walk(screen.toJSON());
+      expect(order).toEqual(ids);
+      for (const testID of ['home-actions-points', 'home-actions-account']) {
+        const row = screen.getByTestId(testID);
+        expect(row.props.pointerEvents).toBe('box-none');
+        expect(StyleSheet.flatten(row.props.style)).toMatchObject({
+          flexDirection: 'row',
+          flexWrap: 'wrap',
+          gap: 8,
+        });
+        for (const cell of row.children) {
+          if (typeof cell === 'string') continue;
+          expect(cell.props.pointerEvents).toBe('box-none');
+          expect(StyleSheet.flatten(cell.props.style)).toEqual(cellStyle);
+        }
+      }
+      // Yüzde genişlik doğal genişliği bozardı; düğme hücresine yayılır.
+      for (const id of ids.slice(1)) {
+        expect(StyleSheet.flatten(screen.getByTestId(id).props.style).width).toBeUndefined();
+      }
+    },
+  );
 
   it('hata kartı düğmelerden önce gelir', async () => {
     fetchPoints.mockRejectedValue(new Error('x'));

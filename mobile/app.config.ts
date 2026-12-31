@@ -18,7 +18,8 @@ const config: ExpoConfig = {
   scheme: 'sumru',
   orientation: 'portrait',
   icon: './assets/images/icon.png',
-  userInterfaceStyle: 'automatic',
+  // Uygulamanın koyu teması yok: koyu temalı telefonda açılış, klavye ve sistem pencereleri açık kalsın.
+  userInterfaceStyle: 'light',
   platforms: ['ios', 'android'],
   ios: {
     bundleIdentifier: 'com.sumru.app',
@@ -26,7 +27,8 @@ const config: ExpoConfig = {
   android: {
     package: 'com.sumru.app',
     adaptiveIcon: {
-      backgroundColor: '#FFFFFF',
+      // Simge zemini: tasarım token'ı bg.inverse ile aynı (src/theme/tokens.ts).
+      backgroundColor: '#121A2B',
       foregroundImage: './assets/images/android-icon-foreground.png',
       backgroundImage: './assets/images/android-icon-background.png',
       monochromeImage: './assets/images/android-icon-monochrome.png',
@@ -35,7 +37,28 @@ const config: ExpoConfig = {
   plugins: [
     'expo-router',
     'expo-localization',
+    // Açılış ekranı: beyaz zemin, ortada kuş. Ölçüler src/components/splash/bird.ts ile aynı olmalı.
+    [
+      'expo-splash-screen',
+      {
+        image: './assets/images/splash-icon.png',
+        imageWidth: 200,
+        resizeMode: 'contain',
+        backgroundColor: '#FFFFFF',
+      },
+    ],
     'expo-secure-store',
+    // Android sürüm derlemesinde R8, WorkDatabase_Impl kurucusunu siliyor ve uygulama açılışta çöküyor
+    // (react-native-maps -> androidx.work 2.9.1 -> Room 2.5.0; Room'un kendi kuralı kurucuyu saklamıyor).
+    // R8 açık kalır, yalnızca kurucu saklanır.
+    [
+      'expo-build-properties',
+      {
+        android: {
+          extraProguardRules: '-keep class * extends androidx.room.RoomDatabase { <init>(); }',
+        },
+      },
+    ],
     // Anahtarlar yalnızca bu eklentiye verilir (iOS: GMSServices + Google pod, Android: manifest meta-data);
     // bu nedenle eklenti props'u olarak yapılandırma çıktısında ve native dosyalarda görünür (bkz. dosya başı notu).
     // Map ID kullanılmaz.

@@ -1,7 +1,15 @@
 import * as Location from 'expo-location';
-import { useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import {
+  type LayoutChangeEvent,
+  ScrollView,
+  type ScrollViewInstance,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ActionButton } from '@/components/ActionButton';
@@ -19,14 +27,16 @@ import { SampleDataNotice } from '@/components/SampleDataNotice';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { StatusBanner } from '@/components/StatusBanner';
 import { LARGE_FONT_SCALE, LOCATION_NUDGE_STEP_M } from '@/config/add-point';
-import { isWithinCampusBbox } from '@/config/campus';
+import { CAMPUS_BBOX, isWithinCampusBbox } from '@/config/campus';
 import { DEFAULT_REGION } from '@/config/default-region';
 import {
   checkForegroundLocationStatus,
   openAppSettings,
 } from '@/location/useForegroundLocationStatus';
 import { useGuardedPush } from '@/navigation/useGuardedPush';
+import { usePointsInFixedBbox } from '@/points/hooks';
 import { offsetCoordinate, type NudgeDirection } from '@/points/nudge';
+import { toMapMarkers } from '@/points/to-map-markers';
 import { colors, minTarget, radius, size, space, stroke, typography } from '@/theme/tokens';
 
 interface LocationStepProps {
@@ -36,6 +46,11 @@ interface LocationStepProps {
   onClose: () => void;
   announce: (message: string) => void;
 }
+
+// İğne merkezin 62 pt üstüne uzanır: harita bundan kısa olmamalı. Bu yüksekliğin altında ya da
+// büyük yazıda yakınlaştırma düğmeleri yan yana dizilir (alt alan haritadan taşmasın).
+const MAP_MIN_HEIGHT = 160;
+const COMPACT_MAP_HEIGHT = 240;
 
 const NUDGES: readonly NudgeDirection[] = ['north', 'south', 'east', 'west'];
 
@@ -58,14 +73,53 @@ export function LocationStep({
   const push = useGuardedPush();
   const mapRef = useRef<SumruMapHandle>(null);
 
+  // Aynı nokta ikinci kez eklenmesin diye mevcut noktalar gösterilir. Liste ekranıyla aynı sabit
+  // kampüs sorgusu: harita kayınca yeni istek gitmez.
+  const points = usePointsInFixedBbox(CAMPUS_BBOX);
+  const markers = useMemo(() => toMapMarkers(points.data ?? []), [points.data]);
+  const pointsLoadFailed = points.isError && points.data === undefined;
+
   // Büyük yazıda alt sayfa genişlemiş açılır; "Bu konumu seç" altbilgide sabit olduğu için
   // kaydırmadan görünür.
-  const [sheetExpanded, setSheetExpanded] = useState(fontScale > LARGE_FONT_SCALE);
+  const largeText = fontScale > LARGE_FONT_SCALE;
+  const [sheetExpanded, setSheetExpanded] = useState(largeText);
+  const [mapHeight, setMapHeight] = useState(0);
+  const compactMap = largeText || (mapHeight > 0 && mapHeight < COMPACT_MAP_HEIGHT);
+  const handleMapLayout = (e: LayoutChangeEvent) => setMapHeight(e.nativeEvent.layout.height);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [locating, setLocating] = useState(false);
   const [nudgeStatus, setNudgeStatus] = useState<{ text: string; tick: number } | null>(null);
 
+  // Uyarı, basılan düğmeden uzakta ve görünmeyen yerde kalmasın: kaydırılan içerik ona götürülür.
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const noticeY = useRef(0);
+  const scrollPending = useRef(false);
+  // Sarmalayıcı uyarıyla birlikte yerleşti mi (noticeY geçerli mi).
+  const noticeLaidOut = useRef(false);
+  const scrollToNotice = () => {
+    scrollPending.current = false;
+    scrollRef.current?.scrollTo({ y: noticeY.current, animated: false });
+  };
+  // Uyarı zaten yerleşikken yenisi gelirse (ör. aynı uyarı ikinci kez) onLayout gelmez.
+  useEffect(() => {
+    if (!notice) noticeLaidOut.current = false;
+    else if (noticeLaidOut.current) scrollToNotice();
+  }, [notice]);
+  // İlk görünüşte konum ancak yerleşimden sonra bilinir: kaydırma burada yapılır.
+  const handleNoticeLayout = (e: LayoutChangeEvent) => {
+    noticeY.current = e.nativeEvent.layout.y;
+    noticeLaidOut.current = notice !== null;
+    if (notice && scrollPending.current) scrollToNotice();
+  };
+
+  // Kalkan uyarı için bekleyen kaydırma da düşer: sonraki içerik değişimi listeyi zıplatmasın.
+  const clearNotice = () => {
+    scrollPending.current = false;
+    setNotice(null);
+  };
+
   const showNotice = (message: string, showSettings = false) => {
+    scrollPending.current = true;
     setNotice({ message, showSettings });
     announce(message);
   };
@@ -73,13 +127,13 @@ export function LocationStep({
   const handleRegionChange = (region: MapRegion) => {
     // Koordinat metni her harita hareketinde duyurulmaz (canlı bölge değildir).
     onCoordinateChange({ latitude: region.latitude, longitude: region.longitude });
-    setNotice(null);
+    clearNotice();
   };
 
   const handleUseCurrentLocation = async () => {
     if (locating) return;
     setLocating(true);
-    setNotice(null);
+    clearNotice();
     try {
       // route/start ile aynı ayrım: sorulmamış izin F3 ön ekranına, red ve kapalı servis Ayarlar'a.
       const status = await checkForegroundLocationStatus();
@@ -114,7 +168,7 @@ export function LocationStep({
     const next = offsetCoordinate(coordinate, direction, LOCATION_NUDGE_STEP_M);
     onCoordinateChange(next);
     mapRef.current?.animateTo(next);
-    setNotice(null);
+    clearNotice();
     setNudgeStatus((prev) => ({
       text: t('points.add.location.nudged', {
         direction: t(`points.add.location.direction${capitalize(direction)}`),
@@ -129,7 +183,7 @@ export function LocationStep({
       showNotice(t('points.add.location.outsideCampus'));
       return;
     }
-    setNotice(null);
+    clearNotice();
     onSelect();
   };
 
@@ -137,16 +191,44 @@ export function LocationStep({
     ? t('points.add.location.collapse')
     : t('points.add.location.expand');
 
+  // Büyük yazıda altbilgide yalnızca "Bu konumu seç" sabit kalır; bu düğme içerikle kayar.
+  const useCurrentButton = (
+    <ActionButton
+      variant="secondary"
+      fullWidth
+      icon="my_location"
+      busy={locating}
+      label={t('points.add.location.useCurrent')}
+      hint={t('points.add.location.useCurrentHint')}
+      onPress={() => void handleUseCurrentLocation()}
+      testID="add-point-use-current"
+    />
+  );
+
+  // Hep bağlı: Android canlı bölgesi sonradan gelen metni okusun. iOS duyurusu showNotice'ta.
+  const noticeBanner = (
+    <View
+      // Uyarı yokken akış dışında: içerik aralığına boşluk eklemez.
+      style={notice ? null : styles.noticeEmpty}
+      onLayout={handleNoticeLayout}
+      testID="add-point-notice-area"
+    >
+      <StatusBanner
+        variant="warning"
+        message={notice?.message ?? null}
+        actionLabel={notice?.showSettings ? t('map.location.openSettings') : undefined}
+        actionHint={notice?.showSettings ? t('map.location.openSettingsHint') : undefined}
+        onAction={notice?.showSettings ? () => void openAppSettings() : undefined}
+        actionTestID="add-point-open-settings"
+        testID="add-point-location-notice"
+      />
+    </View>
+  );
+
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-      <ScreenHeader
-        title={t('points.add.title')}
-        mode="close"
-        onBack={onClose}
-        bordered
-        autoFocus={false}
-      />
-      <View style={styles.mapContainer}>
+      <ScreenHeader title={t('points.add.title')} mode="close" onBack={onClose} autoFocus={false} />
+      <View style={styles.mapContainer} onLayout={handleMapLayout} testID="add-point-map-area">
         <SumruMap
           ref={mapRef}
           accessibilityLabel={t('points.add.location.mapLabel')}
@@ -156,9 +238,16 @@ export function LocationStep({
             longitude: coordinate.longitude,
           }}
           onRegionChange={handleRegionChange}
+          // onMarkerPress bilerek yok: işaretçi yalnızca bilgi verir, formdan çıkarmaz.
+          markers={markers}
           testID="add-point-map"
+          atScreenBottom={false}
         >
-          <View style={styles.zoomControls} pointerEvents="box-none">
+          <View
+            style={[styles.zoomControls, compactMap ? styles.zoomControlsRow : null]}
+            pointerEvents="box-none"
+            testID="add-point-zoom-controls"
+          >
             <FocusPressable
               accessibilityRole="button"
               accessibilityLabel={t('map.controls.zoomIn')}
@@ -219,7 +308,12 @@ export function LocationStep({
             />
           </FocusPressable>
         </View>
-        <ScrollView contentContainerStyle={styles.sheetContent} style={styles.sheetScroll}>
+        <ScrollView
+          ref={scrollRef}
+          contentContainerStyle={styles.sheetContent}
+          style={styles.sheetScroll}
+          testID="add-point-sheet-scroll"
+        >
           <StepProgress
             current={1}
             total={4}
@@ -227,41 +321,40 @@ export function LocationStep({
             testID="add-point-step-1"
           />
           <SampleDataNotice text={t('points.add.sampleData.notice')} />
+          {/* Boş harita "burada nokta yok" sanılmasın. */}
+          <StatusBanner
+            variant="warning"
+            message={pointsLoadFailed ? t('points.add.location.pointsLoadFailed') : null}
+            announceTick={0}
+            testID="add-point-points-notice"
+          />
           <Text maxFontSizeMultiplier={2} style={styles.bodyText}>
             {t('points.add.location.instruction')}
           </Text>
-          <Text maxFontSizeMultiplier={2} style={styles.coordNote} testID="add-point-coords">
-            {t('points.add.location.coordinates', {
-              lat: coordinate.latitude.toFixed(5),
-              lng: coordinate.longitude.toFixed(5),
-            })}
-          </Text>
-          {/* Hep bağlı: Android canlı bölgesi sonradan gelen metni okusun. iOS duyurusu showNotice'ta. */}
-          <StatusBanner
-            variant="warning"
-            message={notice?.message ?? null}
-            actionLabel={notice?.showSettings ? t('map.location.openSettings') : undefined}
-            actionHint={notice?.showSettings ? t('map.location.openSettingsHint') : undefined}
-            onAction={notice?.showSettings ? () => void openAppSettings() : undefined}
-            actionTestID="add-point-open-settings"
-            testID="add-point-location-notice"
-          />
+          {largeText ? null : noticeBanner}
           <View accessibilityRole="toolbar" style={styles.nudgeGroup}>
             <Text maxFontSizeMultiplier={2} style={styles.nudgeTitle}>
               {t('points.add.location.nudgeTitle')}
             </Text>
             <View style={styles.nudgeRow}>
               {NUDGES.map((direction) => (
-                <ActionButton
+                <View
                   key={direction}
-                  variant="secondary"
-                  label={t(`points.add.location.nudge${capitalize(direction)}`, {
-                    meters: LOCATION_NUDGE_STEP_M,
-                  })}
-                  hint={t('points.add.location.nudgeHint', { meters: LOCATION_NUDGE_STEP_M })}
-                  onPress={() => handleNudge(direction)}
-                  testID={`add-point-nudge-${direction}`}
-                />
+                  style={largeText ? styles.nudgeFull : styles.nudgeHalf}
+                  testID={`add-point-nudge-cell-${direction}`}
+                >
+                  <ActionButton
+                    variant="secondary"
+                    fullWidth
+                    compact
+                    label={t(`points.add.location.nudge${capitalize(direction)}`, {
+                      meters: LOCATION_NUDGE_STEP_M,
+                    })}
+                    hint={t('points.add.location.nudgeHint', { meters: LOCATION_NUDGE_STEP_M })}
+                    onPress={() => handleNudge(direction)}
+                    testID={`add-point-nudge-${direction}`}
+                  />
+                </View>
               ))}
             </View>
             <LiveText
@@ -270,18 +363,18 @@ export function LocationStep({
               testID="add-point-nudge-status"
             />
           </View>
+          <Text maxFontSizeMultiplier={2} style={styles.coordNote} testID="add-point-coords">
+            {t('points.add.location.coordinates', {
+              lat: coordinate.latitude.toFixed(5),
+              lng: coordinate.longitude.toFixed(5),
+            })}
+          </Text>
+          {/* Büyük yazıda uyarı, onu doğuran düğmenin hemen üstünde. */}
+          {largeText ? noticeBanner : null}
+          {largeText ? useCurrentButton : null}
         </ScrollView>
         <View style={styles.sheetFooter}>
-          <ActionButton
-            variant="secondary"
-            fullWidth
-            icon="my_location"
-            busy={locating}
-            label={t('points.add.location.useCurrent')}
-            hint={t('points.add.location.useCurrentHint')}
-            onPress={() => void handleUseCurrentLocation()}
-            testID="add-point-use-current"
-          />
+          {largeText ? null : useCurrentButton}
           <ActionButton
             variant="primary"
             fullWidth
@@ -307,12 +400,18 @@ const styles = StyleSheet.create({
   },
   mapContainer: {
     flex: 1,
+    minHeight: MAP_MIN_HEIGHT,
     position: 'relative',
+    // Denetimler haritadan taşıp başlığın üstüne binmesin.
+    overflow: 'hidden',
   },
   zoomControls: {
     gap: space[2],
     alignItems: 'flex-end',
     marginBottom: space[2],
+  },
+  zoomControlsRow: {
+    flexDirection: 'row',
   },
   zoomBtn: {
     width: size.mapControl,
@@ -353,7 +452,10 @@ const styles = StyleSheet.create({
     borderTopRightRadius: radius.lg,
     borderTopWidth: stroke.default,
     borderTopColor: colors.border.subtle,
-    maxHeight: '55%',
+    // 402x874'te iki ince ayar satırı da sabit alt alanın üstünde en az 8 pt boşlukla görünür.
+    maxHeight: '58%',
+    // Harita en küçük yüksekliğini korurken alt sayfa küçülür (içeriği kaydırılır).
+    flexShrink: 1,
   },
   bottomSheetExpanded: {
     maxHeight: '78%',
@@ -400,9 +502,11 @@ const styles = StyleSheet.create({
   sheetContent: {
     paddingHorizontal: space[4],
     paddingBottom: space[3],
-    gap: space[3],
+    // Küçük aralık: daraltılmış sayfada ilk ince ayar satırı tam görünsün.
+    gap: space[2],
   },
   sheetFooter: {
+    flexShrink: 0,
     gap: space[2],
     paddingHorizontal: space[4],
     paddingTop: space[2],
@@ -431,4 +535,8 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: space[2],
   },
+  // İki eşit sütun: taban %45 olunca satıra iki hücre sığar ve kalan yeri paylaşır.
+  nudgeHalf: { flexBasis: '45%', flexGrow: 1 },
+  nudgeFull: { width: '100%' },
+  noticeEmpty: { position: 'absolute' },
 });

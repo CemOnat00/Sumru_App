@@ -1,6 +1,8 @@
 import type { ExpoConfig } from 'expo/config';
 
+import { STAGE } from '@/components/splash/bird';
 import tr from '@/i18n/locales/tr.json';
+import { colors } from '@/theme/tokens';
 
 type PluginEntry = string | [string, Record<string, unknown>];
 
@@ -57,9 +59,25 @@ describe('app.config', () => {
     expect(JSON.stringify(config.extra)).not.toContain('android-test');
   });
 
+  it('koyu tema yok: arayüz stili açık', () => {
+    expect(loadConfig({}).userInterfaceStyle).toBe('light');
+  });
+
   it('expo-secure-store eklentisi kayıtlıdır', () => {
     const config = loadConfig({});
     expect(config.plugins).toContain('expo-secure-store');
+  });
+
+  it('Android sürüm derlemesinde Room kurucusu saklanır ve R8 kapatılmaz', () => {
+    const { android } = pluginOptions(loadConfig({}), 'expo-build-properties') as {
+      android: Record<string, unknown>;
+    };
+
+    expect(android.extraProguardRules).toContain(
+      '-keep class * extends androidx.room.RoomDatabase { <init>(); }',
+    );
+    expect(android.enableMinifyInReleaseBuilds).not.toBe(false);
+    expect(android.enableProguardInReleaseBuilds).not.toBe(false);
   });
 
   it('konum eklentisinde arka plan ve her zaman izinleri kapalıdır ve izin metni tr.json kaynaklıdır', () => {
@@ -95,6 +113,64 @@ describe('app.config', () => {
     // Gerçek eklenti, boş anahtarla kayıt aşamasında hata vermez.
     const withMaps = jest.requireActual('react-native-maps/app.plugin').default;
     expect(() => withMaps({ name: 'Sumru', slug: 'sumru' }, options)).not.toThrow();
+  });
+});
+
+// Projede @types/node yok; yalnızca gereken yüzey tiplenir. Yollar mobile/ köküne göredir (jest oradan çalışır).
+type PngFile = { readUInt32BE(offset: number): number; readUInt8(offset: number): number };
+const { readFileSync } = jest.requireActual<{ readFileSync(path: string): PngFile }>('fs');
+
+// PNG başlığı (IHDR): genişlik, yükseklik ve renk türü (2 = RGB, 6 = RGBA).
+function pngHeader(path: string) {
+  const file = readFileSync(path);
+  return {
+    width: file.readUInt32BE(16),
+    height: file.readUInt32BE(20),
+    hasAlpha: file.readUInt8(25) === 6,
+  };
+}
+
+describe('uygulama simgesi', () => {
+  const config = loadConfig({});
+  const adaptive = config.android?.adaptiveIcon;
+
+  it('iOS simgesi 1024×1024 ve saydamlıksızdır (App Store saydam simgeyi reddeder)', () => {
+    expect(pngHeader(config.icon as string)).toEqual({
+      width: 1024,
+      height: 1024,
+      hasAlpha: false,
+    });
+  });
+
+  it('Android katmanları 1024×1024; sembol katmanları saydam, zemin dolu', () => {
+    const size = { width: 1024, height: 1024 };
+    expect(pngHeader(adaptive?.foregroundImage as string)).toEqual({ ...size, hasAlpha: true });
+    expect(pngHeader(adaptive?.monochromeImage as string)).toEqual({ ...size, hasAlpha: true });
+    expect(pngHeader(adaptive?.backgroundImage as string)).toEqual({ ...size, hasAlpha: false });
+  });
+
+  it('Android zemin rengi uygulamanın koyu rengiyle (bg.inverse) aynıdır', () => {
+    expect(adaptive?.backgroundColor?.toLowerCase()).toBe(colors.bg.inverse);
+  });
+});
+
+describe('açılış ekranı', () => {
+  it('beyaz zeminde 200 genişlikte kuş gösterir ve görsel saydamdır', () => {
+    const options = pluginOptions(loadConfig({}), 'expo-splash-screen');
+
+    expect(options).toEqual({
+      image: './assets/images/splash-icon.png',
+      imageWidth: STAGE,
+      resizeMode: 'contain',
+      backgroundColor: '#FFFFFF',
+    });
+    expect(STAGE).toBe(200);
+    expect((options.backgroundColor as string).toLowerCase()).toBe(colors.bg.surface);
+    expect(pngHeader(options.image as string)).toEqual({
+      width: 1024,
+      height: 1024,
+      hasAlpha: true,
+    });
   });
 });
 

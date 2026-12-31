@@ -21,7 +21,8 @@ export interface MapEdgePadding {
 }
 
 /** Nokta türü; değerler API sözleşmesindeki nokta türleriyle aynıdır. */
-export type MapMarkerKind = 'ramp' | 'elevator' | 'accessible_wc' | 'accessible_parking';
+export type MapMarkerKind =
+  'ramp' | 'elevator' | 'accessible_wc' | 'accessible_parking' | 'entrance';
 
 /** Reddedilen noktalar haritaya verilmez. */
 export type MapMarkerStatus = 'approved' | 'pending';
@@ -49,6 +50,12 @@ export interface SumruMapHandle {
    * görünüm bu değere indirilir. Harita hazır olmadan çağrılırsa hedef bekler, hazır olunca uygulanır.
    */
   animateTo: (coordinate: MapCoordinate, options?: { maxDelta?: number }) => void;
+  /**
+   * Haritayı animasyonsuz olarak koordinatların hepsine sığdırır; görünür alan `minDelta`dan
+   * (derece) dar olmaz. Harita hazır olmadan çağrılırsa bekler. Harita boyutu değişince yeni
+   * boyutla yeniden uygulanır; araya giren parmak hareketi, animateTo veya yakınlaştırma iptal eder.
+   */
+  fitTo: (coordinates: readonly MapCoordinate[], options: { minDelta: number }) => void;
 }
 
 /** Rota çizgisi: çizgi + başlangıç/bitiş işaretçileri; harita çizgiye otomatik sığar. */
@@ -62,8 +69,9 @@ export interface MapRouteLine {
 
 export interface SumruMapProps {
   /**
-   * Haritanın açıklaması (çeviri dosyasından gelmeli). Haritadan önce gelen, görünür kısa bir
-   * `accessible` öğede hem gösterilir hem okunur; MapView'a verilmez, işaretçiler erişilebilir kalır.
+   * Haritanın açıklaması (çeviri dosyasından gelmeli). Haritadan önce gelen, görünür içeriği
+   * olmayan bir `accessible` öğede yalnızca ekran okuyucuya verilir; MapView'a verilmez,
+   * işaretçiler erişilebilir kalır.
    */
   accessibilityLabel: string;
   accessibilityHint?: string;
@@ -89,10 +97,26 @@ export interface SumruMapProps {
    * bitirdiğinde çağrılır.
    */
   onRegionChange?: (region: MapRegion) => void;
+  /** Kullanıcı haritayı parmakla kaydırdığında/yakınlaştırdığında (hareket bitince). */
+  onUserGesture?: () => void;
+  /** Kullanıcı parmakla harita hareketine başladığında (hareket sürerken). */
+  onUserGestureStart?: () => void;
+  /**
+   * Harita ekranın alt kenarına değiyor mu; değiyorsa alt denetimler ve atıf güvenli alan payı
+   * alır. Varsayılan: true.
+   */
+  atScreenBottom?: boolean;
+  /**
+   * Bu id'li işaretçi diğerlerinin üstünde, koyu dış çerçeveyle çizilir; ekran okuyucu
+   * etiketine "seçili nokta" eklenir.
+   */
+  focusedMarkerId?: string;
   /** Bir işaretçiye dokunulduğunda (veya ekran okuyucuyla etkinleştirildiğinde) id ile çağrılır. */
   onMarkerPress?: (id: string) => void;
   /** Haritanın sağ altında, atıfın üstünde dizilen denetimler (ör. MapControls). */
   children?: ReactNode;
+  /** Denetimler yan yana diziliyse true: sığdırma sağda düğme sırası kadar, altta yalnızca atıf için yer bırakır. */
+  controlsInRow?: boolean;
   ref?: Ref<SumruMapHandle>;
   testID?: string;
 }

@@ -72,12 +72,24 @@ BEGIN
       WHERE x.building_id = b.id AND x.label = 'EEM/BM Ana Giriş (Zemin Kat)'
     );
 
+  -- İkincil girişin adındaki kat OSM'den geliyordu; binada 1. kattır (katlar: -1, zemin, 1, 2).
+  UPDATE public.building_entrances e
+  SET label = 'EEM/BM İkincil Giriş (1. Kat)', updated_at = NOW()
+  FROM public.buildings b
+  WHERE b.id = e.building_id
+    AND b.code = 'KTU-EEMBM'
+    AND e.label = 'EEM/BM İkincil Giriş (3. Kat)'
+    AND NOT EXISTS (
+      SELECT 1 FROM public.building_entrances x
+      WHERE x.building_id = b.id AND x.label = 'EEM/BM İkincil Giriş (1. Kat)'
+    );
+
   FOR v_ent IN
     SELECT * FROM (VALUES
       ('KTU-REK',   'Rektörlük Ana Giriş (Ön Merdiven)',                    39.7707182, 40.9978019, TRUE,  FALSE, 'Ön cephe ana girişi; saha ölçüm gününde GPS ve basamak sayısı kesinleştirilecek.'),
       ('KTU-REK',   'Rektörlük Erişilebilir Giriş (Rampa Aksı)',            39.7706800, 40.9977600, FALSE, TRUE,  'Rampa/yan giriş aksı; sahada GPS, rampa eğimi (%) ve kapı genişliği (cm) doğrulanacak.'),
       ('KTU-EEMBM', 'EEM/BM Ana Giriş (Zemin Kat)',                         39.7755420, 40.9930420, TRUE,  FALSE, 'OSM node/6847330114 (entrance=main, level=0). OSM wheelchair=yes diyor; Aralık 2026 ölçümünde kapı önünde 15,5 cm basamak bulundu, basamaksız erişim yok.'),
-      ('KTU-EEMBM', 'EEM/BM İkincil Giriş (3. Kat)',                        39.7748010, 40.9925190, FALSE, FALSE, 'OSM node/13992616467 (entrance=secondary, level=3, wheelchair=no).'),
+      ('KTU-EEMBM', 'EEM/BM İkincil Giriş (1. Kat)',                        39.7748010, 40.9925190, FALSE, FALSE, 'OSM node/13992616467 (entrance=secondary, level=3, wheelchair=no). Binada 1. kat.'),
       ('KTU-KUT',   'Kütüphane Ana Giriş (Ön Merdivenler)',                 39.7719712, 40.9981240, TRUE,  FALSE, 'Ön merdivenli ana giriş; graf analizinde ham düğüm merdiven segmentine bağlanıyor.'),
       ('KTU-KUT',   'Kütüphane Erişilebilir Giriş (Merdivensiz Aks)',       39.7719100, 40.9980500, FALSE, TRUE,  'Merdivensiz yan/rampa giriş aksı; sahada kesin GPS, rampa eğimi ve zemin durumu ölçülecek.'),
       ('KTU-FRB',   'Farabi Hastanesi Acil Giriş',                          39.7683230, 40.9932840, TRUE,  TRUE,  'OSM node/11375344750 (Acil Giriş); sahada kaldırım rampası ve geçiş genişliği doğrulanacak.'),

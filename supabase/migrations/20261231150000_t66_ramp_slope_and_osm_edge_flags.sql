@@ -243,14 +243,16 @@ BEGIN
   WHERE campus_id = p_campus_id
     AND accessibility_point_id IS NOT NULL;
 
-  -- Yalnızca onaylı, dış mekân (`type = 'ramp'`) VE eğimi ölçülmüş (`slope_pct IS NOT NULL`)
-  -- rampalar geçiş olarak eklenir; eğimi bilinmeyen rampalara güvenilip merdiven açılmaz.
+  -- Yalnızca onaylı, dış mekân (`type = 'ramp'`), `affects_routing = TRUE` VE eğimi ölçülmüş
+  -- (`slope_pct IS NOT NULL`) rampalar geçiş olarak eklenir; hem `affects_routing = FALSE`
+  -- rampalar (T-59) hem de eğimi bilinmeyen rampalar merdiven açmaz.
   FOR v_ap IN
     SELECT id, type, location, description, slope_pct::double precision AS slope_pct, width_cm::double precision AS width_cm
     FROM public.accessibility_points
     WHERE campus_id = p_campus_id
       AND status = 'approved'
       AND type = 'ramp'
+      AND affects_routing
       AND slope_pct IS NOT NULL
     ORDER BY created_at, id
   LOOP

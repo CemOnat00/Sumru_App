@@ -1,5 +1,7 @@
+import { BUILDING_INFO_CODES } from '@/config/building-info';
 import { CAMPUS_SLUG } from '@/config/campus';
 import { isFixtureSource } from '@/config/data-source';
+import { INDOOR_POI_CATEGORIES } from '@/config/route-targets';
 import { getSupabase } from '@/lib/supabase';
 import { haversineMeters } from '@/points/distance';
 
@@ -108,7 +110,12 @@ const isGatePoi = (p: PoiRow) => p.category === 'other' && !p.building_id;
 
 const codeMap = (data: PlacesData) => new Map(data.buildings.map((b) => [b.id, b.code]));
 
-// Hedef listesi: binalar + POI'ler.
+// Ad karşılaştırma: boşluk ve büyük-küçük harf farkı önemsiz (Türkçe İ/I).
+const nameKey = (name: string) => name.trim().replace(/\s+/g, ' ').toLocaleLowerCase('tr-TR');
+
+// Hedef listesi: binalar + POI'ler. Listedeki bağlı binasıyla aynı adı taşıyan POI (ör. binanın
+// "academic" kaydı) aynı hedefi iki kez göstereceği için alınmaz. Bina içi kayıt (engelli WC) da
+// alınmaz: rota ona değil, binaya verilir.
 export function toDestinations(
   data: PlacesData,
   profile: RouteProfile = 'hareket_kisitli',
@@ -116,7 +123,13 @@ export function toDestinations(
   const codeOf = codeMap(data);
   const allowed = data.destinationBuildingIds ? new Set(data.destinationBuildingIds) : null;
   const buildings = data.buildings.filter((b) => !allowed || allowed.has(b.id));
-  const pois = data.pois.filter((p) => !allowed || (p.building_id && allowed.has(p.building_id)));
+  const listed = new Map(buildings.map((b) => [b.id, nameKey(b.name)]));
+  const pois = data.pois.filter(
+    (p) =>
+      (!allowed || (p.building_id && allowed.has(p.building_id))) &&
+      !(p.building_id && listed.get(p.building_id) === nameKey(p.name)) &&
+      !(p.building_id && INDOOR_POI_CATEGORIES.includes(p.category)),
+  );
   return [
     ...buildings.map((b) => buildingPlace(data, b, profile)),
     ...pois.map((p) => poiPlace(p, codeOf)),
@@ -136,6 +149,14 @@ export function lacksAccessibleEntrance(
   profile: RouteProfile,
 ): boolean {
   if (profile !== 'hareket_kisitli') return false;
+  return buildingIdsAt(data, destination).some((id) => {
+    const own = data.entrances.filter((e) => e.building_id === id);
+    return own.length > 0 && !own.some((e) => e.is_accessible === true);
+  });
+}
+
+// Hedefin ait olduğu binalar: koddan ve koordinattan.
+function buildingIdsAt(data: PlacesData, destination: Place): string[] {
   const here = { latitude: destination.lat, longitude: destination.lng };
   const atDestination = (p: { lat: number; lng: number }) =>
     haversineMeters(here, { latitude: p.lat, longitude: p.lng }) < SAME_PLACE_M;
@@ -149,10 +170,21 @@ export function lacksAccessibleEntrance(
     ...data.entrances.filter(atDestination).map((e) => e.building_id),
     ...data.pois.filter(atDestination).map((p) => p.building_id),
   ]);
-  return [...ids].some((id) => {
-    const own = data.entrances.filter((e) => e.building_id === id);
-    return own.length > 0 && !own.some((e) => e.is_accessible === true);
-  });
+  return [...ids].filter((id): id is string => Boolean(id));
+}
+
+// Hedefin bilgi sayfası olan bina kodu; yoksa null. Yer verisi yoksa yalnızca hedefin kendi kodu.
+export function buildingInfoCode(
+  data: PlacesData | undefined,
+  destination: Place | null,
+): string | null {
+  if (!destination) return null;
+  const ids = data ? buildingIdsAt(data, destination) : [];
+  const codes = [
+    destination.buildingCode,
+    ...(data?.buildings.filter((b) => ids.includes(b.id)).map((b) => b.code) ?? []),
+  ];
+  return codes.find((c): c is string => Boolean(c) && BUILDING_INFO_CODES.includes(c!)) ?? null;
 }
 
 // Başlangıç adayı olan POI kategorileri (C2 "Durak" ve "Otopark" grupları).

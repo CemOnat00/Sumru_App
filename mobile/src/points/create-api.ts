@@ -19,7 +19,7 @@ import {
   toCreateApiError,
 } from './errors';
 import type {
-  AccessibilityPointType,
+  UserPointType,
   AttachedPhotoRow,
   BboxPointRow,
   CreatedPointRow,
@@ -109,7 +109,7 @@ function client() {
 
 // api_contract.md §3.1 — check_nearby_points (RPC)
 export async function checkNearbyPoints(params: {
-  type: AccessibilityPointType;
+  type: UserPointType;
   lat: number;
   lng: number;
   radiusM?: number;

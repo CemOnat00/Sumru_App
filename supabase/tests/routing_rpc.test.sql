@@ -620,6 +620,21 @@ BEGIN
     RAISE EXCEPTION 'FAIL [9d]: rejected ramp edge must be removed from routing.outdoor_edges';
   END IF;
 
+  -- 9d2 [T-59]: affects_routing = FALSE olan onaylı ve uygun rampa merdiveni geçilebilir YAPMAMALI
+  UPDATE public.accessibility_points SET status = 'approved', affects_routing = FALSE WHERE id = v_ramp_id;
+
+  v_res_rejected := public.calculate_route_between_buildings('test-routing-fixture', 'TST-A', 'TST-B', 'hareket_kisitli');
+  IF (v_res_rejected->'summary'->>'total_distance_m')::numeric <> 200.0
+     OR EXISTS (SELECT 1 FROM routing.outdoor_edges WHERE accessibility_point_id = v_ramp_id) THEN
+    RAISE EXCEPTION 'FAIL [9d2]: affects_routing=false ramp must NOT create a bypass edge';
+  END IF;
+
+  UPDATE public.accessibility_points SET affects_routing = TRUE WHERE id = v_ramp_id;
+  IF NOT EXISTS (SELECT 1 FROM routing.outdoor_edges WHERE accessibility_point_id = v_ramp_id) THEN
+    RAISE EXCEPTION 'FAIL [9d2]: affects_routing=true must restore the bypass edge';
+  END IF;
+  UPDATE public.accessibility_points SET status = 'rejected' WHERE id = v_ramp_id;
+
   -- 9e [T-107]: Bina içi onaylı asansör (type='elevator') dışarıdaki merdiveni geçilebilir YAPMAMALI
   INSERT INTO public.accessibility_points (campus_id, type, location, description, status)
   VALUES (

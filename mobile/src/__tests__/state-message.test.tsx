@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react-native';
-import { Platform, Text } from 'react-native';
+import { Platform, StyleSheet, Text } from 'react-native';
 
 import { LiveStatus } from '@/components/route/LiveStatus';
 import { StateMessage } from '@/components/StateMessage';
@@ -18,6 +18,14 @@ describe('StateMessage (K1)', () => {
     const box = screen.getByTestId('m');
     expect(box.props.accessibilityLabel).toBeUndefined();
     expect(screen.getByText('çocuk')).toBeTruthy();
+  });
+
+  it('flush: dış boşluk yok; varsayılan 16', async () => {
+    await render(<StateMessage text="Mesaj" testID="m" />);
+    expect(StyleSheet.flatten(screen.getByTestId('m').props.style).margin).toBe(16);
+    await screen.unmount();
+    await render(<StateMessage text="Mesaj" flush testID="m" />);
+    expect(StyleSheet.flatten(screen.getByTestId('m').props.style).margin).toBe(0);
   });
 
   it('iOS: canlı bölge yok', async () => {

@@ -27,8 +27,10 @@ rotada `too_far_from_path` hatası verir. `building_code` ve `entrance_label` bo
 ## 2. EEM/BM girişleri → `entrances.csv`
 
 Bütün girişler: `label`, kapının tam önündeki `lat`/`lng`, `is_main`, `is_accessible`.
-`description` biçimi: `Kat. Basamak: N. Rampa: var/yok, eğim %X. Kapı genişliği: N cm. Otomatik kapı: evet/hayır.`
-Kayıtlı iki giriş (zemin kat ana, 3. kat ikincil) dosyada; yerinde doğrulayın.
+`description` biçimi: her bilgi ayrı satırda `Etiket: değer`; etiketler sırayla `Kat`, `Basamak`, `Rampa`,
+`Kapı`, gerekirse `Not` ve `Uyarı`. Bina bilgisi sayfası (T-110) bu satırları ayırarak gösterir. Asansör ve
+engelli WC açıklamaları (`points.csv`) tek satır kalır, haritada nokta adı olarak kullanılıyor.
+Kayıtlı iki giriş (zemin kat ana, 1. kat ikincil) dosyada; yerinde doğrulayın.
 Etiket değişirse eski satır güncellenmez, yeni giriş eklenir: mevcut etiketleri olduğu gibi
 bırakın ya da değişikliği Ali'ye bildirin.
 
@@ -55,6 +57,7 @@ EEM/BM çevresi ve başlangıç noktalarından binaya giden hat boyunca:
 | Asansör | `elevator` | `width_cm` (kapı) |
 | Engelli WC | `accessible_wc` | `width_cm` (kapı) |
 | Engelli park yeri | `accessible_parking` | |
+| Bina girişi | `entrance` | `width_cm` (kapı); koordinat `entrances.csv` ile aynı |
 
 Her satırda kısa `description` zorunlu (1–500 karakter).
 
@@ -78,10 +81,18 @@ eğimi %8'i geçen bölümler ve kapalı yollar işaretlenir. Bunlar bu CSV'lere
 - **Bina içi asansör T-107 düzeltmesi main'e ve canlıya geçmeden yüklenmemeli.** Eski eşitleme
   fonksiyonu asansörü dışarıdaki merdivenin geçişi sayıyor. Kampüs kapıları `other` kategorisinde
   olduğu için uygulamanın başlangıç listesinde henüz görünmez (liste `transit` ve `parking` alıyor).
+- Bina içi asansör ve engelli WC, zemin kat planı OSM bina şekline oturtularak yerleştirildi; kuzeybatı
+  rampası fotoğraftaki yerine, 6 basamağın duvar tarafına alındı. Sapma asansörde 3-4 m, ötekilerde 2 m kadar olabilir.
 - Kapı ve rampa koordinatları telefon GPS'i ya da haritadan; 5 m doğruluk hepsinde sağlanmadı.
-- **Makine kantini rampası bilerek girilmedi** (40.9935015, 39.7749291; %7, 164 cm). Eğimi uygun
-  olduğu için `sync_approved_accessibility_points` onu 13 m uzaktaki 10 basamaklı merdivenin
-  (kenar 204) geçişi sayar ve engelli rotasını yanlışlıkla açar.
+- **Makine kantini rampası `affects_routing=hayır` ile girildi.** Eğimi uygun olduğu için
+  `sync_approved_accessibility_points` bu değer olmadan onu 13 m uzaktaki 10 basamaklı merdivenin (kenar 204)
+  geçişi sayar ve engelli rotasını yanlışlıkla açar. Bu değer silinmemeli.
+- Girişler hem `entrances.csv`'de (rota ve bina sayfası) hem `points.csv`'de (`entrance`: harita, fotoğraf)
+  durur. Koordinatları birebir aynı kalmalı: rota ekranı "basamaksız yol yok" uyarısını koordinattan
+  bulur. Ölçü değişirse iki dosya birlikte güncellenir. Kantin girişi yalnızca `points.csv`'de (binası kayıtlı değil).
+- Fotoğraflar (31 Aralık): 9 rampaya 11, 7 girişe 8 fotoğraf bağlı; yüzler ve plakalar bulanık, konum bilgisi silinmiş.
+  Dosyalar canlıdaki `point-photos/saha/2026-12/` klasöründe, repoda değil. Yeni bir ortamda önce dosyalar
+  yüklenmeli; yoksa fotoğraf yerine hata görünür. Asansör ve engelli WC'nin fotoğrafı yok.
 - Katlı otoparktaki asansör çalışmadığı için girilmedi. Otoparkların hiçbirinde işaretli engelli
   park yeri görülmedi.
 

@@ -9,14 +9,14 @@ import { StepProgress } from '@/components/add-point/StepProgress';
 import { SampleDataNotice } from '@/components/SampleDataNotice';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { StatusBanner } from '@/components/StatusBanner';
-import type { AccessibilityPointType } from '@/points/types';
+import type { UserPointType } from '@/points/types';
 import { colors, space, stroke, typography } from '@/theme/tokens';
 
 interface TypeStepProps {
-  value: AccessibilityPointType | null;
-  onChange: (next: AccessibilityPointType) => void;
+  value: UserPointType | null;
+  onChange: (next: UserPointType) => void;
   onBack: () => void;
-  onContinue: (type: AccessibilityPointType) => void;
+  onContinue: (type: UserPointType) => void;
   announce: (message: string) => void;
 }
 
@@ -38,13 +38,7 @@ export function TypeStep({ value, onChange, onBack, onContinue, announce }: Type
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-      <ScreenHeader
-        title={t('points.add.title')}
-        mode="back"
-        onBack={onBack}
-        bordered
-        autoFocus={false}
-      />
+      <ScreenHeader title={t('points.add.title')} mode="back" onBack={onBack} autoFocus={false} />
       <ScrollView contentContainerStyle={styles.stepContent}>
         <StepProgress
           current={2}

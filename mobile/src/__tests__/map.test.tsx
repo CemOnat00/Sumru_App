@@ -150,6 +150,9 @@ describe('SumruMap', () => {
     const onRegionChange = jest.fn();
     await render(<SumruMap accessibilityLabel="harita" onRegionChange={onRegionChange} />);
 
+    await act(async () => {
+      screen.getByTestId('mock-map-view').props.onMapReady();
+    });
     const region = { latitude: 1, longitude: 2, latitudeDelta: 0.1, longitudeDelta: 0.2 };
     screen.getByTestId('mock-map-view').props.onRegionChangeComplete({ ...region, ekstra: 1 });
 
@@ -221,29 +224,28 @@ describe('SumruMap', () => {
     mapMock.fitToCoordinates.mockReset();
   });
 
-  it.each([
-    ['android', 2.625, 56 * 2.625],
-    ['ios', 3, 56],
-  ])('sığdırma kenar boşluğu: %s için %d yoğunlukta %d', async (os, density, expected) => {
-    const platform = jest.replaceProperty(Platform, 'OS', os as 'android' | 'ios');
-    const ratio = jest.spyOn(PixelRatio, 'get').mockReturnValue(density);
-    mapMock.fitToCoordinates.mockClear();
-    await render(
-      <SumruMap
-        accessibilityLabel="harita"
-        routeLine={{ coordinates: ROUTE, startLabel: 'a', endLabel: 'b' }}
-      />,
-    );
-    await act(async () => {
-      screen.getByTestId('mock-map-view').props.onMapReady();
-    });
-    expect(mapMock.fitToCoordinates).toHaveBeenCalledWith(ROUTE, {
-      edgePadding: { top: expected, right: expected, bottom: expected, left: expected },
-      animated: true,
-    });
-    ratio.mockRestore();
-    platform.restore();
-  });
+  it.each(['android', 'ios'])(
+    'sığdırma kenar boşluğu %s için yoğunlukla çarpılmaz (yerel taraf kendisi çarpar)',
+    async (os) => {
+      const platform = jest.replaceProperty(Platform, 'OS', os as 'android' | 'ios');
+      const ratio = jest.spyOn(PixelRatio, 'get').mockReturnValue(2.625);
+      await render(
+        <SumruMap
+          accessibilityLabel="harita"
+          routeLine={{ coordinates: ROUTE, startLabel: 'a', endLabel: 'b' }}
+        />,
+      );
+      await act(async () => {
+        screen.getByTestId('mock-map-view').props.onMapReady();
+      });
+      expect(mapMock.fitToCoordinates).toHaveBeenCalledWith(ROUTE, {
+        edgePadding: { top: 56, right: 56, bottom: 56, left: 56 },
+        animated: true,
+      });
+      ratio.mockRestore();
+      platform.restore();
+    },
+  );
 
   it('rota çizgisi değişince yeniden sığdırır; aynı çizgiyle yeniden render sığdırmaz', async () => {
     const line = { coordinates: ROUTE, startLabel: 'a', endLabel: 'b' };

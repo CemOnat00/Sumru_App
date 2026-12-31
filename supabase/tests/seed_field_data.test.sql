@@ -14,8 +14,8 @@ BEGIN
 
   SELECT e.description INTO v_label
   FROM public.building_entrances e JOIN public.buildings b ON b.id = e.building_id
-  WHERE b.code = 'KTU-EEMBM' AND e.label = 'EEM/BM İkincil Giriş (3. Kat)';
-  IF v_label NOT LIKE '3. kat.%' THEN
+  WHERE b.code = 'KTU-EEMBM' AND e.label = 'EEM/BM İkincil Giriş (1. Kat)';
+  IF v_label NOT LIKE E'Kat: 1. kat\nBasamak:%' THEN
     RAISE EXCEPTION 'Giriş açıklaması güncellenmedi: %', v_label;
   END IF;
 
@@ -41,6 +41,14 @@ BEGIN
   SELECT COUNT(*) INTO v_count FROM public.accessibility_points WHERE created_by IS NULL;
   IF v_count <> 4 THEN
     RAISE EXCEPTION 'Ekip noktası sayısı 4 olmalı, % bulundu', v_count;
+  END IF;
+
+  -- Fotoğraflar tekrar yüklemede çoğalmaz ve dosyadaki sırayla gösterilir.
+  SELECT string_agg(f.storage_path, ';' ORDER BY f.created_at) INTO v_label
+  FROM public.point_photos f JOIN public.accessibility_points p ON p.id = f.point_id
+  WHERE p.created_by IS NULL;
+  IF v_label IS DISTINCT FROM 'ornek/rampa-1.jpg;ornek/rampa-2.jpg' THEN
+    RAISE EXCEPTION 'Nokta fotoğrafları beklenen gibi değil: %', v_label;
   END IF;
 
   RAISE NOTICE 'seed_field_data.test.sql: PASS';

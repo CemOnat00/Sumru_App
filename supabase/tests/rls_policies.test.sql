@@ -421,6 +421,32 @@ BEGIN
   END IF;
   v_point_created := v_created.id;
 
+  -- 'entrance' türü yalnızca ekip verisidir: RPC de doğrudan INSERT de reddetmeli
+  v_blocked := FALSE;
+  BEGIN
+    PERFORM * FROM public.create_accessibility_point('entrance', 40.9950, 39.7730, 'Kullanıcı girişi');
+  EXCEPTION WHEN invalid_parameter_value THEN
+    v_blocked := TRUE;
+  END;
+  IF NOT v_blocked THEN
+    RAISE EXCEPTION 'FAIL [3m-entrance-rpc]: kullanıcı entrance türünde nokta ekleyebildi';
+  END IF;
+
+  v_blocked := FALSE;
+  BEGIN
+    INSERT INTO public.accessibility_points (campus_id, type, location, description, status, created_by)
+    VALUES (
+      v_campus_id, 'entrance',
+      extensions.ST_SetSRID(extensions.ST_MakePoint(39.7730, 40.9950), 4326),
+      'Kullanıcı girişi', 'pending', v_user_a
+    );
+  EXCEPTION WHEN check_violation THEN
+    v_blocked := TRUE;
+  END;
+  IF NOT v_blocked THEN
+    RAISE EXCEPTION 'FAIL [3m-entrance-insert]: kullanıcı doğrudan INSERT ile entrance noktası ekleyebildi';
+  END IF;
+
   -- Aynı konumda (~5 m) aynı türden ikinci kayıt p_confirm_duplicate=false ile 23505 dönmeli
   v_blocked := FALSE;
   BEGIN

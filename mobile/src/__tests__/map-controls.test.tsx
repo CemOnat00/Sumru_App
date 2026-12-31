@@ -3,6 +3,7 @@ import * as Location from 'expo-location';
 import { AccessibilityInfo, Platform, StyleSheet } from 'react-native';
 
 import HomeScreen from '@/app/index';
+import { MapControls, SumruMap } from '@/components/map';
 import { createWrapper } from '@/test/query-wrapper';
 import { DEFAULT_REGION } from '@/config/default-region';
 import { ANNOUNCE_DELAY_MS } from '@/a11y/announce';
@@ -14,6 +15,7 @@ import { mapMock } from '@/test/map-mock';
 
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: jest.fn() }),
+  useFocusEffect: jest.fn(),
   useLocalSearchParams: () => ({}),
 }));
 jest.mock('@/points/api', () => ({ fetchPointsInBbox: jest.fn(async () => []) }));
@@ -151,6 +153,9 @@ describe('harita düğmeleri', () => {
       const d = DEFAULT_REGION.latitudeDelta;
       const fire = (r: object) =>
         screen.getByTestId('mock-map-view').props.onRegionChangeComplete(r);
+      await act(async () => {
+        screen.getByTestId('mock-map-view').props.onMapReady();
+      });
 
       await fireEvent.press(button(tr.map.controls.zoomIn));
       // Eski bölgeyle gelen (iptal edilen/ara animasyon) olay yok sayılır.
@@ -260,5 +265,83 @@ describe('harita düğmeleri', () => {
         jest.useRealTimers();
       }
     });
+  });
+});
+
+describe('yan yana denetimlerde sığdırma boşluğu', () => {
+  const routeLine = {
+    coordinates: [DEFAULT_REGION, { latitude: 41, longitude: 39.8 }],
+    startLabel: 'a',
+    endLabel: 'b',
+  };
+  const controls = (
+    <MapControls onZoomIn={jest.fn()} onZoomOut={jest.fn()} onLocate={jest.fn()} locateAvailable />
+  );
+  const map = (controlsInRow: boolean) => (
+    <SumruMap
+      accessibilityLabel="h"
+      routeLine={routeLine}
+      atScreenBottom={false}
+      controlsInRow={controlsInRow}
+    >
+      {controls}
+    </SumruMap>
+  );
+  const layout = (testID: string, value: object) =>
+    fireEvent(screen.getByTestId(testID), 'layout', { nativeEvent: { layout: value } });
+  const lastPadding = () => mapMock.fitToCoordinates.mock.calls.at(-1)![1].edgePadding;
+  const ready = async () => {
+    await fireEvent(screen.getByTestId('map-label').parent!, 'layout', {
+      nativeEvent: { layout: { width: 375, height: 160 } },
+    });
+    await act(async () => screen.getByTestId('mock-map-view').props.onMapReady());
+  };
+
+  it.each([
+    ['önce alt alan', ['map-bottom-area', 'map-info-area']],
+    ['önce atıf', ['map-info-area', 'map-bottom-area']],
+  ])('375x160: rota sıranın solunda, altta yalnızca atıf (%s)', async (_name, order) => {
+    const view = await render(map(false));
+    await ready();
+    await layout('map-bottom-area', { height: 202 });
+    await layout('map-info-area', { y: 168 });
+
+    await view.rerender(map(true));
+    const values: Record<string, object> = {
+      'map-bottom-area': { height: 90 },
+      'map-info-area': { y: 56 },
+    };
+    for (const id of order) await layout(id, values[id]);
+
+    const padding = lastPadding();
+    // İşaretçinin yarısı (14) düğme sırasının sol kenarına (375 - 8 - 160 = 207) taşmaz.
+    expect(375 - padding.right + 14).toBeLessThanOrEqual(207);
+    expect(padding.top).toBeGreaterThanOrEqual(18);
+    expect(padding.left).toBeGreaterThanOrEqual(18);
+    expect(padding.bottom).toBe(34 + 18);
+  });
+
+  it('dikey düzende boşluk değişmez: sağda denetim payı, altta taban + atıf', async () => {
+    await render(map(false));
+    await ready();
+    await layout('map-bottom-area', { height: 202 });
+    await layout('map-info-area', { y: 168 });
+
+    // Taban 19; dikey toplam (19 + 53) yarı sınırının altında.
+    expect(lastPadding()).toEqual({ top: 19, left: 19, right: 19 + 48, bottom: 19 + 34 });
+  });
+
+  it('kullanıcı haritayı devraldıysa düzen değişimi kamerayı geri çekmez', async () => {
+    const view = await render(map(false));
+    await ready();
+    await act(async () =>
+      screen.getByTestId('mock-map-view').props.onRegionChangeStart?.({}, { isGesture: true }),
+    );
+    mapMock.fitToCoordinates.mockClear();
+
+    await view.rerender(map(true));
+    await layout('map-bottom-area', { height: 90 });
+
+    expect(mapMock.fitToCoordinates).not.toHaveBeenCalled();
   });
 });

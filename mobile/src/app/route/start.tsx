@@ -135,8 +135,8 @@ export default function RouteStartScreen() {
         <ScreenHeader title={t('route.start.title')} />
         <StateMessage text={t('route.result.missing')} testID="start-missing">
           <ActionButton
-            label={t('route.result.changeDestination')}
-            hint={t('route.result.changeDestinationHint')}
+            label={t('route.result.chooseDestination')}
+            hint={t('route.result.chooseDestinationHint')}
             onPress={() => push('/route/destination')}
             testID="start-missing-action"
           />
@@ -214,11 +214,12 @@ export default function RouteStartScreen() {
           ? renderGroup('route.start.sectionParking', groups.parking)
           : null}
         {places.isPending ? (
-          <StateMessage text={t('route.start.loading')} busy testID="start-loading" />
+          <StateMessage text={t('route.start.loading')} busy flush testID="start-loading" />
         ) : places.isError ? (
           <StateMessage
             text={t(errorMessageKey(places.error))}
             focusOnMount={retried}
+            flush
             testID="start-error"
           >
             <ActionButton

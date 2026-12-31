@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 
 import { ActionButton } from '@/components/ActionButton';
+import { MaterialIcon } from '@/components/icons/MaterialIcon';
 import { resolvePhotoSource } from '@/points/photos';
 import type { PointPhotoItem } from '@/points/types';
 import { colors, radius, space, stroke } from '@/theme/tokens';
@@ -91,7 +92,7 @@ function GalleryPhoto({
 }
 
 // Yatay kaydırmalı galeri; her görselde "Fotoğraf i / n" etiketi ve altında aynı görünür sayaç.
-// Fotoğraf yoksa "Henüz fotoğraf yok" kutusu.
+// Fotoğraf yoksa "Henüz fotoğraf yok" satırı.
 export function PointPhotoGallery({ photos }: { photos: readonly PointPhotoItem[] }) {
   const { t } = useTranslation();
   const { width: screenWidth } = useWindowDimensions();
@@ -103,13 +104,15 @@ export function PointPhotoGallery({ photos }: { photos: readonly PointPhotoItem[
 
   if (photos.length === 0) {
     return (
+      // Kısa satır: boş 4:3 kutu açıklamayı ve eğimi ekranın altına itiyordu.
       <View
         accessible
         accessibilityLabel={t('points.detail.noPhotos')}
-        style={[styles.frame, styles.placeholder, placeholderSize(full)]}
+        style={styles.empty}
         testID="photos-empty"
       >
-        <Text maxFontSizeMultiplier={2} style={styles.placeholderText}>
+        <MaterialIcon name="photo_camera" size={24} color={colors.icon.secondary} />
+        <Text maxFontSizeMultiplier={2} style={styles.emptyText}>
           {t('points.detail.noPhotos')}
         </Text>
       </View>
@@ -195,5 +198,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bg.surface,
   },
   placeholderText: { fontSize: 16, lineHeight: 22, fontWeight: '600', color: colors.text.primary },
+  empty: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
+  emptyText: { flexShrink: 1, fontSize: 16, lineHeight: 22, color: colors.text.secondary },
   counter: { fontSize: 14, lineHeight: 18, color: colors.text.secondary },
 });
