@@ -44,9 +44,11 @@ import { colors, space } from '@/theme/tokens';
 // uzar; çok kısa ekranda en az ekranın 0,4'ü kalır.
 const MAP_RESERVED_HEIGHT = 240;
 const OVERLAY_MIN_HEIGHT_RATIO = 0.4;
-// Büyük yazıda (fontScale > 1,5) üst alan 0,6'ya kadar büyür; harita yine görünür kalır.
+// Büyük yazıda (fontScale > 1,5) üst alan 0,57'ye kadar büyür; atıf büyüdüğü için haritaya ayrılan
+// pay da artar (yoksa kısa ekranda üst alan yakınlaştır düğmesini örter).
 const LARGE_FONT_SCALE = 1.5;
-const OVERLAY_MAX_HEIGHT_RATIO_LARGE = 0.6;
+const OVERLAY_MAX_HEIGHT_RATIO_LARGE = 0.57;
+const MAP_RESERVED_HEIGHT_LARGE = 260;
 // Eşit iki sütun bu ölçeğe kadar: üstünde 375 pt ekranda "Listede gör" ikiye bölünür. Üstünde
 // düğmeler doğal genişliktedir; sığan çift yan yana kalır, sığmayan alt alta geçer.
 const TWO_COLUMN_MAX_FONT_SCALE = 1.2;
@@ -84,8 +86,8 @@ function HomeContent() {
   const safeHeight = height - (insets?.top ?? 0) - (insets?.bottom ?? 0);
   const overlayMaxHeight =
     fontScale > LARGE_FONT_SCALE
-      ? // Büyük yazıda sınır normal yazıdakinden küçük kalmaz.
-        Math.max(height * OVERLAY_MAX_HEIGHT_RATIO_LARGE, safeHeight - MAP_RESERVED_HEIGHT)
+      ? // Uzun ekranda sınırı güvenli alan, çok kısa ekranda oran belirler.
+        Math.max(height * OVERLAY_MAX_HEIGHT_RATIO_LARGE, safeHeight - MAP_RESERVED_HEIGHT_LARGE)
       : Math.max(height * OVERLAY_MIN_HEIGHT_RATIO, safeHeight - MAP_RESERVED_HEIGHT);
   const twoColumns = fontScale <= TWO_COLUMN_MAX_FONT_SCALE;
   const cellStyle = twoColumns ? styles.pairCell : styles.pairCellNatural;

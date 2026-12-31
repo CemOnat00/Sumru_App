@@ -410,11 +410,11 @@ describe('HomeScreen büyük yazı ve kart sırası (O1)', () => {
   );
 
   it.each([
-    // Uzun ekran: normal yazı sınırı 0,6'dan büyüktür, o kalır.
-    { width: 402, height: 874, top: 62, bottom: 34, max: 538 },
-    // Kısa ekran: 0,6 daha büyüktür.
-    { width: 375, height: 667, top: 20, bottom: 0, max: 407 },
-    { width: 320, height: 568, top: 20, bottom: 0, max: 340.8 },
+    // Haritaya 260 pt ayrılır.
+    { width: 402, height: 874, top: 62, bottom: 34, max: 518 },
+    { width: 375, height: 667, top: 20, bottom: 0, max: 387 },
+    // Çok kısa ekranda oran (0,57) daha büyüktür.
+    { width: 320, height: 568, top: 20, bottom: 0, max: 323.76 },
   ])(
     'büyük yazıda $width x $height üst alan sınırı $max pt',
     async ({ width, height, top, bottom, max }) => {
