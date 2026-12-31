@@ -50,6 +50,11 @@ VALID_POI_CATEGORIES = frozenset(
 )
 
 
+# Sunucudaki attach_point_photo kurallarıyla aynı.
+MAX_PHOTOS_PER_POINT = 5
+PHOTO_EXTENSIONS = (".jpg", ".jpeg", ".png", ".webp")
+
+
 @dataclass(frozen=True)
 class SeedPoint:
     point_type: str
@@ -58,7 +63,7 @@ class SeedPoint:
     description: str
     slope_pct: float | None = None
     width_cm: float | None = None
-    photo_storage_path: str | None = None
+    photo_storage_paths: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -128,6 +133,19 @@ def _validate_coords(lat: float, lng: float, row_label: str) -> None:
         raise ValueError(f"{row_label}: geçersiz koordinat ({lat}, {lng})")
 
 
+def _parse_photo_paths(raw: object, row_label: str) -> tuple[str, ...]:
+    """Storage yolları; birden fazlası ';' ile ayrılır, sıra uygulamadaki gösterim sırasıdır."""
+    paths = tuple(p.strip() for p in str(raw or "").split(";") if p.strip())
+    if len(paths) > MAX_PHOTOS_PER_POINT:
+        raise ValueError(f"{row_label}: bir noktada en fazla {MAX_PHOTOS_PER_POINT} fotoğraf olabilir")
+    if len(set(paths)) != len(paths):
+        raise ValueError(f"{row_label}: aynı fotoğraf yolu birden fazla yazılmış")
+    for path in paths:
+        if not path.lower().endswith(PHOTO_EXTENSIONS):
+            raise ValueError(f"{row_label}: fotoğraf yolu jpg, jpeg, png veya webp olmalıdır ({path!r})")
+    return paths
+
+
 def _normalize_point(record: dict[str, object], row_label: str) -> SeedPoint:
     point_type = str(record.get("type", "")).strip().lower()
     if point_type not in VALID_POINT_TYPES:
@@ -155,8 +173,7 @@ def _normalize_point(record: dict[str, object], row_label: str) -> SeedPoint:
         raise ValueError(f"{row_label}: 'width_cm' 0'dan büyük olmalıdır")
 
     photo_raw = record.get("photo_storage_path") or record.get("storage_path")
-    photo_path = str(photo_raw).strip() if photo_raw is not None else ""
-    photo_storage_path = photo_path or None
+    photo_storage_paths = _parse_photo_paths(photo_raw, row_label)
 
     return SeedPoint(
         point_type=point_type,
@@ -165,7 +182,7 @@ def _normalize_point(record: dict[str, object], row_label: str) -> SeedPoint:
         description=description,
         slope_pct=slope_pct,
         width_cm=width_cm,
-        photo_storage_path=photo_storage_path,
+        photo_storage_paths=photo_storage_paths,
     )
 
 
@@ -384,10 +401,11 @@ def generate_seed_sql(
                 "  RETURNING id INTO v_point_id;",
             ]
         )
-        if pt.photo_storage_path:
+        # NOW() işlem boyunca sabittir; uygulama fotoğrafları created_at'e göre sıralar.
+        for i, photo_path in enumerate(pt.photo_storage_paths):
             lines.append(
-                "  INSERT INTO public.point_photos (point_id, storage_path, uploaded_by) "
-                f"VALUES (v_point_id, {_sql_str(pt.photo_storage_path)}, NULL);"
+                "  INSERT INTO public.point_photos (point_id, storage_path, uploaded_by, created_at) "
+                f"VALUES (v_point_id, {_sql_str(photo_path)}, NULL, NOW() + INTERVAL '{i} milliseconds');"
             )
         lines.append("")
 

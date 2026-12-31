@@ -86,6 +86,9 @@ eğimi %8'i geçen bölümler ve kapalı yollar işaretlenir. Bunlar bu CSV'lere
 - **Makine kantini rampası bilerek girilmedi** (40.9935015, 39.7749291; %7, 164 cm). Eğimi uygun
   olduğu için `sync_approved_accessibility_points` onu 13 m uzaktaki 10 basamaklı merdivenin
   (kenar 204) geçişi sayar ve engelli rotasını yanlışlıkla açar.
+- Fotoğraflar (31 Aralık): 8 rampaya 9 fotoğraf bağlı; yüzler ve plakalar bulanık, konum bilgisi silinmiş.
+  Dosyalar canlıdaki `point-photos/saha/2026-12/` klasöründe, repoda değil. Yeni bir ortamda önce dosyalar
+  yüklenmeli; yoksa fotoğraf yerine hata görünür. Asansör ve engelli WC'nin fotoğrafı yok.
 - Katlı otoparktaki asansör çalışmadığı için girilmedi. Otoparkların hiçbirinde işaretli engelli
   park yeri görülmedi.
 

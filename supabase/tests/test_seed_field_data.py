@@ -57,7 +57,7 @@ class SeedFieldDataTests(unittest.TestCase):
             self.assertAlmostEqual(points[0].lat, 40.995)
             self.assertAlmostEqual(points[0].lng, 39.771)
             self.assertAlmostEqual(points[0].slope_pct or 0.0, 5.5)
-            self.assertEqual(points[0].photo_storage_path, "seed/ramp1.jpg")
+            self.assertEqual(points[0].photo_storage_paths, ("seed/ramp1.jpg",))
 
     def test_rejects_invalid_point_type_or_empty_description(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -86,7 +86,7 @@ class SeedFieldDataTests(unittest.TestCase):
                 description="O'Brien tarzı tek tırnak testi",
                 slope_pct=6.0,
                 width_cm=120.0,
-                photo_storage_path="seed/1.jpg",
+                photo_storage_paths=("seed/1.jpg", "seed/2.jpg"),
             )
         ]
         pois = [
@@ -106,8 +106,26 @@ class SeedFieldDataTests(unittest.TestCase):
         self.assertIn("DELETE FROM public.pois WHERE campus_id = v_campus_id;", sql)
         self.assertIn("'approved'", sql)
         self.assertIn("O''Brien tarzı tek tırnak testi", sql)
-        self.assertIn("INSERT INTO public.point_photos", sql)
+        self.assertEqual(sql.count("INSERT INTO public.point_photos"), 2)
+        self.assertIn("'seed/1.jpg', NULL, NOW() + INTERVAL '0 milliseconds'", sql)
+        self.assertIn("'seed/2.jpg', NULL, NOW() + INTERVAL '1 milliseconds'", sql)
         self.assertIn("WHERE code = 'KTU-KUT'", sql)
+
+    def test_photo_paths_split_and_validated(self) -> None:
+        def load(photos: str) -> tuple[str, ...]:
+            with tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "points.csv"
+                path.write_text(
+                    f"type,lat,lng,description,photo_storage_path\nramp,40.995,39.771,Rampa,{photos}\n",
+                    encoding="utf-8",
+                )
+                return sfd.load_points(path)[0].photo_storage_paths
+
+        self.assertEqual(load(""), ())
+        self.assertEqual(load("a/1.jpg; a/2.webp"), ("a/1.jpg", "a/2.webp"))
+        for bad in ("a/1.svg", "a/1.jpg;a/1.jpg", ";".join(f"a/{i}.jpg" for i in range(6))):
+            with self.subTest(photos=bad), self.assertRaises(ValueError):
+                load(bad)
 
     def test_cli_dry_run_and_sql_out(self) -> None:
         templates = SCRIPTS_DIR / "templates"
