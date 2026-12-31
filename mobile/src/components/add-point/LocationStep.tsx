@@ -227,13 +227,7 @@ export function LocationStep({
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-      <ScreenHeader
-        title={t('points.add.title')}
-        mode="close"
-        onBack={onClose}
-        bordered
-        autoFocus={false}
-      />
+      <ScreenHeader title={t('points.add.title')} mode="close" onBack={onClose} autoFocus={false} />
       <View style={styles.mapContainer} onLayout={handleMapLayout} testID="add-point-map-area">
         <SumruMap
           ref={mapRef}

@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 
 import { PointPhotoGallery } from '@/components/PointPhotoGallery';
 import tr from '@/i18n/locales/tr.json';
@@ -13,9 +14,12 @@ beforeEach(() => {
 });
 
 describe('PointPhotoGallery', () => {
-  it('0 fotoğraf: boş kutu', async () => {
+  it('0 fotoğraf: kutu değil kısa satır', async () => {
     await render(<PointPhotoGallery photos={[]} />);
     expect(screen.getByText(tr.points.detail.noPhotos)).toBeTruthy();
+    const style = StyleSheet.flatten(screen.getByTestId('photos-empty').props.style);
+    expect(style.aspectRatio).toBeUndefined();
+    expect(style.minHeight).toBeUndefined();
   });
 
   it('1 fotoğraf: "Fotoğraf 1 / 1" etiketi ve sayaç, gezinme düğmesi yok', async () => {

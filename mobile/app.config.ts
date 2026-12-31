@@ -18,7 +18,8 @@ const config: ExpoConfig = {
   scheme: 'sumru',
   orientation: 'portrait',
   icon: './assets/images/icon.png',
-  userInterfaceStyle: 'automatic',
+  // Uygulamanın koyu teması yok: koyu temalı telefonda açılış, klavye ve sistem pencereleri açık kalsın.
+  userInterfaceStyle: 'light',
   platforms: ['ios', 'android'],
   ios: {
     bundleIdentifier: 'com.sumru.app',

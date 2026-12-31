@@ -72,7 +72,7 @@ function Entrances({ entrances }: { entrances: EntranceRow[] }) {
     <>
       <SectionTitle text={t('buildingInfo.entrances')} />
       {sorted.length === 0 ? (
-        <StateMessage text={t('buildingInfo.noEntrances')} testID="building-no-entrances" />
+        <StateMessage text={t('buildingInfo.noEntrances')} flush testID="building-no-entrances" />
       ) : null}
       {visible.map((e, i) => (
         <DescriptionCard
@@ -337,7 +337,7 @@ export default function BuildingInfoScreen() {
   const code = Array.isArray(params.code) ? params.code[0] : params.code;
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-      <ScreenHeader title={t('buildingInfo.title')} bordered />
+      <ScreenHeader title={t('buildingInfo.title')} />
       {code && BUILDING_INFO_CODES.includes(code) ? (
         <BuildingBody code={code} />
       ) : (
@@ -373,7 +373,7 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     flexShrink: 1,
     flexBasis: 200,
-    color: colors.status.warningText,
+    color: colors.text.primary,
   },
   expand: {
     minHeight: 52,

@@ -156,24 +156,31 @@ function PointDetailContent({
       <ScrollView contentContainerStyle={styles.content} testID="point-detail">
         <SampleDataNotice />
         <PointPhotoGallery photos={point.photos} />
-        <DetailRow
-          rowRef={firstRowRef}
-          label={t('points.detail.type')}
-          value={t(`points.type.${point.type}`)}
-        />
         {/* Durum her zaman yazı + şekille verilir (renk tek başına bilgi taşımaz). */}
         {point.status === 'rejected' ? (
-          <DetailRow label={t('points.detail.status')} value={t(`points.status.${point.status}`)} />
+          <DetailRow
+            rowRef={firstRowRef}
+            label={t('points.detail.status')}
+            value={t(`points.status.${point.status}`)}
+            spokenValue={t('points.a11yLabel', {
+              type: t(`points.type.${point.type}`),
+              name: t(`points.status.${point.status}`),
+            })}
+          />
         ) : (
           <StatusBadge
+            ref={firstRowRef}
             status={point.status}
             text={t(`points.detail.statusBadge.${point.status}`)}
+            a11yLabel={t('points.a11yLabel', {
+              type: t(`points.type.${point.type}`),
+              name: t(`points.detail.statusBadge.${point.status}`),
+            })}
           />
         )}
         {point.status === 'pending' ? (
           <InfoStrip text={t('points.detail.pendingNotice')} testID="pending-notice" />
         ) : null}
-        {created ? <DetailRow label={t('points.detail.createdAt')} value={created} /> : null}
         <DetailRow label={t('points.detail.description')} value={point.description} />
         <DetailRow
           label={t('points.detail.slope')}
@@ -201,6 +208,7 @@ function PointDetailContent({
               : t('points.detail.widthValueA11y', { value: formatNumber(point.width_cm) })
           }
         />
+        {created ? <DetailRow label={t('points.detail.createdAt')} value={created} /> : null}
         {/* Oylama yok (Dönem 2); sayılar yalnızca salt okunur bilgi. */}
         <DetailRow label={t('points.detail.approvals')} value={String(point.approve_count)} />
         <DetailRow label={t('points.detail.rejections')} value={String(point.reject_count)} />

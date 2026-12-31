@@ -61,13 +61,14 @@ export function clampPadding(
   padding: MapEdgePadding,
   size: { width: number; height: number },
   mapPadding: MapEdgePadding,
+  maxRatio = MAX_PADDING_RATIO,
 ): MapEdgePadding {
   // Boyut henüz ölçülmediyse (0) sınır uygulanmaz.
   const height =
     size.height > 0 ? Math.max(1, size.height - mapPadding.top - mapPadding.bottom) : Infinity;
   const width =
     size.width > 0 ? Math.max(1, size.width - mapPadding.left - mapPadding.right) : Infinity;
-  const [top, bottom] = clampPair(padding.top, padding.bottom, height * MAX_PADDING_RATIO);
-  const [left, right] = clampPair(padding.left, padding.right, width * MAX_PADDING_RATIO);
+  const [top, bottom] = clampPair(padding.top, padding.bottom, height * maxRatio);
+  const [left, right] = clampPair(padding.left, padding.right, width * maxRatio);
   return { top, right, bottom, left };
 }

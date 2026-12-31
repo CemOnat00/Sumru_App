@@ -44,9 +44,14 @@ import { colors, space } from '@/theme/tokens';
 // uzar; çok kısa ekranda en az ekranın 0,4'ü kalır.
 const MAP_RESERVED_HEIGHT = 240;
 const OVERLAY_MIN_HEIGHT_RATIO = 0.4;
-// Büyük yazıda (fontScale > 1,5) üst alan 0,6'ya kadar büyür; harita yine görünür kalır.
+// Büyük yazıda (fontScale > 1,5) üst alan 0,57'ye kadar büyür; atıf büyüdüğü için haritaya ayrılan
+// pay da artar (yoksa kısa ekranda üst alan yakınlaştır düğmesini örter).
 const LARGE_FONT_SCALE = 1.5;
-const OVERLAY_MAX_HEIGHT_RATIO_LARGE = 0.6;
+const OVERLAY_MAX_HEIGHT_RATIO_LARGE = 0.57;
+const MAP_RESERVED_HEIGHT_LARGE = 260;
+// Eşit iki sütun bu ölçeğe kadar: üstünde 375 pt ekranda "Listede gör" ikiye bölünür. Üstünde
+// düğmeler doğal genişliktedir; sığan çift yan yana kalır, sığmayan alt alta geçer.
+const TWO_COLUMN_MAX_FONT_SCALE = 1.2;
 // WCAG 1.4.4: gövde metni %200'e kadar büyüyebilmeli; taşmayı ScrollView + maxHeight karşılar.
 const BODY_MAX_FONT_SCALE = 2;
 const TITLE_MAX_FONT_SCALE = 1.3;
@@ -81,9 +86,11 @@ function HomeContent() {
   const safeHeight = height - (insets?.top ?? 0) - (insets?.bottom ?? 0);
   const overlayMaxHeight =
     fontScale > LARGE_FONT_SCALE
-      ? // Büyük yazıda sınır normal yazıdakinden küçük kalmaz.
-        Math.max(height * OVERLAY_MAX_HEIGHT_RATIO_LARGE, safeHeight - MAP_RESERVED_HEIGHT)
+      ? // Uzun ekranda sınırı güvenli alan, çok kısa ekranda oran belirler.
+        Math.max(height * OVERLAY_MAX_HEIGHT_RATIO_LARGE, safeHeight - MAP_RESERVED_HEIGHT_LARGE)
       : Math.max(height * OVERLAY_MIN_HEIGHT_RATIO, safeHeight - MAP_RESERVED_HEIGHT);
+  const twoColumns = fontScale <= TWO_COLUMN_MAX_FONT_SCALE;
+  const cellStyle = twoColumns ? styles.pairCell : styles.pairCellNatural;
   const locationStatus = useForegroundLocationStatus();
   const push = useGuardedPush();
   const { user, isLoading: authLoading } = useAuth();
@@ -360,6 +367,15 @@ function HomeContent() {
 
   return (
     <View style={styles.container}>
+      {/* Harita yazıları saat/pil satırının altında okunmaz kalmasın. Yalnızca görsel: dokunmayı
+          engellemez, ekran okuyucudan gizli, harita dolgusunu etkilemez. */}
+      <View
+        pointerEvents="none"
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        style={[styles.statusBarScrim, { height: insets?.top ?? 0 }]}
+        testID="home-status-scrim"
+      />
       {/* zIndex yalnızca kartları görsel olarak haritanın üstünde tutar; Android okuma sırasını
           değiştirmez (geometrik sıralanır, bkz. tech-debt.md TD-11). */}
       <SafeAreaView
@@ -410,12 +426,16 @@ function HomeContent() {
               text={t('points.loading')}
               busy
               focusOnMount={retried}
+              flush
+              style={styles.notice}
               testID="map-points-loading"
             />
           ) : points.isError && points.data === undefined ? (
             <StateMessage
               text={t(errorMessageKey(points.error))}
               focusOnMount={retried}
+              flush
+              style={styles.notice}
               testID="map-points-error"
             >
               <ActionButton
@@ -429,6 +449,8 @@ function HomeContent() {
             <StateMessage
               text={t('points.empty')}
               focusOnMount={retried}
+              flush
+              style={styles.notice}
               testID="map-points-empty"
             />
           ) : null}
@@ -447,10 +469,10 @@ function HomeContent() {
               />
             </View>
           ) : null}
-          {/* Okuma sırası: başlık, hata ve bildirim kartları, sonra düğmeler ("Nereye?", "Listede gör",
-              giriş/hesap, profil). Kart önce: büyük yazıda düğmeler kartları aşağı itip gizlemesin.
-              Düğmeler haritanın alt çocuklarında değil, üstteki kartlarda durur. */}
-          <View style={styles.actionRow} pointerEvents="box-none">
+          {/* Okuma sırası: başlık, hata ve bildirim kartları, sonra düğmeler ("Nereye?"; "Listede
+              gör", "Nokta ekle"; profil, giriş/hesap). Kart önce: büyük yazıda düğmeler kartları aşağı
+              itip gizlemesin. Düğmeler haritanın alt çocuklarında değil, üstteki kartlarda durur. */}
+          <View style={styles.actions} pointerEvents="box-none">
             <FormButton
               variant="primary"
               label={t('route.entry.where')}
@@ -459,42 +481,58 @@ function HomeContent() {
               onPress={handleOpenRoute}
               testID="open-route"
             />
-            <ActionButton
-              icon="list"
-              label={t('points.list.open')}
-              hint={t('points.list.openHint')}
-              onPress={handleOpenList}
-              testID="open-points-list"
-            />
-            <ActionButton
-              icon="person"
-              label={user ? t('auth.homeButton.account') : t('auth.homeButton.signIn')}
-              hint={
-                authLoading
-                  ? t('auth.homeButton.loading')
-                  : user
-                    ? t('auth.homeButton.accountHint')
-                    : t('auth.homeButton.signInHint')
-              }
-              onPress={handleOpenAuth}
-              // Oturum okunurken "Giriş yap" bir an görünüp "Hesabım"a dönmesin diye beklenir.
-              busy={authLoading}
-              testID="open-auth"
-            />
-            <ActionButton
-              icon="accessible"
-              label={t('home.profileOpen')}
-              hint={t('home.profileOpenHint')}
-              onPress={handleOpenProfile}
-              testID="open-profile"
-            />
-            <ActionButton
-              icon="add_location_alt"
-              label={t('points.add.open')}
-              hint={t('points.add.openHint')}
-              onPress={handleOpenAddPoint}
-              testID="open-add-point"
-            />
+            <View style={styles.pairRow} pointerEvents="box-none" testID="home-actions-points">
+              <View style={cellStyle} pointerEvents="box-none">
+                <ActionButton
+                  icon="list"
+                  compact
+                  label={t('points.list.open')}
+                  hint={t('points.list.openHint')}
+                  onPress={handleOpenList}
+                  testID="open-points-list"
+                />
+              </View>
+              <View style={cellStyle} pointerEvents="box-none">
+                <ActionButton
+                  icon="add_location_alt"
+                  compact
+                  label={t('points.add.open')}
+                  hint={t('points.add.openHint')}
+                  onPress={handleOpenAddPoint}
+                  testID="open-add-point"
+                />
+              </View>
+            </View>
+            <View style={styles.pairRow} pointerEvents="box-none" testID="home-actions-account">
+              <View style={cellStyle} pointerEvents="box-none">
+                <ActionButton
+                  icon="accessible"
+                  compact
+                  label={t('home.profileOpen')}
+                  hint={t('home.profileOpenHint')}
+                  onPress={handleOpenProfile}
+                  testID="open-profile"
+                />
+              </View>
+              <View style={cellStyle} pointerEvents="box-none">
+                <ActionButton
+                  icon="person"
+                  compact
+                  label={user ? t('auth.homeButton.account') : t('auth.homeButton.signIn')}
+                  hint={
+                    authLoading
+                      ? t('auth.homeButton.loading')
+                      : user
+                        ? t('auth.homeButton.accountHint')
+                        : t('auth.homeButton.signInHint')
+                  }
+                  onPress={handleOpenAuth}
+                  // Oturum okunurken "Giriş yap" bir an görünüp "Hesabım"a dönmesin diye beklenir.
+                  busy={authLoading}
+                  testID="open-auth"
+                />
+              </View>
+            </View>
           </View>
         </ScrollView>
       </SafeAreaView>
@@ -526,6 +564,14 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.bg.surface,
   },
+  statusBarScrim: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 1,
+    backgroundColor: colors.bg.statusScrim,
+  },
   overlay: {
     position: 'absolute',
     top: 0,
@@ -544,12 +590,13 @@ const styles = StyleSheet.create({
   notice: {
     marginTop: 8,
   },
-  actionRow: {
+  actions: {
     marginTop: 8,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
     gap: space[2],
   },
+  pairRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
+  pairCell: { flex: 1 },
+  pairCellNatural: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto' },
   banner: {
     marginTop: 8,
   },

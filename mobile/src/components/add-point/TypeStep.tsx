@@ -38,13 +38,7 @@ export function TypeStep({ value, onChange, onBack, onContinue, announce }: Type
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-      <ScreenHeader
-        title={t('points.add.title')}
-        mode="back"
-        onBack={onBack}
-        bordered
-        autoFocus={false}
-      />
+      <ScreenHeader title={t('points.add.title')} mode="back" onBack={onBack} autoFocus={false} />
       <ScrollView contentContainerStyle={styles.stepContent}>
         <StepProgress
           current={2}

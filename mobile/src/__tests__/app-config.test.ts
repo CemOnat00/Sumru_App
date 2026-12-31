@@ -57,6 +57,10 @@ describe('app.config', () => {
     expect(JSON.stringify(config.extra)).not.toContain('android-test');
   });
 
+  it('koyu tema yok: arayüz stili açık', () => {
+    expect(loadConfig({}).userInterfaceStyle).toBe('light');
+  });
+
   it('expo-secure-store eklentisi kayıtlıdır', () => {
     const config = loadConfig({});
     expect(config.plugins).toContain('expo-secure-store');

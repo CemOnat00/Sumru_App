@@ -13,6 +13,7 @@ import { SampleDataNotice } from '@/components/SampleDataNotice';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { StateMessage } from '@/components/StateMessage';
 import { CAMPUS_BBOX } from '@/config/campus';
+import { isFixtureSource } from '@/config/data-source';
 import { useCurrentPositionResult } from '@/location/useCurrentPosition';
 import { useForegroundLocationStatus } from '@/location/useForegroundLocationStatus';
 import { useGuardedPush } from '@/navigation/useGuardedPush';
@@ -170,16 +171,18 @@ export default function PointsScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <ScreenHeader title={t('points.list.title')} />
-      <View style={styles.sample}>
-        <SampleDataNotice />
-      </View>
+      {isFixtureSource() ? (
+        <View style={styles.sample}>
+          <SampleDataNotice />
+        </View>
+      ) : null}
       {body}
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  sample: { marginHorizontal: space[3] },
+  sample: { marginHorizontal: space[4], marginTop: space[2] },
   container: { flex: 1, backgroundColor: colors.bg.surface },
   sortNote: {
     paddingHorizontal: space[4],
@@ -198,7 +201,8 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: colors.border.subtle,
   },
-  rowIcon: { width: 32, alignItems: 'center' },
+  // Uzun açıklamalı satırda ikon başlıkla hizalı kalsın.
+  rowIcon: { width: 32, alignItems: 'center', alignSelf: 'flex-start' },
   rowText: { flex: 1, gap: 2 },
   rowTitle: { fontSize: 17, lineHeight: 22, fontWeight: '700', color: colors.text.primary },
   rowBody: { fontSize: 15, lineHeight: 20, color: colors.text.secondary },

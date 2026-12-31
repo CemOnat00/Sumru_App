@@ -68,7 +68,6 @@
       "title": "Nokta ayrıntısı",
       "loading": "Nokta ayrıntısı yükleniyor",
       "notFound": "Bu nokta bulunamadı veya görüntüleme izniniz yok.",
-      "type": "Tür",
       "status": "Durum",
       "description": "Açıklama",
       "slope": "Eğim",
@@ -172,7 +171,7 @@
             "subtitle": "Tekerlekli sandalyeyle girilebilen tuvalet"
           },
           "accessible_parking": {
-            "label": "Engelli parkı",
+            "label": "Engelli otopark",
             "subtitle": "İşaretli engelli park yeri"
           }
         }
@@ -381,6 +380,12 @@
     "camera": "Sumru, eklediğiniz erişilebilirlik noktasının fotoğrafını çekmek için kameranıza erişir.",
     "photos": "Sumru, eklediğiniz erişilebilirlik noktasına fotoğraf seçmek için fotoğraf galerinize erişir."
   },
+  "notFound": {
+    "title": "Sayfa bulunamadı",
+    "body": "Bu bağlantı açılamadı. Haritadan devam edebilirsiniz.",
+    "backToMap": "Haritaya dön",
+    "backToMapHint": "Ana harita ekranını açar"
+  },
   "common": {
     "back": "Geri",
     "backHint": "Önceki ekrana döner",
@@ -564,7 +569,7 @@
       "clear": "Aramayı temizle",
       "clearHint": "Arama kutusunu boşaltır ve tüm hedefleri gösterir",
       "results": "{{count}} sonuç",
-      "noResults": "\"{{query}}\" için sonuç yok. Aramayı temizleyin ya da listeden bir hedef seçin.",
+      "noResults": "\"{{query}}\" için sonuç yok. Başka bir ad deneyin ya da aramayı temizleyin.",
       "empty": "Seçilebilecek hedef yok.",
       "sectionBuildings": "Binalar",
       "sectionPlaces": "Yerler",
@@ -614,6 +619,8 @@
       "changeStartHint": "Başlangıç seçimine döner",
       "changeDestination": "Hedefi değiştir",
       "changeDestinationHint": "Hedef listesine döner",
+      "chooseDestination": "Hedef seç",
+      "chooseDestinationHint": "Hedef listesini açar",
       "noRouteTitle": "Erişilebilir rota bulunamadı",
       "errorTitle": "Rota hesaplanamadı",
       "alreadyThere": "Zaten hedefin yanındasınız.",

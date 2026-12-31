@@ -13,7 +13,6 @@ interface ScreenHeaderProps {
   mode?: 'back' | 'close';
   onBack?: () => void;
   disabled?: boolean;
-  bordered?: boolean;
   /** false ise başlığa otomatik odak verilmez (odağı ekranın kendisi yönetir). */
   autoFocus?: boolean;
 }
@@ -25,7 +24,6 @@ export function ScreenHeader({
   mode = 'back',
   onBack,
   disabled = false,
-  bordered = false,
   autoFocus = true,
 }: ScreenHeaderProps) {
   const { t } = useTranslation();
@@ -53,7 +51,7 @@ export function ScreenHeader({
   };
   const isClose = mode === 'close';
   return (
-    <View style={[styles.row, bordered ? styles.bordered : null]}>
+    <View style={styles.row}>
       <FocusPressable
         accessibilityRole="button"
         accessibilityLabel={isClose ? t('common.close') : t('common.back')}
@@ -93,8 +91,6 @@ const styles = StyleSheet.create({
     paddingRight: space[4],
     paddingVertical: space[1],
     backgroundColor: colors.bg.surface,
-  },
-  bordered: {
     borderBottomWidth: stroke.default,
     borderBottomColor: colors.border.subtle,
   },

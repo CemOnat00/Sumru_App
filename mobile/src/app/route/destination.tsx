@@ -30,11 +30,14 @@ const INPUT_MAX_FONT_SCALE = 2;
 const INPUT_LINE_RATIO = 1.3;
 const INPUT_PAD_V = space[2];
 
-/** Yazı ölçeğiyle büyüyen kutu: sabit yükseklik büyük yazıda metni keserdi. */
+/**
+ * Yazı ölçeğiyle büyüyen kutu: sabit yükseklik büyük yazıda metni keserdi. lineHeight verilmez:
+ * RN onu yazı ölçeğiyle kendisi de büyütür, metin kutunun altına kayıp kırpılıyordu.
+ */
 function searchInputMetrics(fontScale: number) {
   const scale = Math.min(Math.max(fontScale, 1), INPUT_MAX_FONT_SCALE);
-  const lineHeight = Math.ceil(INPUT_FONT_SIZE * scale * INPUT_LINE_RATIO);
-  return { lineHeight, minHeight: Math.max(48, lineHeight + INPUT_PAD_V * 2) };
+  const textHeight = Math.ceil(INPUT_FONT_SIZE * scale * INPUT_LINE_RATIO);
+  return { minHeight: Math.max(48, textHeight + INPUT_PAD_V * 2) };
 }
 
 function kindLabel(place: Place, t: (k: string) => string): string {
@@ -116,6 +119,7 @@ export default function RouteDestinationScreen() {
       <StateMessage
         text={t(errorMessageKey(destinations.error))}
         focusOnMount={retried}
+        flush
         testID="destination-error"
       >
         <ActionButton
@@ -137,6 +141,7 @@ export default function RouteDestinationScreen() {
             ? t('route.destination.noResults', { query: debounced.trim() })
             : t('route.destination.empty')
         }
+        flush
         testID="destination-empty"
       >
         {searching ? (

@@ -1391,12 +1391,6 @@ describe('HomeScreen -> Nokta ekle girişi', () => {
     await fireEvent.press(screen.getByTestId('open-add-point'));
     expect(mockPush).toHaveBeenCalledWith('/add-point');
   });
-
-  it('iki düğme sarılabilir satırdadır (büyük yazıda alt alta)', async () => {
-    await render(<HomeScreen />, { wrapper: createWrapper() });
-    const row = screen.getByTestId('open-add-point').parent;
-    expect(StyleSheet.flatten(row?.props.style).flexWrap).toBe('wrap');
-  });
 });
 
 void clearAddPointDraft;
