@@ -68,6 +68,18 @@ describe('app.config', () => {
     expect(config.plugins).toContain('expo-secure-store');
   });
 
+  it('Android sürüm derlemesinde Room kurucusu saklanır ve R8 kapatılmaz', () => {
+    const { android } = pluginOptions(loadConfig({}), 'expo-build-properties') as {
+      android: Record<string, unknown>;
+    };
+
+    expect(android.extraProguardRules).toContain(
+      '-keep class * extends androidx.room.RoomDatabase { <init>(); }',
+    );
+    expect(android.enableMinifyInReleaseBuilds).not.toBe(false);
+    expect(android.enableProguardInReleaseBuilds).not.toBe(false);
+  });
+
   it('konum eklentisinde arka plan ve her zaman izinleri kapalıdır ve izin metni tr.json kaynaklıdır', () => {
     const options = pluginOptions(loadConfig({}), 'expo-location');
 

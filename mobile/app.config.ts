@@ -48,6 +48,17 @@ const config: ExpoConfig = {
       },
     ],
     'expo-secure-store',
+    // Android sürüm derlemesinde R8, WorkDatabase_Impl kurucusunu siliyor ve uygulama açılışta çöküyor
+    // (react-native-maps -> androidx.work 2.9.1 -> Room 2.5.0; Room'un kendi kuralı kurucuyu saklamıyor).
+    // R8 açık kalır, yalnızca kurucu saklanır.
+    [
+      'expo-build-properties',
+      {
+        android: {
+          extraProguardRules: '-keep class * extends androidx.room.RoomDatabase { <init>(); }',
+        },
+      },
+    ],
     // Anahtarlar yalnızca bu eklentiye verilir (iOS: GMSServices + Google pod, Android: manifest meta-data);
     // bu nedenle eklenti props'u olarak yapılandırma çıktısında ve native dosyalarda görünür (bkz. dosya başı notu).
     // Map ID kullanılmaz.

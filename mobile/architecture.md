@@ -21,6 +21,8 @@ Mobil uygulama (Expo/React Native) -> Supabase (Auth, PostgREST/RPC, Storage; Po
 | CI/CD | GitHub Actions (lint + typecheck + test her PR'da), EAS Build development profili | T-22; Cem kararı |
 | Backend | Supabase (Ali) | CLAUDE.md |
 
+Derleme yapılandırması: `android/` git'te tutulmaz (CNG); Android sürüm derlemesinde R8 açık kalır ve `app.config.ts` içindeki `expo-build-properties` eklentisi, açılış çökmesini önlemek için Room veritabanı kurucularını saklayan ProGuard kuralını ekler (T-108).
+
 ## 4. Klasör yapısı ve katmanlar
 Mevcut düzen (T-22 sonrası, katmanlar gerektikçe eklenir; Cem'in onayı bekleniyor, katmanları şimdi tanımlama seçeneği açık):
 - `src/app/` Expo Router rotaları (`_layout.tsx` QueryClientProvider + AuthProvider, `index.tsx` harita, `points.tsx` liste, `point/[id].tsx` nokta detayı, `auth/sign-in.tsx`, `auth/sign-up.tsx`, `auth/forgot-password.tsx` D1–D4 hesap ekranları, `auth/reset-password.tsx` e-posta bağlantısıyla yeni şifre, `location-permission.tsx` F3 konum izni ön ekranı, `add-point.tsx` E0–E6 nokta ekleme akışı orkestratörü; adımlar `src/components/add-point/`: `LocationStep`, `TypeStep`, `DetailsStep`, `SuccessView`, `AuthRequiredView`, `DraftPrompt`)
