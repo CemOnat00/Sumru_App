@@ -29,6 +29,12 @@ export const REDUCED_FADE_MS = 150;
 export const MAX_SPLASH_MS = 3000;
 // Sahnenin ilk karesi gecikebilir: sınırın son karede kesmemesi için pay.
 export const SCENE_MARGIN_MS = 100;
+// Harita kurulumu UI iş parçacığını takıyor (Android): sahne, art arda bu kadar kare aralığı
+// sınırı aşmayınca başlar; yoksa ilk kareler hiç görünmez.
+export const CALM_FRAMES = 6;
+export const CALM_FRAME_MS = 34;
+// Kareler durulmazsa açılış uzamasın: bu süreden sonra sahne yerine kısa solma.
+export const CALM_WAIT_MS = 500;
 
 let loadedAt = Date.now();
 let systemSplashHidden = false;
@@ -143,23 +149,54 @@ function Scene({ onFinish }: { onFinish: () => void }) {
 
   useEffect(() => {
     if (!ready || !handedOver || reduceMotion === null) return;
-    // Sahne sınıra sığmıyorsa yarıda kesilmesin diye kısa solma; o da sığmıyorsa hemen kalkar.
-    const remaining = remainingMs();
-    const fade = reduceMotion || remaining < SCENE_MS + SCENE_MARGIN_MS;
-    if (fade && remaining < REDUCED_FADE_MS) {
-      onFinish();
-      return;
+    let animation: Animated.CompositeAnimation | undefined;
+    let tickId: number | undefined;
+    let waitTimer: ReturnType<typeof setTimeout> | undefined;
+    const stopWaiting = () => {
+      if (tickId !== undefined) cancelAnimationFrame(tickId);
+      clearTimeout(waitTimer);
+    };
+    // Sahne sınıra sığmıyorsa yarıda kesilmesin diye oynatılmaz.
+    const sceneFits = () => remainingMs() >= SCENE_MS + SCENE_MARGIN_MS;
+    const play = (moving: boolean) => {
+      stopWaiting();
+      const fade = !moving || !sceneFits();
+      // Solma da sığmıyorsa hemen kalkar.
+      if (fade && remainingMs() < REDUCED_FADE_MS) {
+        onFinish();
+        return;
+      }
+      animation = Animated.timing(fade ? opacity : time, {
+        toValue: fade ? 0 : SCENE_MS,
+        duration: fade ? REDUCED_FADE_MS : SCENE_MS,
+        easing: Easing.linear,
+        useNativeDriver: true,
+      });
+      animation.start(({ finished }) => {
+        if (finished) onFinish();
+      });
+    };
+    if (reduceMotion || !sceneFits()) {
+      play(false);
+    } else {
+      // Kareler takılırsa rAF de gecikir; süre sonu ayrıca zamanlayıcıyla güvencede.
+      waitTimer = setTimeout(() => play(false), CALM_WAIT_MS);
+      const waitStart = Date.now();
+      let previous: number | undefined;
+      let calm = 0;
+      const tick = (now: number) => {
+        if (previous !== undefined) calm = now - previous <= CALM_FRAME_MS ? calm + 1 : 0;
+        previous = now;
+        if (Date.now() - waitStart >= CALM_WAIT_MS) play(false);
+        else if (calm >= CALM_FRAMES) play(true);
+        else tickId = requestAnimationFrame(tick);
+      };
+      tickId = requestAnimationFrame(tick);
     }
-    const animation = Animated.timing(fade ? opacity : time, {
-      toValue: fade ? 0 : SCENE_MS,
-      duration: fade ? REDUCED_FADE_MS : SCENE_MS,
-      easing: Easing.linear,
-      useNativeDriver: true,
-    });
-    animation.start(({ finished }) => {
-      if (finished) onFinish();
-    });
-    return () => animation.stop();
+    return () => {
+      stopWaiting();
+      animation?.stop();
+    };
   }, [ready, handedOver, reduceMotion, opacity, time, onFinish]);
 
   const scene = useMemo(() => birdScene(width), [width]);

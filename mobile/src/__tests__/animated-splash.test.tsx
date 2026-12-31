@@ -4,6 +4,9 @@ import { AccessibilityInfo, Animated, Text } from 'react-native';
 
 import {
   AnimatedSplash,
+  CALM_FRAME_MS,
+  CALM_FRAMES,
+  CALM_WAIT_MS,
   MAX_SPLASH_MS,
   REDUCED_FADE_MS,
   resetSplashForTest,
@@ -41,6 +44,32 @@ async function layOut() {
   await advance(50);
 }
 
+// Animasyon başlayana kadar 1 ms'lik adımlarla ilerler (süre sınamaları başlangıca göre olsun).
+async function untilPlay() {
+  for (let i = 0; i < CALM_WAIT_MS && timing.mock.calls.length === 0; i += 1) await advance(1);
+}
+// Sonraki kareler verilen aralıklarla gelir; liste bitince 16 ms.
+function frameGaps(gaps: number[]) {
+  return jest
+    .spyOn(globalThis, 'requestAnimationFrame')
+    .mockImplementation(
+      (done: (now: number) => void) =>
+        setTimeout(() => done(Date.now()), gaps.shift() ?? 16) as unknown as number,
+    );
+}
+const expectFade = () => {
+  expect(timing).toHaveBeenCalledTimes(1);
+  expect(timing).toHaveBeenCalledWith(
+    expect.anything(),
+    expect.objectContaining({ toValue: 0, duration: REDUCED_FADE_MS }),
+  );
+};
+const expectScene = () =>
+  expect(timing).toHaveBeenCalledWith(
+    expect.anything(),
+    expect.objectContaining({ toValue: SCENE_MS }),
+  );
+
 let timing: jest.SpyInstance;
 beforeEach(() => {
   jest.useFakeTimers();
@@ -73,6 +102,9 @@ describe('AnimatedSplash', () => {
 
     await layOut();
     expect(hide).toHaveBeenCalledTimes(1);
+    expect(timing).not.toHaveBeenCalled();
+
+    await untilPlay();
     expect(timing).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ toValue: SCENE_MS, duration: SCENE_MS, useNativeDriver: true }),
@@ -99,16 +131,14 @@ describe('AnimatedSplash', () => {
     await advance(at - 50);
     mockReady = true;
     await view.rerender(tree());
+    await untilPlay();
   }
 
   it('sahne sınıra sığıyorsa oynar ve yarıda kesilmez', async () => {
-    await readyAt(MAX_SPLASH_MS - SCENE_MS - SCENE_MARGIN_MS);
+    await readyAt(MAX_SPLASH_MS - SCENE_MS - SCENE_MARGIN_MS - 200);
 
-    expect(timing).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({ toValue: SCENE_MS }),
-    );
-    await advance(SCENE_MS - 50);
+    expectScene();
+    await advance(SCENE_MS - 100);
     expect(overlay()).not.toBeNull();
     await advance(100);
     expect(overlay()).toBeNull();
@@ -122,7 +152,7 @@ describe('AnimatedSplash', () => {
       expect.anything(),
       expect.objectContaining({ toValue: 0, duration: REDUCED_FADE_MS }),
     );
-    await advance(REDUCED_FADE_MS + 50);
+    await advance(REDUCED_FADE_MS);
     expect(overlay()).toBeNull();
   });
 
@@ -156,11 +186,58 @@ describe('AnimatedSplash', () => {
     expect(hide).toHaveBeenCalledTimes(1);
   });
 
+  it('kareler takılırsa bekleme sonunda sahne yerine solma oynar', async () => {
+    await renderSplash();
+    await layOut();
+    const raf = frameGaps(Array(20).fill(CALM_FRAME_MS + 60));
+
+    await advance(CALM_WAIT_MS - 100);
+    expect(timing).not.toHaveBeenCalled();
+    await advance(100);
+    expectFade();
+    raf.mockRestore();
+  });
+
+  it('kare hiç gelmese de bekleme zamanlayıcıyla biter', async () => {
+    await renderSplash();
+    await layOut();
+    const raf = frameGaps([10_000, 10_000]);
+
+    await advance(CALM_WAIT_MS);
+    expectFade();
+    raf.mockRestore();
+  });
+
+  it('takılan kare sayacı sıfırlar', async () => {
+    await renderSplash();
+    // İki devir karesi, ölçümün ilk karesi, sınırdan bir eksik durgun aralık, bir takılma.
+    const calm = Array(CALM_FRAMES - 1).fill(CALM_FRAME_MS);
+    const raf = frameGaps([16, 16, 16, ...calm, CALM_FRAME_MS + 1]);
+    await fireEvent(overlay()!, 'layout', { nativeEvent: { layout: {} } });
+
+    await untilPlay();
+    expectScene();
+    // Takılmadan sonra sayım baştan: CALM_FRAMES kare daha istenir.
+    expect(raf).toHaveBeenCalledTimes(3 + calm.length + 1 + CALM_FRAMES);
+    raf.mockRestore();
+  });
+
+  it('beklerken dokununca hemen kalkar, sahne sonradan başlamaz', async () => {
+    await renderSplash();
+    await layOut();
+
+    await act(() => overlay()!.props.onResponderRelease());
+    expect(overlay()).toBeNull();
+    await advance(CALM_WAIT_MS);
+    expect(timing).not.toHaveBeenCalled();
+  });
+
   it('"hareketi azalt" açıkken yalnızca kısa solma oynar', async () => {
     jest.mocked(AccessibilityInfo.isReduceMotionEnabled).mockResolvedValue(true);
     await renderSplash();
     await layOut();
 
+    // Kare durulması beklenmez: devirden hemen sonra solma başlamıştır.
     expect(REDUCED_FADE_MS).toBeLessThanOrEqual(150);
     expect(timing).toHaveBeenCalledTimes(1);
     expect(timing).toHaveBeenCalledWith(
