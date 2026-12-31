@@ -25,7 +25,17 @@ jest.mock('@/profile/ProfileProvider', () => ({
 }));
 jest.mock('@/points/useClearDraftOnSignOut', () => ({ useClearDraftOnSignOut: jest.fn() }));
 
+const mockSplash = jest.fn(() => null);
+jest.mock('@/components/splash/AnimatedSplash', () => ({
+  AnimatedSplash: () => mockSplash(),
+}));
+
 describe('RootLayout', () => {
+  it('açılış katmanını çağırır', async () => {
+    await render(<RootLayout />);
+    expect(mockSplash).toHaveBeenCalled();
+  });
+
   it.each([
     ['kök', RootLayout],
     ['rota', RouteLayout],

@@ -37,6 +37,16 @@ const config: ExpoConfig = {
   plugins: [
     'expo-router',
     'expo-localization',
+    // Açılış ekranı: beyaz zemin, ortada kuş. Ölçüler src/components/splash/bird.ts ile aynı olmalı.
+    [
+      'expo-splash-screen',
+      {
+        image: './assets/images/splash-icon.png',
+        imageWidth: 200,
+        resizeMode: 'contain',
+        backgroundColor: '#FFFFFF',
+      },
+    ],
     'expo-secure-store',
     // Anahtarlar yalnızca bu eklentiye verilir (iOS: GMSServices + Google pod, Android: manifest meta-data);
     // bu nedenle eklenti props'u olarak yapılandırma çıktısında ve native dosyalarda görünür (bkz. dosya başı notu).

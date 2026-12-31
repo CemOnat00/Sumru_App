@@ -1,5 +1,6 @@
 import type { ExpoConfig } from 'expo/config';
 
+import { STAGE } from '@/components/splash/bird';
 import tr from '@/i18n/locales/tr.json';
 import { colors } from '@/theme/tokens';
 
@@ -138,6 +139,26 @@ describe('uygulama simgesi', () => {
 
   it('Android zemin rengi uygulamanın koyu rengiyle (bg.inverse) aynıdır', () => {
     expect(adaptive?.backgroundColor?.toLowerCase()).toBe(colors.bg.inverse);
+  });
+});
+
+describe('açılış ekranı', () => {
+  it('beyaz zeminde 200 genişlikte kuş gösterir ve görsel saydamdır', () => {
+    const options = pluginOptions(loadConfig({}), 'expo-splash-screen');
+
+    expect(options).toEqual({
+      image: './assets/images/splash-icon.png',
+      imageWidth: STAGE,
+      resizeMode: 'contain',
+      backgroundColor: '#FFFFFF',
+    });
+    expect(STAGE).toBe(200);
+    expect((options.backgroundColor as string).toLowerCase()).toBe(colors.bg.surface);
+    expect(pngHeader(options.image as string)).toEqual({
+      width: 1024,
+      height: 1024,
+      hasAlpha: true,
+    });
   });
 });
 
